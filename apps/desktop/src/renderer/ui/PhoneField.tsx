@@ -27,17 +27,19 @@ function caretAfter(shown: string, n: number): number {
  */
 export function PhoneField({ value, onValueChange, ref, onKeyDown, placeholder, ...rest }: PhoneFieldProps) {
   const inner = useRef<HTMLInputElement | null>(null);
-  const pending = useRef<number | null>(null);
+  // The caret to restore and the held text it belongs to; a caller that does not take that text gets no caret move later.
+  const pending = useRef<{ at: number; held: string } | null>(null);
   const held = phoneChars(value);
   const shown = formatPhoneTyping(held);
 
   useLayoutEffect(() => {
     const el = inner.current;
-    if (pending.current !== null && el) {
-      const at = caretAfter(shown, pending.current);
+    const p = pending.current;
+    pending.current = null;
+    if (p && p.held === held && el) {
+      const at = caretAfter(shown, p.at);
       el.setSelectionRange(at, at);
     }
-    pending.current = null;
   });
 
   const setRef: Ref<HTMLInputElement> = (el) => {
@@ -56,13 +58,14 @@ export function PhoneField({ value, onValueChange, ref, onKeyDown, placeholder, 
       el.setSelectionRange(at, at);
       return;
     }
-    pending.current = before;
+    pending.current = { at: before, held: next };
     onValueChange(next);
   };
 
   const keyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
-    if (e.defaultPrevented) return;
+    // Ctrl, Alt and Meta with Backspace or Delete delete by word or line: the browser's own edit, read back by `change`.
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
     const el = e.currentTarget;
     const start = el.selectionStart;
     if (start === null || start !== el.selectionEnd) return;
@@ -72,8 +75,9 @@ export function PhoneField({ value, onValueChange, ref, onKeyDown, placeholder, 
     else if (e.key === 'Delete' && isSeparator(shown[start]) && k < held.length) at = k;
     if (at === null) return;
     e.preventDefault();
-    pending.current = at;
-    onValueChange(held.slice(0, at) + held.slice(at + 1));
+    const next = held.slice(0, at) + held.slice(at + 1);
+    pending.current = { at, held: next };
+    onValueChange(next);
   };
 
   return (

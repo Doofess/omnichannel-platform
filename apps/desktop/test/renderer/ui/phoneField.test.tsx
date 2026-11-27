@@ -3,7 +3,7 @@ import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { PhoneField } from '../../../src/renderer/ui/PhoneField';
-import { cleanup, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
+import { cleanup, click, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
 
 beforeEach(() => {
   setNavigatorLanguage('en-US');
@@ -52,13 +52,26 @@ async function typeKeys(el: HTMLInputElement, keys: string) {
   }
 }
 
-async function key(el: HTMLInputElement, name: string) {
+async function key(el: HTMLInputElement, name: string, init: KeyboardEventInit = {}) {
   let event!: KeyboardEvent;
   await act(async () => {
-    event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+    event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init });
     el.dispatchEvent(event);
   });
   return event;
+}
+
+/** A caller that keeps its value whatever the field reports, with a button that renders it again. */
+function Ignoring() {
+  const [n, setN] = useState(0);
+  return (
+    <Providers>
+      <PhoneField label="Phone" value="0501234567" onValueChange={() => {}} {...(n > 0 ? { error: 'again' } : {})} />
+      <button type="button" onClick={() => setN(n + 1)}>
+        again
+      </button>
+    </Providers>
+  );
 }
 
 describe('PhoneField (S16)', () => {
@@ -146,5 +159,26 @@ describe('PhoneField (S16)', () => {
       input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     });
     expect(blurred).toBe(1);
+  });
+
+  it('Ctrl+Backspace, Alt+Backspace and Ctrl+Delete next to a dash are left to the browser', async () => {
+    const { input } = mount('0501234567');
+    for (const [name, init] of [['Backspace', { ctrlKey: true }], ['Backspace', { altKey: true }], ['Delete', { ctrlKey: true }]] as const) {
+      input.setSelectionRange(name === 'Backspace' ? 4 : 3, name === 'Backspace' ? 4 : 3);
+      const e = await key(input, name, init);
+      expect(e.defaultPrevented).toBe(false);
+    }
+    expect(seen).toEqual([]);
+    expect(input.value).toBe('050-123-4567');
+  });
+
+  it('a caret kept for a value the caller did not take is not applied on a later render', async () => {
+    const host = render(<Ignoring />);
+    const input = host.querySelector('input')!;
+    await edit(input, '050-129' + '3-4567', 7);
+    input.setSelectionRange(0, 0);
+    await click(host.querySelector('button'));
+    expect(host.textContent).toContain('again');
+    expect(input.selectionStart).toBe(0);
   });
 });
