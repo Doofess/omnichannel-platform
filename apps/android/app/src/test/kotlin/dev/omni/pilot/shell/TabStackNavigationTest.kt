@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -41,6 +42,7 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -76,7 +78,7 @@ class TabStackNavigationTest {
         rule.waitForIdle()
     }
 
-    private fun staff(vararg roles: String, acting: ActingRole = ActingRole.manager, tours: Boolean = false): AppServices {
+    private fun staff(vararg roles: String, acting: ActingRole = ActingRole.manager, tours: Boolean = false, unread: Int? = null): AppServices {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         val fake = e.fake
         val appt = DetailFixtures.appt(actions = """["move"]""", startsAt = at(9, 0), endsAt = at(10, 0))
@@ -88,6 +90,7 @@ class TabStackNavigationTest {
             fake.on("GET", "${ToursFixtures.BASE}/new1", Answer.ok(ToursFixtures.tour("new1")))
         }
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
+        if (unread != null) fake.on("GET", "/branches/b1/me/activity/count", Answer.ok("""{"count":$unread}"""))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
         fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
         fake.on("GET", "/branches/b1/calendar", page(listOf(appt)))
@@ -151,18 +154,18 @@ class TabStackNavigationTest {
         assertTrue("the active tab's tap pops to its root", !exists("members"))
         // Inbox: root -> a notice (Settings has no page of its own any more).
         val item = notice("Moved", "2026-10-29T10:01:00Z")
-        env!!.fake.on("GET", "/branches/b1/me/notifications", list(item))
+        env!!.fake.on("GET", "/branches/b1/me/activity", feed(item))
         env!!.fake.on("GET", "/branches/b1/me/notifications/n1", Answer.ok(item))
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-item-n1") }
         rule.onNodeWithTag("inbox-item-n1").performClick()
         rule.waitUntil(5_000) { exists("inbox-detail") }
         tab("appointments")
         rule.waitUntil(5_000) { exists("staff-calendar") }
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-detail") }
-        tab("inbox")
-        rule.waitUntil(5_000) { exists("inbox-list") }
+        tab("activity")
+        rule.waitUntil(5_000) { exists("activity-list") }
         assertTrue(!exists("inbox-detail"))
     }
 
@@ -197,21 +200,18 @@ class TabStackNavigationTest {
         assertTrue(!exists("members"))
     }
 
-    @Test fun `tapping the active Inbox tab pops the open notice to the list`() {
+    @Test fun `tapping the active Activity tab pops the open notice to the list`() {
         staff("manager")
         val item = """{"id":"n1","kind":"appointment","title":"Moved","body":"Now","target":{"kind":"appointment","id":"a1"},""" +
             """"created_at":"2026-10-29T10:00:00Z","read_at":"2026-10-29T10:01:00Z"}"""
-        env!!.fake.on(
-            "GET", "/branches/b1/me/notifications",
-            Answer.Reply(200, """{"data":[$item],"page":{"next_cursor":null,"has_more":false,"as_of":"2026-10-29T10:00:00Z"},"request_id":"r"}"""),
-        )
+        env!!.fake.on("GET", "/branches/b1/me/activity", feed(item))
         env!!.fake.on("GET", "/branches/b1/me/notifications/n1", Answer.ok(item))
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-item-n1") }
         rule.onNodeWithTag("inbox-item-n1").performClick()
         rule.waitUntil(5_000) { exists("inbox-detail") }
-        tab("inbox")
-        rule.waitUntil(5_000) { exists("inbox-list") }
+        tab("activity")
+        rule.waitUntil(5_000) { exists("activity-list") }
         assertTrue(!exists("inbox-detail"))
     }
 
@@ -485,9 +485,9 @@ class TabStackNavigationTest {
 
     private fun openNotice() {
         val item = notice("Moved", "2026-10-29T10:01:00Z")
-        env!!.fake.on("GET", "/branches/b1/me/notifications", list(item))
+        env!!.fake.on("GET", "/branches/b1/me/activity", feed(item))
         env!!.fake.on("GET", "/branches/b1/me/notifications/n1", Answer.ok(item))
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-item-n1") }
         rule.onNodeWithTag("inbox-item-n1").performClick()
         rule.waitUntil(5_000) { exists("inbox-detail") }
@@ -500,9 +500,9 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("home") }
         rule.onNodeWithTag("tab-home").assertIsSelected()
         assertTrue("Home shows the notice", !exists("inbox-detail"))
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-detail") }
-        rule.onNodeWithTag("tab-inbox").assertIsSelected()
+        rule.onNodeWithTag("tab-activity").assertIsSelected()
     }
 
     @Test fun `a tab keeps its open page across visits to two other tabs and Home (L11)`() {
@@ -516,9 +516,9 @@ class TabStackNavigationTest {
         assertTrue("Home shows the notice", !exists("inbox-detail"))
         tab("settings")
         rule.waitUntil(5_000) { exists("sign-out") }
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-detail") }
-        rule.onNodeWithTag("tab-inbox").assertIsSelected()
+        rule.onNodeWithTag("tab-activity").assertIsSelected()
     }
 
     @Test fun `two tabs and Home each keep their own open page (L11)`() {
@@ -532,7 +532,7 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("staff-calendar") }
         tab("settings")
         rule.waitUntil(5_000) { exists("sign-out") }
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-detail") }
         tab("home")
         rule.waitUntil(5_000) { exists("members") }
@@ -540,7 +540,7 @@ class TabStackNavigationTest {
         tab("appointments")
         rule.waitUntil(5_000) { exists("staff-calendar") }
         rule.onNodeWithTag("tab-appointments").assertIsSelected()
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-detail") }
         tab("home")
         rule.waitUntil(5_000) { exists("members") }
@@ -576,9 +576,9 @@ class TabStackNavigationTest {
 
     private fun openNoticeAppointment() {
         val item = notice("Moved", "2026-10-29T10:01:00Z")
-        env!!.fake.on("GET", "/branches/b1/me/notifications", list(item))
+        env!!.fake.on("GET", "/branches/b1/me/activity", feed(item))
         env!!.fake.on("GET", "/branches/b1/me/notifications/n1", Answer.ok(item))
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-item-n1") }
         rule.onNodeWithTag("inbox-item-n1").performClick()
         rule.waitUntil(5_000) { exists("inbox-open") }
@@ -589,12 +589,12 @@ class TabStackNavigationTest {
     @Test fun `an appointment opened from a notice keeps Inbox selected, and Back returns to the notice, then the list`() {
         staff("manager")
         openNoticeAppointment()
-        rule.onNodeWithTag("tab-inbox").assertIsSelected()
+        rule.onNodeWithTag("tab-activity").assertIsSelected()
         systemBack()
         rule.waitUntil(5_000) { exists("inbox-detail") }
         assertTrue("not the calendar", !exists("staff-calendar"))
         systemBack()
-        rule.waitUntil(5_000) { exists("inbox-list") }
+        rule.waitUntil(5_000) { exists("activity-list") }
     }
 
     @Test fun `a new acting role returns to Home from an appointment opened there`() {
@@ -637,8 +637,8 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("sign-out") }
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitForIdle()
-        tab("inbox")
-        rule.waitUntil(5_000) { exists("inbox-list") }
+        tab("activity")
+        rule.waitUntil(5_000) { exists("activity-list") }
         assertTrue("the page built for the old role is gone", !exists("appointment-detail") && !exists("inbox-detail"))
     }
 
@@ -685,9 +685,62 @@ class TabStackNavigationTest {
         assertTrue(s.retainedKeys().toString(), s.retainedKeys().none { ":memberPage:" in it || it.startsWith("Home:members:") })
     }
 
+    @Test fun `a push about a request opens it in the Activity tab, and Back returns to the list`() {
+        val s = staff("manager")
+        val fake = env!!.fake
+        fake.on("POST", "/branches/b1/me/notifications/n1/read", Answer.ok("""{"id":"n1","read_at":"2026-10-29T10:05:00Z"}"""))
+        fake.on("GET", "/branches/b1/credit-requests/r1", Answer.ok(dev.omni.pilot.requests.RequestFixtures.json(id = "r1")))
+        fake.on("GET", "/branches/b1/me/activity", list())
+        s.pendingTap.value = dev.omni.pilot.inbox.NotificationTap("n1", "b1", "credit_request", "r1")
+        rule.waitUntil(5_000) { exists("request-card") }
+        rule.onNodeWithTag("tab-activity").assertIsSelected()
+        assertTrue(fake.requestsTo("POST", "/branches/b1/me/notifications/n1/read").isNotEmpty())
+        systemBack()
+        rule.waitUntil(5_000) { exists("activity-list") }
+        assertTrue(!exists("request-card"))
+    }
+
+    @Test fun `the Activity tab carries a red count that the shell reads for the acting role`() {
+        staff("manager", unread = 3)
+        val fake = env!!.fake
+        // The tab item merges its icon, so the badge is read from the unmerged tree.
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("activity-badge"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("activity-badge", useUnmergedTree = true).assertTextEquals("3")
+        assertEquals("manager", fake.requestsTo("GET", "/branches/b1/me/activity/count").first().headers["x-acting-role"])
+    }
+
+    @Test fun `a role switch puts the chip back on All and reads the count again for the new role`() {
+        val s = staff("manager", "trainer", acting = ActingRole.manager)
+        val fake = env!!.fake
+        fake.on("GET", "/branches/b1/me/activity", list())
+        fake.on("GET", "/branches/b1/me/activity/count", Answer.ok("""{"count":2}"""))
+        tab("activity")
+        rule.waitUntil(5_000) { exists("activity-chip-unread") }
+        rule.onNodeWithTag("activity-chip-unread").performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/me/activity").any { "filter=unread" in it.query } }
+        rule.onNodeWithTag("activity-chip-unread").assertIsSelected()
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
+        rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/me/activity/count").any { it.headers["x-acting-role"] == "trainer" } }
+        rule.waitUntil(5_000) { exists("activity-chip-all") }
+        rule.onNodeWithTag("activity-chip-all").assertIsSelected()
+        rule.onNodeWithTag("activity-chip-unread").assertIsNotSelected()
+        // Back to the first role: its old list (on Unread) was released, so the chip is on All again.
+        val managerReads = fake.requestsTo("GET", "/branches/b1/me/activity").count { it.headers["x-acting-role"] == "manager" }
+        runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.manager) }
+        rule.waitUntil(5_000) {
+            fake.requestsTo("GET", "/branches/b1/me/activity").count { it.headers["x-acting-role"] == "manager" } > managerReads
+        }
+        rule.waitUntil(5_000) { exists("activity-chip-all") }
+        rule.onNodeWithTag("activity-chip-all").assertIsSelected()
+    }
+
     private fun notice(title: String, readAt: String?) =
         """{"id":"n1","kind":"appointment","title":"$title","body":"Body","target":{"kind":"appointment","id":"a1"},""" +
             """"created_at":"2026-10-29T10:00:00Z","read_at":${readAt?.let { "\"$it\"" }}}"""
+
+    /** The Activity feed holding these notices (each is item n1 of the feed). */
+    private fun feed(vararg notices: String) =
+        list(*notices.map { n -> """{"type":"notice","id":"n1","at":"2026-10-29T10:00:00Z","attention":true,"notice":$n,"request":null,"notice_ids":[]}""" }.toTypedArray())
 
     private fun list(vararg rows: String) =
         Answer.Reply(200, """{"data":[${rows.joinToString(",")}],"page":{"next_cursor":null,"has_more":false,"as_of":"2026-10-29T10:00:00Z"},"request_id":"r"}""")
@@ -699,9 +752,9 @@ class TabStackNavigationTest {
         val fake = env!!.fake
         val lang = java.util.concurrent.atomic.AtomicReference("he")
         fake.on("GET", "/me") { Answer.ok(meJson(admission = "admitted", staff = listOf("manager"), appointmentGrants = true, language = lang.get())) }
-        fake.on("GET", "/branches/b1/me/notifications") { list(notice(if (lang.get() == "he") "שונה" else "Moved", "2026-10-29T10:01:00Z")) }
+        fake.on("GET", "/branches/b1/me/activity") { feed(notice(if (lang.get() == "he") "שונה" else "Moved", "2026-10-29T10:01:00Z")) }
         fake.on("GET", "/branches/b1/me/notifications/n1") { Answer.ok(notice(if (lang.get() == "he") "שונה" else "Moved", "2026-10-29T10:01:00Z")) }
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-item-n1") }
         rule.onNodeWithTag("inbox-item-n1").performClick()
         rule.waitUntil(5_000) { exists("inbox-detail") && shown("שונה") }
@@ -721,10 +774,10 @@ class TabStackNavigationTest {
         staff("manager")
         val fake = env!!.fake
         val listTitle = java.util.concurrent.atomic.AtomicReference("Moved")
-        fake.on("GET", "/branches/b1/me/notifications") { list(notice(listTitle.get(), null)) }
+        fake.on("GET", "/branches/b1/me/activity") { feed(notice(listTitle.get(), null)) }
         fake.on("GET", "/branches/b1/me/notifications/n1", Answer.ok(notice("Moved", null)))
         fake.on("POST", "/branches/b1/me/notifications/n1/read", Answer.ok("""{"id":"n1","read_at":"2026-10-29T10:05:00Z"}"""))
-        tab("inbox")
+        tab("activity")
         rule.waitUntil(5_000) { exists("inbox-item-n1") }
         fun unread() = rule.onNodeWithTag("inbox-item-n1").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].first().startsWith(hebrew(K.INBOX_UNREAD))
         assertTrue(unread())
@@ -733,7 +786,7 @@ class TabStackNavigationTest {
         // The refresh when the list comes back is still out, and the server's list is stale anyway.
         // The stale copy is told apart by its title, so the test sees the moment it is applied.
         listTitle.set("Moved later")
-        val hold = fake.hold("GET", "/branches/b1/me/notifications")
+        val hold = fake.hold("GET", "/branches/b1/me/activity")
         rule.waitForIdle()
         rule.onNodeWithTag("inbox-back").assertDoesNotExist()
         systemBack()

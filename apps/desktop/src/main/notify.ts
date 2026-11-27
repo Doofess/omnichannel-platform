@@ -135,6 +135,7 @@ type Api = {
     role: ActingRole,
     q?: { unread_only?: 'true' | 'false'; since?: string; limit?: string },
   ): Promise<{ data: ApiNotification[]; page: { has_more: boolean } }>;
+  activityCount(branchId: string, role: ActingRole): Promise<{ count: number }>;
 };
 
 export interface InboxServiceDeps {
@@ -156,8 +157,8 @@ export interface InboxService {
   signedOut(): void;
   /** A branch was chosen: polling restarts from now, so earlier items of that branch are never toasted. */
   branchChosen(): void;
-  /** Unread items for the signed-in staff member, capped at 100. */
-  unreadCount(): Promise<BridgeResult<number>>;
+  /** The Activity count for the signed-in staff member as `role` (the first role at the branch when absent or not held), capped at 100. */
+  unreadCount(role?: ActingRole): Promise<BridgeResult<number>>;
 }
 
 export const UNREAD_CAP = 100;
@@ -211,7 +212,7 @@ export function createInboxService(deps: InboxServiceDeps): InboxService {
       polledBranch = null;
       deps.closeToasts?.();
     },
-    async unreadCount() {
+    async unreadCount(role) {
       const client = api();
       if (!client) return problemResult(401, 'UNAUTHENTICATED');
       const branchId = deps.branchId();
@@ -219,11 +220,10 @@ export function createInboxService(deps: InboxServiceDeps): InboxService {
         if (branchId === null) return 0;
         const ctx = await context(client, branchId);
         if (!ctx) return 0;
-        const page = await client.notifications(branchId, ctx.role, {
-          unread_only: 'true',
-          limit: String(UNREAD_CAP),
-        });
-        return page.data.length;
+        // The count is per acting role (D380): the one the window acts as, when the person holds it here.
+        const as = role !== undefined && rolesAt(ctx.me, branchId).includes(role) ? role : ctx.role;
+        const { count } = await client.activityCount(branchId, as);
+        return Math.min(count, UNREAD_CAP);
       });
     },
   };

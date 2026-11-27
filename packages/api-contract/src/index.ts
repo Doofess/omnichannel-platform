@@ -7,6 +7,7 @@ export * from './prices.js';
 export * from './sales.js';
 export * from './couples.js';
 export * from './credit-requests.js';
+export * from './activity.js';
 export * from './profiles.js';
 export * from './appointments.js';
 export * from './tours.js';

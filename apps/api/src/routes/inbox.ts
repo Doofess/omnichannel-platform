@@ -18,9 +18,9 @@ import { instantParam, nowOf, ts } from './booking-read.js';
 // client opens it through its own endpoint, which authorizes again (Review Focus 5).
 
 const US = sql.raw(`'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`);
-const SHOWN = sql`greatest(n.created_at, n.not_before)`;
+export const SHOWN = sql`greatest(n.created_at, n.not_before)`;
 
-type Row = {
+export type Row = {
   id: string;
   kind: string;
   template_key: string;
@@ -31,7 +31,7 @@ type Row = {
   read_at: string | null;
   for_staff: boolean;
 };
-type Reader = { language: Language; memberForm: Form; staffForm: Form };
+export type Reader = { language: Language; memberForm: Form; staffForm: Form };
 
 const INSTANT_KEYS = new Set(['starts_at', 'from', 'to', 'period_start']);
 function reviveArgs(args: Record<string, unknown> | null): Record<string, unknown> {
@@ -40,11 +40,11 @@ function reviveArgs(args: Record<string, unknown> | null): Record<string, unknow
   return out;
 }
 
-const COLUMNS = sql`n.id::text as id, n.kind, n.template_key, n.template_args, n.target_kind, n.target_id::text as target_id,
+export const COLUMNS = sql`n.id::text as id, n.kind, n.template_key, n.template_args, n.target_kind, n.target_id::text as target_id,
   to_char(${SHOWN} at time zone 'UTC', ${US}) as shown_at,
   to_char(n.read_at at time zone 'UTC', ${US}) as read_at, n.recipient_staff_id is not null as for_staff`;
 
-async function loadReader(tx: Tx): Promise<Reader> {
+export async function loadReader(tx: Tx): Promise<Reader> {
   const rows = await tx.execute<{ lang: string | null; af: string | null; mf: string | null; sf: string | null }>(sql`
     select a.preferred_language as lang, a.form_of_address as af,
            (select c.form_of_address from app.member_records m join app.customers c on c.id = m.customer_id
@@ -69,7 +69,7 @@ const aboutPartner = (r: Row): boolean => r.template_key === 'couples_booked_by_
  * The member's form for staff text about an appointment, or about the member (D149); absent when the staff actor may not
  * see the member. For a member reader, the other partner's form on a couples_booked_by_partner notice.
  */
-async function subjectForms(tx: Tx, rows: readonly Row[]): Promise<Map<string, Form>> {
+export async function subjectForms(tx: Tx, rows: readonly Row[]): Promise<Map<string, Form>> {
   const out = new Map<string, Form>();
   for (const [kind, fn] of [
     ['appointment', sql`app.notice_subject_form`],
@@ -87,7 +87,7 @@ async function subjectForms(tx: Tx, rows: readonly Row[]): Promise<Map<string, F
   return out;
 }
 
-function project(row: Row, reader: Reader, subject: Map<string, Form>): Record<string, unknown> {
+export function project(row: Row, reader: Reader, subject: Map<string, Form>): Record<string, unknown> {
   let copy = { title: '', body: '' };
   try {
     copy = render(

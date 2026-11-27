@@ -16,7 +16,7 @@ export const TITLE_KEYS: readonly string[] = [
   // one-word and already-correct titles
   'auth.setPin.title', 'team.title', 'settings.title', 'inbox.title', 'branch.title', 'members.title', 'requests.title',
   'sales.title', 'staff.title', 'purchases.title', 'certificate.title', 'standing.slotTitle', 'tabs.home',
-  'tabs.appointments', 'tabs.branch', 'tabs.inbox', 'tabs.settings', 'shell.nav.calendar', 'calendar.view.day',
+  'tabs.appointments', 'tabs.branch', 'tabs.inbox', 'tabs.activity', 'activity.title', 'tabs.settings', 'shell.nav.calendar', 'calendar.view.day',
   'calendar.view.week', 'calendar.view.month', 'calendar.view.list', 'appointments.upcoming', 'appointments.history',
   'branch.gallery', 'branchEdit.gallery', 'cardEdit.links', 'card.links', 'card.certificates', 'details.certificates',
   'appointments.detail', 'tours.label', 'settings.display', 'memberAdmin.section', 'standing.summary', 'desk.approve',

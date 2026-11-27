@@ -955,6 +955,17 @@ export const he: Record<StringKey, HeEntry> = {
     'ההתראות של האפליקציה כבויות. הפעל/י אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה.',
   ),
 
+  // Activity (S17, S34, D529)
+  'tabs.activity': 'פעילות',
+  'activity.title': 'פעילות',
+  'activity.filterAll': 'הכול',
+  'activity.filterUnread': 'שלא נקראו',
+  'activity.empty': 'עדיין אין כאן כלום.',
+  'activity.emptyUnread': 'אין פריטים שלא נקראו.',
+  'activity.emptyRequests': 'עדיין אין בקשות.',
+  'activity.dayToday': 'היום',
+  'activity.dayYesterday': 'אתמול',
+
   // Credit requests and free workouts (plan 34)
   'requests.title': 'בקשות',
   'requests.openCount': '{n} פתוחות',

@@ -9,8 +9,6 @@ export function Sidebar({
   section,
   onSection,
   unread = 0,
-  requestsOpen = 0,
-  requests = false,
   sales = false,
   desk = false,
   staff = false,
@@ -18,11 +16,8 @@ export function Sidebar({
 }: {
   section: Section;
   onSection: (s: Section) => void;
+  /** The Activity count for the acting role, at most 100: the red badge on Activity (99+ from 100). */
   unread?: number | undefined;
-  /** Open requests the acting role may decide: the badge on Requests. */
-  requestsOpen?: number | undefined;
-  /** The acting role holds a request permission: Requests shows. */
-  requests?: boolean | undefined;
   /** The acting role may see sales (monthly totals or the price list): Sales shows. */
   sales?: boolean | undefined;
   /** The acting role holds members.desk_verify: Home (the desk) shows. */
@@ -39,7 +34,7 @@ export function Sidebar({
       {/* Windows draws the caption buttons on the right; in Hebrew that is this column, so shell.css reserves room. */}
       <div className="sidebar-head" />
       <nav className="nav" aria-label={t('shell.nav.label')}>
-        {sectionsFor(role, { requests, sales, desk, staff }).map((s) => (
+        {sectionsFor(role, { sales, desk, staff }).map((s) => (
           <button
             key={s}
             type="button"
@@ -49,14 +44,9 @@ export function Sidebar({
           >
             {s === 'calendar' ? <TodayCalendarIcon day={today} /> : <TitleIcon name={SECTION_ICON[s]} />}
             <span className="nav-label">{t(SECTION_LABEL[s])}</span>
-            {s === 'inbox' && unread > 0 ? (
-              <span className="badge" aria-label={t('shell.unread', { n: unread })}>
+            {s === 'activity' && unread > 0 ? (
+              <span className="badge" data-testid="activity-badge" aria-label={t('shell.unread', { n: unread })}>
                 {unread > MAX_BADGE ? `${MAX_BADGE}+` : unread}
-              </span>
-            ) : null}
-            {s === 'requests' && requestsOpen > 0 ? (
-              <span className="badge" aria-label={t('requests.openCount', { n: requestsOpen })}>
-                {requestsOpen > MAX_BADGE ? `${MAX_BADGE}+` : requestsOpen}
               </span>
             ) : null}
           </button>

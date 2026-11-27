@@ -16,7 +16,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +36,6 @@ import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.onboarding.resolveError
-import dev.omni.pilot.requests.RequestsModel
-import dev.omni.pilot.requests.RequestsSection
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
@@ -49,19 +46,17 @@ import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 
 /**
  * Home, titled with a greeting by the hour in Israel and the person's [name] ("Good morning, Dana Levi"; the greeting alone with
  * no name). The greeting is re-read from [now] at each boundary (05:00, 12:00, 17:00, 22:00), so an open Home changes by itself.
- * The tab label stays "Home". The next appointment as a card that runs [onOpen] with its id, or a line saying there is none. A role that decides or
- * files credit requests also gets the requests section from [requests] (D327), whether or not it has a next card; [scope] is
- * the app scope its decisions are written on; a recent decision there runs [onOpenRequest] with the request's id. A role with a Sales section gets its card, which runs [onSales] (D328). A role
+ * The tab label stays "Home". The next appointment as a card that runs [onOpen] with its id, or a line saying there is none. Credit
+ * requests are not here: they are rows of the Activity tab (S34). A role with a Sales section gets its card, which runs [onSales] (D328). A role
  * with none of these keeps the "coming soon" line.
  * A role that books tours also gets a New tour card that runs [onNewTour]. Every staff role gets a Members card that runs [onMembers],
- * right after the next-appointment card or line and the New tour card, above the requests (D417).
- * Tags: `home`, `home-new-tour`, `home-members`, `next-appointment`, `home-empty`, `home-error`, `home-sales`, `home-staff`, `home-desk`, and the section's own (`requests-section`).
+ * right after the next-appointment card or line and the New tour card (D417).
+ * Tags: `home`, `home-new-tour`, `home-members`, `next-appointment`, `home-empty`, `home-error`, `home-sales`, `home-staff`, `home-desk`.
  */
 @Composable
 fun HomeScreen(
@@ -73,19 +68,13 @@ fun HomeScreen(
     onDesk: () -> Unit = {},
     onNewTour: () -> Unit = {},
     onMembers: () -> Unit = {},
-    requests: RequestsModel? = null,
-    onOpenRequest: (String) -> Unit = {},
-    scope: CoroutineScope = rememberCoroutineScope(),
     name: String? = null,
     now: () -> Instant = Instant::now,
 ) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
-    val showsRequests = requests?.sees == true
     LaunchedEffect(vm) { vm.refresh() }
     LaunchedEffect(vm) { vm.watch() }
-    LaunchedEffect(requests) { requests?.refresh() }
-    LaunchedEffect(requests) { requests?.watch() }
     // The greeting follows the hour in Israel and is read again at each boundary, so a Home left open changes by itself.
     var shownAt by remember { mutableStateOf(now()) }
     LaunchedEffect(Unit) {
@@ -104,7 +93,7 @@ fun HomeScreen(
     val greeting = str(part.key)
     val title = if (name.isNullOrBlank()) greeting else str(K.GREETING_NAMED, "greeting" to greeting, "name" to name)
     Screen(title = title, icon = part.icon, modifier = modifier.testTag("home")) {
-        if (!vm.showsNext && !showsRequests && !vm.seesSales && !vm.seesStaff && !vm.seesDesk && !vm.booksTours && !vm.seesMembers) {
+        if (!vm.showsNext && !vm.seesSales && !vm.seesStaff && !vm.seesDesk && !vm.booksTours && !vm.seesMembers) {
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen
         }
@@ -118,7 +107,6 @@ fun HomeScreen(
         }
         if (vm.booksTours) LinkCard(str(K.TOURS_NEW_TITLE), "home-new-tour", onNewTour)
         if (vm.seesMembers) LinkCard(str(K.MEMBERS_TITLE), "home-members", onMembers)
-        if (requests != null && showsRequests) RequestsSection(requests, scope, onOpen = onOpenRequest)
         if (vm.seesSales) LinkCard(str(K.SALES_TITLE), "home-sales", onSales)
         if (vm.seesStaff) LinkCard(str(K.STAFF_TITLE), "home-staff", onStaff)
         if (vm.seesDesk) LinkCard(str(K.DESK_TITLE), "home-desk", onDesk)

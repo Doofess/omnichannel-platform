@@ -67,6 +67,7 @@ export const ALLOWED_METHODS = [
   'notifications',
   'notification',
   'markNotificationRead',
+  'activity',
   'calendar',
   'appointment',
   'providers',
@@ -333,8 +334,8 @@ export interface DesktopBridge {
      * or null for the summary notification (show the inbox list).
      */
     onOpen(cb: (id: string | null) => void): () => void;
-    /** Unread items for the signed-in staff member, at most 100. */
-    unreadCount(): Promise<BridgeResult<number>>;
+    /** The Activity count (rows that need the person: unread notices, requests they may decide), at most 100, for the acting `role` (D380); without one, the person's first role at the branch. */
+    unreadCount(role?: ActingRole): Promise<BridgeResult<number>>;
   };
   /**
    * Everything that touches remote bytes or files goes through main, so the renderer stays without network access

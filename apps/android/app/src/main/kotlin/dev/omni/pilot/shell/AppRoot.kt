@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.account.AppointmentColoursViewModel
+import dev.omni.pilot.activity.ActivityCount
+import dev.omni.pilot.activity.ActivityModel
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.model.Locale
@@ -55,7 +57,6 @@ import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.gate.rolesAt
 import dev.omni.pilot.home.HomeViewModel
 import dev.omni.pilot.inbox.InboxDetailViewModel
-import dev.omni.pilot.inbox.InboxViewModel
 import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.media.LocalRemoteImages
 import dev.omni.pilot.media.PdfFile
@@ -86,7 +87,6 @@ import dev.omni.pilot.onboarding.SignInFinisher
 import dev.omni.pilot.push.PushRegistrar
 import dev.omni.pilot.push.RequestNotificationPermissionOnce
 import dev.omni.pilot.requests.RequestDetailModel
-import dev.omni.pilot.requests.RequestsModel
 import dev.omni.pilot.sales.MonthlyModel
 import dev.omni.pilot.tours.TourBookArgs
 import dev.omni.pilot.tours.TourBookViewModel
@@ -207,7 +207,8 @@ class AppServices(
     fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, scope, id)
     fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)
     fun seriesForm(acting: ActingContext, memberId: String, seriesId: String?) = SeriesFormViewModel(api, acting, scope, memberId, seriesId)
-    fun requests(acting: ActingContext) = RequestsModel(api, acting) { java.time.Instant.ofEpochMilli(clock()) }
+    fun activityCount(role: ActingRole) = ActivityCount(api, branchId, role)
+    fun activity(acting: ActingContext, count: ActivityCount) = ActivityModel(api, acting, count) { java.time.Instant.ofEpochMilli(clock()) }
     fun requestDetail(acting: ActingContext, id: String) = RequestDetailModel(api, acting, id)
     fun monthly(acting: ActingContext) = MonthlyModel(api, acting) { java.time.Instant.ofEpochMilli(clock()) }
     fun priceList(acting: ActingContext) = PriceListModel(api, acting)
@@ -237,7 +238,6 @@ class AppServices(
 
     /** The visibility page over [card], the model the card page shows: each answer replaces what that page shows. */
     fun cardVisibility(acting: ActingContext, staffId: String, card: CardModel) = VisibilityModel(api, acting, staffId, card::replace, scope)
-    fun inbox(role: ActingRole) = InboxViewModel(api, branchId, role)
     fun inboxDetail(role: ActingRole, id: String, onRead: (String, String) -> Unit = { _, _ -> }) =
         InboxDetailViewModel(api, branchId, role, id, onRead)
 

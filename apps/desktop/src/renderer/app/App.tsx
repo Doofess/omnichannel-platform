@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Appointment, Me, Tour } from '@omni/api-contract';
 import { branchEntry, branchOptions, rolesAt, showsSwitchRow } from '@omni/client-core/roles';
-import { requestPowers, seesRequests } from '@omni/client-core/requests';
+import { requestPowers } from '@omni/client-core/requests';
 import { salesPowers, seesSales } from '@omni/client-core/sales';
 import { staffPowers } from '@omni/client-core/staff';
 import type { SessionEndReason } from '../../shared/bridge';
@@ -22,11 +22,9 @@ import { DeskPage } from '../desk/DeskPage';
 import { CalendarPage } from '../calendar/CalendarPage';
 import { BranchPage } from '../branch/BranchPage';
 import { MembersPage } from '../members/MembersPage';
-import { InboxPage } from '../inbox/InboxPage';
-import { RequestsPage } from '../requests/RequestsPage';
+import { ActivityPage } from '../activity/ActivityPage';
 import { SalesPage } from '../sales/SalesPage';
 import { StaffPage } from '../staff/StaffPage';
-import { useOpenRequests } from '../requests/useRequests';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
@@ -57,7 +55,7 @@ function useMe(accountId: string | null) {
   });
 }
 
-/** How often the sidebar's unread badge is re-read while the inbox is not open (main polls for toasts itself). */
+/** How often the Activity badge is re-read (main polls for toasts itself). */
 const UNREAD_REFRESH_MS = 60_000;
 
 type ThemeChoice = { preference: ThemePreference; change: (p: ThemePreference) => void };
@@ -103,18 +101,15 @@ function AppSections({
   // The desk belongs to receptionists and managers: acting as anything else leaves it for the calendar.
   // The Requests section and its badge follow the role's request permissions (D327); a role with none makes no call.
   const powers = requestPowers(actingPermissions);
-  const showRequests = seesRequests(powers);
   // The Sales section follows reports.branch_totals or price_list.read of the acting role (D328); a missing list means none.
   const sales = salesPowers(actingPermissions);
   const showSales = seesSales(sales);
   // Appointment, desk, branch and hand-off gates follow the acting role's permissions (D335); a missing list means none.
   const staff = staffPowers(actingPermissions, role);
   const ownStaffId = me.branches.find((b) => b.branch_id === branchId)?.staff_id;
-  const requestsState = useOpenRequests(branchId, role, powers, ownStaffId);
   const chosen: Section = section ?? (staff.deskVerify && staff.booksOwnTours ? 'desk' : 'calendar');
   const shown: Section =
     (chosen === 'desk' && !staff.deskVerify) ||
-    (chosen === 'requests' && !showRequests) ||
     (chosen === 'sales' && !showSales) ||
     (chosen === 'staff' && !staff.staffAdmin)
       ? 'calendar'
@@ -129,7 +124,7 @@ function AppSections({
     setToOpenTour(x);
     setSection('calendar');
   };
-  // A notice's target is read again, so the calendar opens on what the server says now; a failed read leaves the inbox as it is.
+  // A notice's target is read again, so the calendar opens on what the server says now; a failed read leaves Activity as it is.
   const openTarget = async (target: { kind: string; id: string }) => {
     if (!role) return;
     if (target.kind === 'tour') {
@@ -141,26 +136,36 @@ function AppSections({
     }
   };
 
-  useEffect(() => {
-    let alive = true;
-    const refresh = () =>
-      void bridge.inbox.unreadCount().then((r) => {
-        if (alive && r.ok) setUnread(r.data);
-      });
-    refresh();
-    const timer = setInterval(refresh, UNREAD_REFRESH_MS);
-    // A click on a Windows notification: open the inbox on that item (or the list, for the summary).
-    const off = bridge.inbox.onOpen((id) => {
-      setSection('inbox');
-      setOpenId(id);
-      refresh();
+  // The Activity count is main's, read for the acting role (D380): again when the role changes, every minute, and whenever the page asks.
+  const countFor = useRef<{ role: typeof role; alive: boolean }>({ role, alive: true });
+  countFor.current.role = role;
+  const refreshCount = useCallback(() => {
+    // A reply for a role that is no longer the acting one is dropped; the effect below asks again for the new role.
+    const asked = countFor.current.role;
+    void bridge.inbox.unreadCount(asked ?? undefined).then((r) => {
+      if (countFor.current.alive && countFor.current.role === asked && r.ok) setUnread(r.data);
     });
-    return () => {
-      alive = false;
-      clearInterval(timer);
-      off();
-    };
   }, [bridge]);
+  useEffect(() => {
+    // The count belongs to one acting role (D380): a new role shows no badge until its own count answers.
+    setUnread(0);
+    countFor.current.alive = true;
+    refreshCount();
+    const timer = setInterval(refreshCount, UNREAD_REFRESH_MS);
+    return () => {
+      countFor.current.alive = false;
+      clearInterval(timer);
+    };
+  }, [refreshCount, role]);
+  useEffect(() => {
+    // A click on a Windows notification: open Activity on that notice (or on the list, for the summary).
+    const off = bridge.inbox.onOpen((id) => {
+      setSection('activity');
+      setOpenId(id);
+      refreshCount();
+    });
+    return off;
+  }, [bridge, refreshCount]);
 
   const here = me.branches.find((b) => b.branch_id === branchId);
   const displayName = here?.staff_display_name ?? null;
@@ -179,7 +184,6 @@ function AppSections({
         onOpenTour={openTour}
       />
     );
-  else if (shown === 'requests' && role) page = <RequestsPage branchId={branchId} role={role} powers={powers} ownStaffId={ownStaffId} />;
   else if (shown === 'calendar')
     page = (
       <CalendarPage
@@ -216,16 +220,15 @@ function AppSections({
   else if (shown === 'sales' && role) page = <SalesPage branchId={branchId} role={role} powers={sales} />;
   else if (shown === 'staff' && role) page = <StaffPage branchId={branchId} role={role} ownStaffId={ownStaffId} mayAccess={mayAccess} maySignOut={staff.revokesStaffSessions} mayRecover={mayRecover} />;
   else if (shown === 'branch') page = <BranchPage branchId={branchId} role={role} staff={staff} />;
-  else if (shown === 'inbox' && role) page = (
-      <InboxPage
+  else if (shown === 'activity' && role) page = (
+      <ActivityPage
         branchId={branchId}
         role={role}
-        openId={openId}
-        onUnreadChange={setUnread}
-        onOpenTarget={(target) => void openTarget(target)}
-        requestPowers={powers}
+        powers={powers}
         ownStaffId={ownStaffId}
-        onOpenRequest={() => void requestsState.reload()}
+        openId={openId}
+        onCountChange={refreshCount}
+        onOpenTarget={(target) => void openTarget(target)}
       />
     );
   else if (shown === 'account')
@@ -254,8 +257,6 @@ function AppSections({
       }}
       onOpenMember={setMemberId}
       unread={unread}
-      requestsOpen={requestsState.decidable}
-      requests={showRequests}
       sales={showSales}
       desk={staff.deskVerify}
       staff={staff.staffAdmin}

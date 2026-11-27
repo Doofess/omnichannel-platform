@@ -47,7 +47,10 @@ async function signedIn(role: string, handlers: Record<string, (...a: unknown[])
     handlers: {
       me: () => me(role),
       listDeskRequests: () => ({ items: [] }),
-      notifications: () => ({ data: [note('tour', 'T1'), note('appointment', 'A9')], page: { has_more: false, next_cursor: null } }),
+      activity: () => ({
+        data: [note('tour', 'T1'), note('appointment', 'A9')].map((n) => ({ type: 'notice', id: n.id, at: n.created_at, attention: true, notice: n, request: null, notice_ids: [] })),
+        page: { has_more: false, next_cursor: null },
+      }),
       markNotificationRead: () => ({ id: 'x', read_at: '2026-10-26T08:00:00Z' }),
       appointment: () => appt('2026-10-26T09:00:00Z', '2026-10-26T10:00:00Z', { id: 'A9', member: { id: 'M9', display_name: 'Maya Mem' } }),
       ...handlers,
@@ -99,10 +102,10 @@ describe('where the Windows app opens (D404)', () => {
   });
 });
 
-describe('a notice in the inbox', () => {
+describe('a notice in Activity', () => {
   it('a tour notice opens the tour', async () => {
     const { host } = await signedIn('receptionist');
-    await nav(host, 'Notifications');
+    await nav(host, 'Activity');
     await click(host.querySelector('[data-notification="n-tour"]'));
     await click(must(buttonByText(host, 'Open tour'), 'open tour'));
     await vi.waitFor(async () => {
@@ -114,7 +117,7 @@ describe('a notice in the inbox', () => {
 
   it('an appointment notice opens the appointment', async () => {
     const { host, call } = await signedIn('receptionist');
-    await nav(host, 'Notifications');
+    await nav(host, 'Activity');
     await click(host.querySelector('[data-notification="n-appointment"]'));
     await click(must(buttonByText(host, 'Open appointment'), 'open appointment'));
     await vi.waitFor(async () => {

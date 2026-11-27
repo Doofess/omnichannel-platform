@@ -40,6 +40,7 @@ async function signedInApp(meOver: Record<string, unknown> = {}) {
     observances: () => ({ observances: [] }),
     myCard: () => ({ card: { staff_id: 's1' } }),
     notifications: () => ({ data: [], page: { has_more: false, next_cursor: null } }),
+    activity: () => ({ data: [], page: { has_more: false, next_cursor: null } }),
   });
   let openListener: ((id: string | null) => void) | null = null;
   const inbox = {
@@ -115,21 +116,22 @@ describe('signed-in window', () => {
     expect(window.localStorage.getItem('omni.desktop.brand')).toBe('golds');
   });
 
-  it('shows the unread count from main on the inbox badge', async () => {
+  it('shows the Activity count from main on the Activity badge, read for the acting role', async () => {
     const { host, inbox } = await signedInApp();
-    expect(inbox.unreadCount).toHaveBeenCalled();
+    expect(inbox.unreadCount).toHaveBeenCalledWith('trainer');
+    expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('4');
     expect(host.querySelector('nav')?.textContent).toContain('4');
   });
 
-  it('a clicked Windows notification opens the inbox', async () => {
+  it('a clicked Windows notification opens Activity', async () => {
     const { host, call, open } = await signedInApp();
-    expect(call.mock.calls.some(([m]) => m === 'notifications')).toBe(false);
+    expect(call.mock.calls.some(([m]) => m === 'activity')).toBe(false);
     await act(async () => open(null));
     await vi.waitFor(async () => {
       await flush(1);
-      expect(call.mock.calls.some(([m]) => m === 'notifications')).toBe(true);
+      expect(call.mock.calls.some(([m]) => m === 'activity')).toBe(true);
     });
-    expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Notifications');
+    expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Activity');
   });
 
   it('the sidebar entry for the account page reads Settings', async () => {
@@ -156,6 +158,50 @@ describe('signed-in window', () => {
     await click(host.querySelector('[data-acting-role="trainer"]'));
     await navTo('Calendar');
     await vi.waitFor(() => expect(calendarRoles().at(-1)).toBe('trainer'));
+  });
+
+  it('an Activity count that answers late for the old role does not overwrite the new role count', async () => {
+    const roles = ['trainer', 'receptionist'];
+    const { host, inbox, open } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: roles, staff_id: 's1' }] });
+    let releaseOld: (v: unknown) => void = () => {};
+    const oldAnswer = new Promise((r) => (releaseOld = r));
+    // An earlier test may have left a remembered role: the one the window starts as is held back, the other answers at once.
+    const first = inbox.unreadCount.mock.calls[0]![0] as string;
+    const other = roles.find((r) => r !== first)!;
+    inbox.unreadCount.mockImplementation((r?: string) => (r === first ? oldAnswer : Promise.resolve(okResult(7))));
+    (window as unknown as { desktop: Record<string, unknown> }).desktop.settings = {
+      idleMinutes: vi.fn().mockResolvedValue(okResult(15)),
+      setIdleMinutes: vi.fn(),
+    };
+    await act(async () => open(null));
+    await click([...host.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.includes('Settings')));
+    await click(host.querySelector(`[data-acting-role="${other}"]`));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('7'));
+    await act(async () => releaseOld(okResult(99)));
+    await flush(2);
+    expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('7');
+  });
+
+  it('a role change clears the badge until the new role count answers (D380)', async () => {
+    const roles = ['trainer', 'receptionist'];
+    const { host, inbox, open } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: roles, staff_id: 's1' }] });
+    let releaseNew: (v: unknown) => void = () => {};
+    const newAnswer = new Promise((r) => (releaseNew = r));
+    const first = inbox.unreadCount.mock.calls[0]![0] as string;
+    const other = roles.find((r) => r !== first)!;
+    inbox.unreadCount.mockImplementation((r?: string) => (r === first ? Promise.resolve(okResult(12)) : newAnswer));
+    (window as unknown as { desktop: Record<string, unknown> }).desktop.settings = {
+      idleMinutes: vi.fn().mockResolvedValue(okResult(15)),
+      setIdleMinutes: vi.fn(),
+    };
+    await act(async () => open(null));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('12'));
+    await click([...host.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.includes('Settings')));
+    await click(host.querySelector(`[data-acting-role="${other}"]`));
+    await flush(2);
+    expect(host.querySelector('[data-testid="activity-badge"]')).toBeNull();
+    await act(async () => releaseNew(okResult(3)));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('3'));
   });
 
   it('the desk follows the acting role and leaves for the calendar when the role no longer has it', async () => {

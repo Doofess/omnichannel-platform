@@ -117,8 +117,8 @@
   min-inline-size: 22px;
   padding-inline: 6px;
   border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--danger);
+  color: var(--bg);
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 22px;

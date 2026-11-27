@@ -92,13 +92,13 @@ describe('desk section', () => {
   it('every_menu_item_has_its_section_icon_before_the_label_D437', () => {
     const host = render(
       <Providers me={en}>
-        <Shell section="calendar" onSection={() => {}} role="manager" desk requests sales staff>
+        <Shell section="calendar" onSection={() => {}} role="manager" desk sales staff>
           <p>content</p>
         </Shell>
       </Providers>,
     );
     const items = [...host.querySelectorAll('nav button')];
-    const wanted = sectionsFor("manager", { requests: true, sales: true, desk: true, staff: true });
+    const wanted = sectionsFor("manager", { sales: true, desk: true, staff: true });
     expect(items).toHaveLength(wanted.length);
     items.forEach((b, i) => {
       expect(b.firstElementChild?.getAttribute('data-icon')).toBe(SECTION_ICON[wanted[i]!]);
@@ -112,7 +112,7 @@ describe('desk section', () => {
     vi.setSystemTime(new Date('2026-11-17T23:30:00Z')); // the 18th in Israel
     const host = render(
       <Providers me={en}>
-        <Shell section="desk" onSection={() => {}} role="manager" desk requests sales staff>
+        <Shell section="desk" onSection={() => {}} role="manager" desk sales staff>
           <p>content</p>
         </Shell>
       </Providers>,

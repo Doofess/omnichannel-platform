@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
@@ -7,10 +7,8 @@ import type { CreditRequest } from '@omni/api-contract';
 import { requestPowers } from '@omni/client-core/requests';
 import { App } from '../../src/renderer/app/App';
 import { Providers } from '../../src/renderer/app/Providers';
-import { InboxPage } from '../../src/renderer/inbox/InboxPage';
-import { useOpenRequests } from '../../src/renderer/requests/useRequests';
+import { ActivityPage } from '../../src/renderer/activity/ActivityPage';
 import { RequestRow } from '../../src/renderer/requests/RequestRow';
-import { RequestsPage } from '../../src/renderer/requests/RequestsPage';
 import { dana, installAuth, okResult } from './auth/fakeAuth';
 import { dialogOf, en, must } from './appointments/bookFixtures';
 import { installApi, flush, type Handler } from './calendar/fakeApi';
@@ -82,13 +80,18 @@ const R_OWN = req({
   created_at: ago(1),
 });
 
-type Query = { state?: string } | undefined;
-const stateOf = (q: unknown) => (q as Query)?.state ?? 'open';
+// The Activity feed over the store: every request is a row, newest first (an open one by its filing time, a decided one by its decision).
+const feed = (rows: CreditRequest[]) => ({
+  data: [...rows]
+    .sort((a, b) => Date.parse(b.decided_at ?? b.created_at) - Date.parse(a.decided_at ?? a.created_at))
+    .map((r) => ({ type: 'request', id: r.id, at: r.decided_at ?? r.created_at, attention: r.state === 'open', notice: null, request: r, notice_ids: [] })),
+  page: { has_more: false, next_cursor: null },
+});
 
 function store(initial: CreditRequest[]) {
   const rows = [...initial];
   const handlers: Record<string, Handler> = {
-    creditRequests: (_b, _r, q) => rows.filter((r) => r.state === stateOf(q)),
+    activity: () => feed(rows),
     creditRequest: (_b, id) => rows.find((r) => r.id === id) ?? { ok: false, problem: { status: 404, code: 'NOT_FOUND', fieldErrors: [] } },
   };
   return { rows, handlers };
@@ -103,7 +106,7 @@ const wrap = (ui: ReactNode) => (
 function mountPage(role: 'manager' | 'receptionist' | 'trainer', perms: string[], rows: CreditRequest[], extra: Record<string, Handler> = {}, ownStaffId = 'S1') {
   const s = store(rows);
   const call = installApi({ ...s.handlers, ...extra });
-  const host = render(wrap(<RequestsPage branchId="b1" role={role} powers={requestPowers(perms)} ownStaffId={ownStaffId} />));
+  const host = render(wrap(<ActivityPage branchId="b1" role={role} powers={requestPowers(perms)} ownStaffId={ownStaffId} onCountChange={() => {}} />));
   return { host, call, rows: s.rows };
 }
 
@@ -126,16 +129,10 @@ async function typeArea(el: Element | null, value: string) {
 }
 
 describe('list', () => {
-  it('the_title_carries_the_seal_check_icon_D437', async () => {
-    const { host } = mountPage('manager', MANAGER, [R_OWN]);
-    await flush();
-    expect(host.querySelector('h1 > svg[data-icon="seal-check"]')).not.toBeNull();
-  });
-
-  it('open rows oldest first with kind, member, requester, age and reason', async () => {
+  it('open rows newest first with kind, member, requester, age and reason', async () => {
     const { host } = mountPage('manager', MANAGER, [R_OWN, R_NOCHARGE, R_FREE]);
     await flush();
-    expect(idsIn(must(host.querySelector('[data-section="open"]'), 'open'))).toEqual(['r1', 'r2', 'r3']);
+    expect(idsIn(host)).toEqual(['r3', 'r2', 'r1']);
     const c = card(host, 'r1');
     expect(c.textContent).toContain('Free Session');
     expect(c.textContent).toContain('Dana Levi');
@@ -223,7 +220,7 @@ describe('list', () => {
     const host = render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <Providers me={{ language: 'he', form_of_address: null }}>
-          <RequestsPage branchId="b1" role="manager" powers={requestPowers(MANAGER)} ownStaffId="S1" />
+          <ActivityPage branchId="b1" role="manager" powers={requestPowers(MANAGER)} ownStaffId="S1" onCountChange={() => {}} />
         </Providers>
       </QueryClientProvider>,
     );
@@ -251,7 +248,7 @@ describe('list', () => {
     const rejected = req({ id: 'd2', state: 'rejected', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decided_at: ago(2), decision_note: 'Not eligible' });
     const { host } = mountPage('manager', MANAGER, [approved, rejected]);
     await flush();
-    const recent = must(host.querySelector<HTMLElement>('[data-section="recent"]'), 'recent');
+    const recent = host;
     expect(idsIn(recent)).toEqual(['d2', 'd1']);
     expect(recent.querySelectorAll('.rq-card')).toHaveLength(0);
     const rows = [...recent.querySelectorAll<HTMLButtonElement>('button.rq-row')];
@@ -314,7 +311,7 @@ describe('list', () => {
   it('an empty open list shows the empty text', async () => {
     const { host } = mountPage('manager', MANAGER, []);
     await flush();
-    expect(host.textContent).toContain('No open requests.');
+    expect(host.textContent).toContain('Nothing here yet.');
   });
 });
 
@@ -420,17 +417,17 @@ describe('approve', () => {
         gone = true;
         return { ...R_FREE, state: 'approved' };
       },
-      creditRequests: (_b, _r, q) => (stateOf(q) === 'open' && !gone ? [R_FREE] : []),
+      activity: () => feed(gone ? [{ ...R_FREE, state: 'approved', decided_at: ago(0) } as CreditRequest] : [R_FREE]),
     });
     await flush();
-    const before = calls(call, 'creditRequests').length;
+    const before = calls(call, 'activity').length;
     await open(host);
     await press(must(dialogOf(host, 'Approve the Request'), 'dialog'), 'Approve');
     await flush();
     expect(dialogOf(host, 'Approve the Request')).toBeNull();
     expect(dialogOf(host, 'Request approved')).not.toBeNull();
-    expect(calls(call, 'creditRequests').length).toBeGreaterThan(before);
-    expect(host.querySelector('[data-request="r1"]')).toBeNull();
+    expect(calls(call, 'activity').length).toBeGreaterThan(before);
+    expect(host.querySelector('article[data-request="r1"]')).toBeNull();
   });
 });
 
@@ -471,22 +468,22 @@ describe('races', () => {
         gone = true;
         return closed;
       },
-      creditRequests: (_b, _r, q) => (stateOf(q) === 'open' && !gone ? [R_FREE] : []),
+      activity: () => feed(gone ? [] : [R_FREE]),
     });
     await flush();
     await pressLabel(card(host, 'r1'), approveFor('Dana Levi'));
     await flush();
     const d = must(dialogOf(host, 'Approve the Request'), 'dialog');
-    const before = calls(call, 'creditRequests').length;
+    const before = calls(call, 'activity').length;
     await press(d, 'Approve');
     await flush();
     expect(d.textContent).toContain('The request is no longer open.');
     expect(buttonByText(d, 'Approve')!.disabled).toBe(true);
-    expect(calls(call, 'creditRequests').length).toBeGreaterThan(before);
-    expect(host.querySelector('[data-section="open"] [data-request="r1"]')).toBeNull();
+    expect(calls(call, 'activity').length).toBeGreaterThan(before);
+    expect(host.querySelector('article[data-request="r1"]')).toBeNull();
   });
 
-  it('the row the winner approved shows under Recent decisions with the winner name after the loser is told it is closed', async () => {
+  it('the row the winner approved shows as a decided row with the winner name after the loser is told it is closed', async () => {
     const won = { ...R_FREE, state: 'approved', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decided_at: ago(1) } as CreditRequest;
     let gone = false;
     const { host } = mountPage('manager', MANAGER, [R_FREE], {
@@ -495,20 +492,16 @@ describe('races', () => {
         return closed;
       },
       creditRequest: () => (gone ? won : R_FREE),
-      creditRequests: (_b, _r, q) => {
-        const s = stateOf(q);
-        if (s === 'open') return gone ? [] : [R_FREE];
-        if (s === 'approved') return gone ? [won] : [];
-        return [];
-      },
+      activity: () => feed(gone ? [won] : [R_FREE]),
     });
     await flush();
     await pressLabel(card(host, 'r1'), approveFor('Dana Levi'));
     await flush();
     await press(must(dialogOf(host, 'Approve the Request'), 'dialog'), 'Approve');
     await flush();
-    const recent = must(host.querySelector<HTMLElement>('[data-section="recent"]'), 'recent');
+    const recent = host;
     expect(idsIn(recent)).toEqual(['r1']);
+    expect(host.querySelector('article[data-request="r1"]')).toBeNull();
     await click(must(recent.querySelector('.rq-row'), 'row'));
     await flush();
     expect(must(dialogOf(host, 'Requests'), 'window').textContent).toContain('Decided by Mia Boss');
@@ -518,7 +511,7 @@ describe('races', () => {
     let version = 1;
     let n = 0;
     const { host, call } = mountPage('manager', MANAGER, [R_FREE], {
-      creditRequests: (_b, _r, q) => (stateOf(q) === 'open' ? [{ ...R_FREE, version }] : []),
+      activity: () => feed([{ ...R_FREE, version }]),
       approveCreditRequest: () => {
         n += 1;
         if (n === 1) {
@@ -554,7 +547,7 @@ describe('races', () => {
     await flush();
     expect(d.textContent).toContain('Couples sessions are only for members linked as a couple.');
     expect(buttonByText(d, 'Approve')!.disabled).toBe(false);
-    expect(host.querySelector('[data-section="open"] [data-request="r1"]')).not.toBeNull();
+    expect(host.querySelector('article[data-request="r1"]')).not.toBeNull();
   });
 
   it('a network failure then a second press replays the same body with the same key', async () => {
@@ -587,7 +580,7 @@ describe('a failed background read', () => {
     let listFails = false;
     let n = 0;
     const { host, call } = mountPage('manager', MANAGER, [R_FREE], {
-      creditRequests: (_b, _r, q) => (listFails ? { ok: false, network: true } : stateOf(q) === 'open' ? [R_FREE] : []),
+      activity: () => (listFails ? { ok: false, network: true } : feed([R_FREE])),
       approveCreditRequest: () => {
         n += 1;
         return n === 1 ? { ok: false, network: true } : { ...R_FREE, state: 'approved' };
@@ -600,16 +593,16 @@ describe('a failed background read', () => {
     await press(d, 'Approve');
     await flush();
     listFails = true;
-    const before = calls(call, 'creditRequests').length;
+    const before = calls(call, 'activity').length;
+    // Bringing the window back reads the list again.
     await act(async () => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
+      window.dispatchEvent(new Event('focus'));
     });
     await flush();
-    expect(calls(call, 'creditRequests').length).toBeGreaterThan(before);
+    expect(calls(call, 'activity').length).toBeGreaterThan(before);
     expect(d.textContent).not.toContain('The request is no longer open.');
     expect(buttonByText(d, 'Approve')!.disabled).toBe(false);
-    expect(host.querySelector('[data-section="open"] [data-request="r1"]')).not.toBeNull();
+    expect(host.querySelector('article[data-request="r1"]')).not.toBeNull();
     await press(d, 'Approve');
     await flush();
     const sent = calls(call, 'approveCreditRequest');
@@ -619,7 +612,7 @@ describe('a failed background read', () => {
   });
 });
 
-describe('inbox', () => {
+describe('a request notice opened beside the list', () => {
   const notice = (over: Record<string, unknown> = {}) => ({
     id: 'n1',
     kind: 'credit_request_opened',
@@ -630,18 +623,20 @@ describe('inbox', () => {
     read_at: '2026-11-03T10:01:00Z',
     ...over,
   });
+  const noticeRow = (n: ReturnType<typeof notice>) => ({ type: 'notice', id: n.id, at: n.created_at, attention: n.read_at === null, notice: n, request: null, notice_ids: [] });
 
-  function mountInbox(items: ReturnType<typeof notice>[], rows: CreditRequest[], extra: Record<string, Handler> = {}, perms = MANAGER) {
+  function mountInbox(items: ReturnType<typeof notice>[], rows: CreditRequest[], extra: Record<string, Handler> = {}, perms = MANAGER, onCountChange: () => void = () => {}) {
     const s = store(rows);
     const call = installApi({
       ...s.handlers,
-      notifications: () => ({ data: items, page: { has_more: false, next_cursor: null } }),
+      // Notices about requests the feed did not fold stay notice rows.
+      activity: () => ({ data: items.map(noticeRow), page: { has_more: false, next_cursor: null } }),
       notification: (_b, _r, id) => items.find((i) => i.id === id) ?? null,
       markNotificationRead: (_b, _r, id) => ({ id, read_at: '2026-11-03T10:02:00Z' }),
       ...extra,
     });
     const host = render(
-      wrap(<InboxPage branchId="b1" role="manager" openId="n1" onOpenRequest={vi.fn()} requestPowers={requestPowers(perms)} ownStaffId="S1" />),
+      wrap(<ActivityPage branchId="b1" role="manager" openId="n1" powers={requestPowers(perms)} ownStaffId="S1" onCountChange={onCountChange} />),
     );
     return { host, call };
   }
@@ -668,45 +663,18 @@ describe('inbox', () => {
     expect(calls(call, 'approveCreditRequest')[0]![3]).toEqual({ expected_version: 1 });
   });
 
-  it('a decision made in the window reads the shared open list again, so the badge count drops', async () => {
-    const { host } = (() => {
-      const items = [notice()];
-      const s = store([R_FREE]);
-      const rows = s.rows;
-      installApi({
-        ...s.handlers,
-        notifications: () => ({ data: items, page: { has_more: false, next_cursor: null } }),
-        notification: () => items[0],
-        markNotificationRead: (_b, _r, id) => ({ id, read_at: '2026-11-03T10:02:00Z' }),
-        approveCreditRequest: () => {
-          rows[0] = { ...R_FREE, state: 'approved' };
-          return rows[0];
-        },
-      });
-      const powers = requestPowers(MANAGER);
-      function Badge() {
-        const { decidable } = useOpenRequests('b1', 'manager', powers, 'S1');
-        return <span data-badge>{decidable}</span>;
-      }
-      return {
-        host: render(
-          wrap(
-            <>
-              <Badge />
-              <InboxPage branchId="b1" role="manager" openId="n1" onOpenRequest={vi.fn()} requestPowers={powers} ownStaffId="S1" />
-            </>,
-          ),
-        ),
-      };
-    })();
-    await vi.waitFor(() => expect(host.querySelector('[data-badge]')!.textContent).toBe('1'));
+  it('a decision made in the window asks for the count again, so the badge drops at once', async () => {
+    const count = vi.fn();
+    const { host } = mountInbox([notice()], [R_FREE], { approveCreditRequest: () => ({ ...R_FREE, state: 'approved' }) }, MANAGER, count);
+    await flush();
     await press(host, 'Open request');
     await flush();
+    count.mockClear();
     await pressLabel(must(dialogOf(host, 'Requests'), 'window'), approveFor('Dana Levi'));
     await flush();
     await press(must(dialogOf(host, 'Approve the Request'), 'd'), 'Approve');
     await flush();
-    expect(host.querySelector('[data-badge]')!.textContent).toBe('0');
+    expect(count).toHaveBeenCalled();
   });
 
   it('a decided row is read-only with state, decider and note', async () => {
@@ -740,7 +708,7 @@ describe('inbox', () => {
 });
 
 describe('sidebar', () => {
-  async function signedIn(roleName: string, perms: string[], rows: CreditRequest[]) {
+  async function signedIn(roleName: string, perms: string[], rows: CreditRequest[], count = 0) {
     const s = store(rows);
     const call = installApi({
       ...s.handlers,
@@ -765,7 +733,7 @@ describe('sidebar', () => {
     });
     installAuth({}, [dana]);
     (window as unknown as { desktop: Record<string, unknown> }).desktop.inbox = {
-      unreadCount: vi.fn().mockResolvedValue(okResult(0)),
+      unreadCount: vi.fn().mockResolvedValue(okResult(count)),
       onOpen: vi.fn(() => () => {}),
     };
     const host = render(<App />);
@@ -780,27 +748,30 @@ describe('sidebar', () => {
   }
   const nav = (host: ParentNode) => host.querySelector('nav')!.textContent ?? '';
 
-  it('a vice manager sees Requests', async () => {
+  const openActivity = async (host: ParentNode) => {
+    await click([...host.querySelectorAll('nav button')].find((b) => b.textContent?.includes('Activity')));
+    await flushN(3);
+  };
+
+  it('a vice manager has no Requests entry, and Activity offers the Requests chip', async () => {
     const { host } = await signedIn('manager', VICE, [R_FREE]);
-    expect(nav(host)).toContain('Requests');
-  });
-
-  it('a receptionist sees Requests and no badge for their own rows', async () => {
-    const { host } = await signedIn('receptionist', RECEPTIONIST, [R_OWN]);
-    await vi.waitFor(() => expect(nav(host)).toContain('Requests'));
-    await flushN(3);
-    expect(host.querySelector('nav [aria-label$="open"]')).toBeNull();
-  });
-
-  it('a role with none of the four permissions has no section and no call', async () => {
-    const { host, call } = await signedIn('consultant', ['members.couples'], [R_FREE]);
-    await flushN(3);
     expect(nav(host)).not.toContain('Requests');
+    expect(nav(host)).toContain('Activity');
+    await openActivity(host);
+    expect(host.querySelector('[data-testid="activity-chip-requests"]')).not.toBeNull();
+  });
+
+  it('a role with none of the four permissions has Activity but no Requests chip and no request call', async () => {
+    const { host, call } = await signedIn('consultant', ['members.couples'], [R_FREE]);
+    await openActivity(host);
+    expect(nav(host)).toContain('Activity');
+    expect(host.querySelector('[data-testid="activity-chip-all"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="activity-chip-requests"]')).toBeNull();
     expect(calls(call, 'creditRequests')).toHaveLength(0);
   });
 
-  it('the badge counts the open rows the role may decide', async () => {
-    const { host } = await signedIn('manager', MANAGER, [R_FREE, R_NOCHARGE, R_OWN]);
-    await vi.waitFor(() => expect(host.querySelector('nav [aria-label="2 open"]')).not.toBeNull());
+  it('the badge shows the count main reads, not a count the page works out', async () => {
+    const { host } = await signedIn('manager', MANAGER, [R_FREE, R_NOCHARGE, R_OWN], 2);
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('2'));
   });
 });

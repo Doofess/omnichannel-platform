@@ -44,16 +44,16 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S14 | Manager home: shorter request cards, round ✓ / ✗ | built (D522): round ✓ and ✗ beside the name, one grey line for who asked and the session, decided requests as one row that opens the request; both apps |
 | S15 | Saving the branch edit screen returns to the branch page | done (D524): the flow already did this and stays; a navigation test pins it; the emulator check is part of the hand check |
 | S16 | Phone fields accept 05X-XXX-XXXX as well as +972 | built (D527): every phone field in both apps shows the dashes as you type, the reader checks the length by the first digit and takes pasted numbers, and sign-in starts empty with a grey example; the emulator and Windows check is part of the hand check |
-| S17 | Unread count badge on the notifications tab | open (meets S34 and S35) |
+| S17 | Unread count badge on the notifications tab | built (D529, plan `2026-11-27-activity-and-side-menu.md`): a red count on the Activity tab, where notifications and requests are one list; Windows' badge turns red too; the hand check waits for the end of the file |
 | S18 | Customer-service number opens a WhatsApp chat | open |
 | S19 | Manager's appointment detail screen: rework; "session 7 of 48" instead of "from a package" | open |
 | S20 | Research world-leading examples for every UX item; is Figma worth it | standing rule; Figma: not now (see the answer below) |
 | S21 | Weekly and monthly grids fill the screen down to the bottom, plus button over the grid; monthly view revamped | open |
-| S22 | Home: "new tour" becomes "new appointment" | open |
+| S22 | Home: "new tour" becomes "new appointment" | decided (D530): one New appointment card for everyone who can book, one desk button on Windows; built in part B of `2026-11-27-activity-and-side-menu.md` |
 | S23 | Booking screen's "החלפה" becomes a round yellow pencil | built with S01 (D496) |
 | S24 | Monthly view, other views, then Android back returns to the first view | open |
 | S25 | Branch page edit button as a round yellow icon in the corner | held: on 2026-11-22 the user said of the branch page "in this page specifcally leave it as it is"; confirm at S25 |
-| S26 | Bottom bar: appointments in the middle | open (meets S35) |
+| S26 | Bottom bar: appointments in the middle | decided (D528): the bar is Home, Appointments, Activity; built in part B of `2026-11-27-activity-and-side-menu.md` |
 | S27 | Request cards: hourglass icon instead of "open" | built with S14 (D523): an hourglass and "Today", "Yesterday" or "{n} days" |
 | S28 | Branch edit photo: trash and pencil icons over the photo; a pop-up for change and crop with "Take picture" and a camera icon | built (D526): a trash and a pencil over the branch background photo on a faint fade in both apps; on the phone the pencil's window chooses, takes or crops the photo (the saved one too), on Windows it opens the file window; the emulator and Windows check is part of the hand check |
 | S29 | Branch edit Save stays at the bottom, with a save icon, same size | built (D525): a pinned Save bar above the tab bar on every edit page of the phone, a floppy-disk icon on Save in both apps |
@@ -61,8 +61,8 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S31 | Appointment search in the views pill (Outlook iOS) | open |
 | S32 | "Group" icon in the pill: scrollable list of the staff the viewer may see | open |
 | S33 | Views menu: the pill turns into the menu; an icon per view | open |
-| S34 | Notifications move into home; requests return to the bottom bar | open (meets S17) |
-| S35 | Hamburger side menu instead of the bottom bar | open (research: hidden navigation lowers use; ask) |
+| S34 | Notifications move into home; requests return to the bottom bar | built (D529): requests and notifications merge into one Activity tab (the user's answer) in both apps; Home has no bell and no requests section |
+| S35 | Hamburger side menu instead of the bottom bar | decided (D528): a bar of three plus a side menu from the start edge with Branch and Settings; built in part B of `2026-11-27-activity-and-side-menu.md` |
 | S36 | Branch page title: name and address, chain logo on the other side | open |
 
 Figma (S20): not worth it now. Its MCP produces React and Tailwind rather than Compose, the look is already kept as tokens in code on both apps, and the Gold and GymBro themes live there. The free Starter plan with Google's Material 3 kit is enough for sketching a screen. Revisit when a designer joins.

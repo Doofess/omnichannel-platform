@@ -1,5 +1,7 @@
 package dev.omni.pilot.api
 
+import dev.omni.pilot.api.model.ActivityCount
+import dev.omni.pilot.api.model.ActivityItem
 import dev.omni.pilot.api.model.AdmissionCheckBody
 import dev.omni.pilot.api.model.AdmissionResult
 import dev.omni.pilot.api.model.Appointment
@@ -137,6 +139,19 @@ data class InboxQuery(
     internal fun toMap(): Map<String, String> = buildMap {
         unreadOnly?.let { put("unread_only", it.toString()) }
         since?.let { put("since", it) }
+        cursor?.let { put("cursor", it) }
+        limit?.let { put("limit", it.toString()) }
+    }
+}
+
+/** The Activity feed's filter (`all`, `unread` or `requests`) and paging; absent values are not sent (S17). */
+data class ActivityQuery(
+    val filter: String? = null,
+    val cursor: String? = null,
+    val limit: Int? = null,
+) {
+    internal fun toMap(): Map<String, String> = buildMap {
+        filter?.let { put("filter", it) }
         cursor?.let { put("cursor", it) }
         limit?.let { put("limit", it.toString()) }
     }
@@ -291,6 +306,12 @@ suspend fun ApiClient.notification(branchId: String, role: ActingRole, id: Strin
 
 suspend fun ApiClient.markNotificationRead(branchId: String, role: ActingRole, id: String, m: Mutation): NotificationRead =
     one("POST", inbox(branchId, "/${enc(id)}/read"), NotificationRead.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.activity(branchId: String, role: ActingRole, query: ActivityQuery = ActivityQuery()): Paged<ActivityItem> =
+    list("GET", "/branches/${enc(branchId)}/me/activity", ActivityItem.serializer(), role = role, query = query.toMap())
+
+suspend fun ApiClient.activityCount(branchId: String, role: ActingRole): ActivityCount =
+    one("GET", "/branches/${enc(branchId)}/me/activity/count", ActivityCount.serializer(), role = role)
 
 suspend fun ApiClient.operation(id: String): Operation = one("GET", "/operations/${enc(id)}", Operation.serializer())
 

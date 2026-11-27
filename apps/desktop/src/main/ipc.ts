@@ -1,4 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import type { ActingRole } from '@omni/api-client';
 import { DesktopQuickSessionBody, SignInCodeBody } from '@omni/api-contract';
 import { STAFF_ROLES } from '@omni/booking-domain';
 import type { MediaPurpose } from '@omni/booking-domain/profile';
@@ -85,7 +86,9 @@ export function registerBridgeIpc({ auth, api, settings, inbox, media, tiles, up
     typeof minutes === 'number' ? settings.setIdleMinutes(minutes) : invalidRequest(),
   );
 
-  handle(CHANNELS.inboxUnreadCount, () => inbox.unreadCount());
+  handle(CHANNELS.inboxUnreadCount, (role) =>
+    role === undefined ? inbox.unreadCount(undefined) : typeof role === 'string' && (ROLES as readonly string[]).includes(role) ? inbox.unreadCount(role as ActingRole) : invalidRequest(),
+  );
 
   // `keep` is opt-in (D432): anything but `true` is not kept. The cache key comes from the link inside main.
   handle(CHANNELS.mediaImage, (url, keep) => (link(url) ? media.image(url, keep === true) : invalidRequest()));

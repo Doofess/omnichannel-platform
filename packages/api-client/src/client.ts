@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  ActivityCount,
+  ActivityItem,
   AdmissionResult,
   Appointment,
   AppointmentContact,
@@ -123,6 +125,7 @@ import {
   type RevokeSessionsBody,
   type SignInCodeBody,
   type SignInVerifyBody,
+  type ActivityQuery,
   type InboxQuery,
   type PreferencesBody,
   type RegisterDeviceBody,
@@ -463,6 +466,11 @@ export function createApiClient(o: ApiClientOptions) {
       one('GET', inboxPath(branchId, `/${encodeURIComponent(id)}`), Notification, { role }),
     markNotificationRead: (branchId: string, role: ActingRole, id: string, m?: Mutation) =>
       post(inboxPath(branchId, `/${encodeURIComponent(id)}/read`), NotificationRead, undefined, m, role),
+    // The Activity feed: notices and credit requests in one list, and the count of rows that need the reader (S17, D529).
+    activity: async (branchId: string, role: ActingRole, q?: ActivityQuery): Promise<OkList<ActivityItem>> =>
+      (await call('GET', `/branches/${e(branchId)}/me/activity`, OkList(ActivityItem), { role, query: qs(q) })) as OkList<ActivityItem>,
+    activityCount: (branchId: string, role: ActingRole) =>
+      one('GET', `/branches/${e(branchId)}/me/activity/count`, ActivityCount, { role }),
 
     // Device push tokens (plan 4; plan 26 adds transport fcm). The token is a secret: it is sent once and never returned.
     registerDevice: (installationId: string, b: RegisterDeviceBody, m?: Mutation) =>

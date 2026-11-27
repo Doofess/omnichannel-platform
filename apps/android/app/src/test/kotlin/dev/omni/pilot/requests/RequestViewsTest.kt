@@ -27,6 +27,10 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.OmniJson
 import dev.omni.pilot.api.model.CreditRequest
 import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.activity.ActivityCount
+import dev.omni.pilot.activity.ActivityFixtures
+import dev.omni.pilot.activity.ActivityModel
+import dev.omni.pilot.activity.ActivityScreen
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.requests.RequestFixtures.BASE
 import dev.omni.pilot.requests.RequestFixtures.json
@@ -66,25 +70,19 @@ class RequestViewsTest {
 
     private val opened = mutableListOf<String>()
 
-    private fun show(role: ActingRole, me: Me, open: List<String>, recent: List<String> = emptyList()): RequestsModel {
-        fake.on("GET", BASE) { r ->
-            when (r.query) {
-                "state=open" -> RequestFixtures.list(*open.toTypedArray())
-                "state=approved" -> RequestFixtures.list(*recent.toTypedArray())
-                else -> RequestFixtures.list()
-            }
-        }
-        val model = RequestsModel(fake.api, ActingContext(fake.api, "b1", role, me)) { now }
-        runBlocking { model.refresh() }
-        rule.setOmni { RequestsSection(model, appScope(), onOpen = { opened += it }) }
-        rule.waitUntil(5_000) { exists("requests-section") }
-        return model
+    // The cards and rows are shown by the Activity screen (S34); the feed holds the open rows, then the decided ones.
+    private fun wrap(requestJson: String): String {
+        val id = Regex("\"id\":\"([^\"]*)\"").find(requestJson)!!.groupValues[1]
+        return """{"type":"request","id":"$id","at":"2026-11-01T08:00:00Z","attention":false,"notice":null,"request":$requestJson,"notice_ids":[]}"""
     }
 
-    @Test fun `the header shows the open count of rows this role can decide`() {
-        show(ActingRole.manager, managerMe, listOf(json(id = "r1"), json(id = "r2", by = "s1", role = "manager")))
-        assertTrue(shown(hebrew(K.REQUESTS_TITLE)))
-        assertTrue(shown(hebrew(K.REQUESTS_OPEN_COUNT, "n" to 1)))
+    private fun show(role: ActingRole, me: Me, open: List<String>, recent: List<String> = emptyList()): ActivityModel {
+        fake.on("GET", ActivityFixtures.PATH, ActivityFixtures.page((open + recent).map(::wrap)))
+        val model = ActivityModel(fake.api, ActingContext(fake.api, "b1", role, me), ActivityCount(fake.api, "b1", role)) { now }
+        runBlocking { model.refresh() }
+        rule.setOmni { ActivityScreen(model, onOpenNotice = {}, onOpenRequest = { opened += it }, scope = appScope(), now = { now }) }
+        rule.waitUntil(5_000) { exists("activity-list") }
+        return model
     }
 
     @Test fun `each card shows kind, member, who asked, age and reason`() {
@@ -94,11 +92,6 @@ class RequestViewsTest {
         assertTrue(shown(hebrew(K.REQUESTS_BY, "name" to "Noa")))
         assertTrue(shown(hebrew(K.REQUESTS_AGE_DAYS_SHORT, "n" to 2)))
         assertTrue(shown("birthday"))
-    }
-
-    @Test fun `an empty open list says so`() {
-        show(ActingRole.manager, managerMe, emptyList())
-        assertTrue(shown(hebrew(K.REQUESTS_EMPTY)))
     }
 
     @Test fun `an own card shows Your request and no approve or reject`() {
@@ -130,12 +123,11 @@ class RequestViewsTest {
         assertFalse(exists("request-reject"))
     }
 
-    @Test fun `recent decisions show read-only below the open ones`() {
+    @Test fun `decided requests show as one row below the open ones in time order`() {
         show(
             ActingRole.manager, managerMe, listOf(json(id = "r1")),
             listOf(json(id = "r9", state = "approved", decidedBy = "Maya", note = "fine", decidedAt = "2026-11-02T08:00:00Z")),
         )
-        assertTrue(shown(hebrew(K.REQUESTS_RECENT)))
         assertTrue(shown(hebrew(K.REQUESTS_STATE_APPROVED)))
         // A decided request is one tight row (S14): the decider and the note are on the request it opens.
         assertFalse(shown(hebrew(K.REQUESTS_DECIDED_BY, "name" to "Maya")))

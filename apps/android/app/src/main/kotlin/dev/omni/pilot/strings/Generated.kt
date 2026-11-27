@@ -764,6 +764,15 @@ object K {
     const val CALENDAR_SLOT_LAYER = "calendar.slotLayer"
     const val TABS_COMING_SOON = "tabs.comingSoon"
     const val INBOX_NOTIFICATIONS_OFF = "inbox.notificationsOff"
+    const val TABS_ACTIVITY = "tabs.activity"
+    const val ACTIVITY_TITLE = "activity.title"
+    const val ACTIVITY_FILTER_ALL = "activity.filterAll"
+    const val ACTIVITY_FILTER_UNREAD = "activity.filterUnread"
+    const val ACTIVITY_EMPTY = "activity.empty"
+    const val ACTIVITY_EMPTY_UNREAD = "activity.emptyUnread"
+    const val ACTIVITY_EMPTY_REQUESTS = "activity.emptyRequests"
+    const val ACTIVITY_DAY_TODAY = "activity.dayToday"
+    const val ACTIVITY_DAY_YESTERDAY = "activity.dayYesterday"
     const val REQUESTS_TITLE = "requests.title"
     const val REQUESTS_OPEN_COUNT = "requests.openCount"
     const val REQUESTS_EMPTY = "requests.empty"
@@ -1784,6 +1793,15 @@ internal object CatalogEn {
         "calendar.slotLayer" to "{day}. Up and Down arrows choose a time, Enter opens a new appointment.",
         "tabs.comingSoon" to "This screen arrives in a later update.",
         "inbox.notificationsOff" to "Notifications are off for this app. Turn them on in the phone's settings to get reminders; the inbox still shows everything.",
+        "tabs.activity" to "Activity",
+        "activity.title" to "Activity",
+        "activity.filterAll" to "All",
+        "activity.filterUnread" to "Unread",
+        "activity.empty" to "Nothing here yet.",
+        "activity.emptyUnread" to "Nothing unread.",
+        "activity.emptyRequests" to "No requests yet.",
+        "activity.dayToday" to "Today",
+        "activity.dayYesterday" to "Yesterday",
         "requests.title" to "Requests",
         "requests.openCount" to "{n} open",
         "requests.empty" to "No open requests.",
@@ -1818,6 +1836,9 @@ internal object CatalogEn {
         "requests.stateApproved" to "Approved",
         "requests.stateRejected" to "Rejected",
         "requests.stateWithdrawn" to "Withdrawn",
+    )
+
+    private fun part10(): Map<String, String> = mapOf(
         "requests.decidedBy" to "Decided by {name}",
         "requests.gone" to "This request is not available.",
         "requests.open" to "Open request",
@@ -1827,9 +1848,6 @@ internal object CatalogEn {
         "free.askTitle" to "Request a Free Session",
         "free.kindPersonal" to "Personal session",
         "free.kindCouples" to "Couples session",
-    )
-
-    private fun part10(): Map<String, String> = mapOf(
         "free.confirmTitle" to "Add a Free Session",
         "free.confirmBody" to "A free session for {name}.",
         "free.confirmBodyCouples" to "A couples free session for {a} and {b}.",
@@ -1901,6 +1919,9 @@ internal object CatalogEn {
         "staff.tenure.label" to "Tenure: {tenure}",
         "staff.tenure.lessThanMonth" to "less than a month",
         "staff.tenure.yearOne" to "1 year",
+    )
+
+    private fun part11(): Map<String, String> = mapOf(
         "staff.tenure.yearTwo" to "2 years",
         "staff.tenure.years" to "{n} years",
         "staff.tenure.monthOne" to "1 month",
@@ -1910,9 +1931,6 @@ internal object CatalogEn {
         "staff.roles" to "Roles",
         "staff.rolesRequired" to "Choose at least one role.",
         "staff.roleLocked" to "Only a more senior role can change this.",
-    )
-
-    private fun part11(): Map<String, String> = mapOf(
         "staff.reason" to "Reason",
         "staff.confirm" to "Confirm",
         "staff.confirmAdd" to "{name} ({phone}) will be added with: {roles}.",
@@ -1984,6 +2002,9 @@ internal object CatalogEn {
         "tours.guestName" to "Name",
         "tours.guestPhone" to "Phone",
         "tours.phoneInvalid" to "Enter a valid phone number.",
+    )
+
+    private fun part12(): Map<String, String> = mapOf(
         "tours.giver" to "Giver",
         "tours.giverBusy" to "Busy",
         "tours.erased" to "Contact details erased",
@@ -1993,9 +2014,6 @@ internal object CatalogEn {
         "tours.reason.guest_cancelled" to "Guest cancelled",
         "tours.reason.guest_no_answer" to "No answer",
         "tours.reason.other" to "Other",
-    )
-
-    private fun part12(): Map<String, String> = mapOf(
         "tours.note" to "Note (optional)",
         "tours.attendance" to "Attendance",
         "tours.attendance.came" to "Came",
@@ -2816,6 +2834,15 @@ internal object CatalogHe {
         "calendar.slotLayer" to HeEntry.Plain("{day}. החצים למעלה ולמטה בוחרים שעה, Enter פותח תור חדש."),
         "tabs.comingSoon" to HeEntry.Plain("המסך הזה יגיע בעדכון הבא."),
         "inbox.notificationsOff" to HeEntry.Forms("ההתראות של האפליקציה כבויות. הפעל אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה.", "ההתראות של האפליקציה כבויות. הפעילי אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה.", "ההתראות של האפליקציה כבויות. הפעל/י אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה."),
+        "tabs.activity" to HeEntry.Plain("פעילות"),
+        "activity.title" to HeEntry.Plain("פעילות"),
+        "activity.filterAll" to HeEntry.Plain("הכול"),
+        "activity.filterUnread" to HeEntry.Plain("שלא נקראו"),
+        "activity.empty" to HeEntry.Plain("עדיין אין כאן כלום."),
+        "activity.emptyUnread" to HeEntry.Plain("אין פריטים שלא נקראו."),
+        "activity.emptyRequests" to HeEntry.Plain("עדיין אין בקשות."),
+        "activity.dayToday" to HeEntry.Plain("היום"),
+        "activity.dayYesterday" to HeEntry.Plain("אתמול"),
         "requests.title" to HeEntry.Plain("בקשות"),
         "requests.openCount" to HeEntry.Plain("{n} פתוחות"),
         "requests.empty" to HeEntry.Plain("אין בקשות פתוחות."),
@@ -2850,6 +2877,9 @@ internal object CatalogHe {
         "requests.stateApproved" to HeEntry.Plain("אושרה"),
         "requests.stateRejected" to HeEntry.Plain("נדחתה"),
         "requests.stateWithdrawn" to HeEntry.Plain("בוטלה"),
+    )
+
+    private fun part10(): Map<String, HeEntry> = mapOf(
         "requests.decidedBy" to HeEntry.Plain("החלטה של {name}"),
         "requests.gone" to HeEntry.Plain("הבקשה לא זמינה."),
         "requests.open" to HeEntry.Plain("פתיחת הבקשה"),
@@ -2859,9 +2889,6 @@ internal object CatalogHe {
         "free.askTitle" to HeEntry.Plain("בקשת אימון מתנה"),
         "free.kindPersonal" to HeEntry.Plain("אימון אישי"),
         "free.kindCouples" to HeEntry.Plain("אימון זוגי"),
-    )
-
-    private fun part10(): Map<String, HeEntry> = mapOf(
         "free.confirmTitle" to HeEntry.Plain("הוספת אימון מתנה"),
         "free.confirmBody" to HeEntry.Plain("אימון מתנה עבור {name}."),
         "free.confirmBodyCouples" to HeEntry.Plain("אימון זוגי מתנה עבור {a} ועבור {b}."),
@@ -2933,6 +2960,9 @@ internal object CatalogHe {
         "staff.tenure.label" to HeEntry.Plain("ותק: {tenure}"),
         "staff.tenure.lessThanMonth" to HeEntry.Plain("פחות מחודש"),
         "staff.tenure.yearOne" to HeEntry.Plain("שנה"),
+    )
+
+    private fun part11(): Map<String, HeEntry> = mapOf(
         "staff.tenure.yearTwo" to HeEntry.Plain("שנתיים"),
         "staff.tenure.years" to HeEntry.Plain("{n} שנים"),
         "staff.tenure.monthOne" to HeEntry.Plain("חודש"),
@@ -2942,9 +2972,6 @@ internal object CatalogHe {
         "staff.roles" to HeEntry.Plain("תפקידים"),
         "staff.rolesRequired" to HeEntry.Plain("צריך לבחור לפחות תפקיד אחד."),
         "staff.roleLocked" to HeEntry.Plain("רק תפקיד בכיר יותר יכול לשנות את זה."),
-    )
-
-    private fun part11(): Map<String, HeEntry> = mapOf(
         "staff.reason" to HeEntry.Plain("סיבה"),
         "staff.confirm" to HeEntry.Plain("אישור"),
         "staff.confirmAdd" to HeEntry.Plain("נוסיף את {name} ({phone}) לצוות בתפקידים: {roles}."),
@@ -3016,6 +3043,9 @@ internal object CatalogHe {
         "tours.guestName" to HeEntry.Plain("שם"),
         "tours.guestPhone" to HeEntry.Plain("טלפון"),
         "tours.phoneInvalid" to HeEntry.Plain("צריך להזין מספר טלפון תקין."),
+    )
+
+    private fun part12(): Map<String, HeEntry> = mapOf(
         "tours.giver" to HeEntry.Plain("הסיור עם"),
         "tours.giverBusy" to HeEntry.Plain("אין זמן פנוי"),
         "tours.erased" to HeEntry.Plain("פרטי הקשר נמחקו"),
@@ -3025,9 +3055,6 @@ internal object CatalogHe {
         "tours.reason.guest_cancelled" to HeEntry.Plain("ביטול לפי בקשה"),
         "tours.reason.guest_no_answer" to HeEntry.Plain("אין מענה"),
         "tours.reason.other" to HeEntry.Plain("אחר"),
-    )
-
-    private fun part12(): Map<String, HeEntry> = mapOf(
         "tours.note" to HeEntry.Plain("הערה (לא חובה)"),
         "tours.attendance" to HeEntry.Plain("הגעה"),
         "tours.attendance.came" to HeEntry.Plain("הגיע"),

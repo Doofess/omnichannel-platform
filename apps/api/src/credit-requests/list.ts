@@ -10,7 +10,7 @@ import type { ActorContext, Tx } from '../db/client.js';
 const TS = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
 const LIMIT = 100;
 
-type Row = {
+export type CreditRequestRow = {
   id: string;
   kind: string;
   state: string;
@@ -35,7 +35,7 @@ type Row = {
   version: number;
 };
 
-function select(where: SQL, tail: SQL): SQL {
+export function selectCreditRequests(where: SQL, tail: SQL): SQL {
   return sql`
     select r.id::text as id, r.kind, r.state, r.member_id::text as member_id, case when mc.id is not null then app.shown_name(mc.name_he, mc.name_en) end as member_name,
            pm.id::text as partner_id, case when pc.id is not null then app.shown_name(pc.name_he, pc.name_en) end as partner_name, r.workout_kind,
@@ -59,7 +59,7 @@ function select(where: SQL, tail: SQL): SQL {
     ${tail}`;
 }
 
-function toRequest(r: Row): CreditRequest {
+export function toRequest(r: CreditRequestRow): CreditRequest {
   return {
     id: r.id,
     kind: r.kind,
@@ -85,7 +85,7 @@ function toRequest(r: Row): CreditRequest {
 
 /** One request as the acting staff member reads it; NOT_FOUND when the row policy hides it. */
 export async function loadCreditRequest(tx: Tx, requestId: string): Promise<CreditRequest> {
-  const rows = await tx.execute<Row>(select(sql`r.id = ${requestId}::uuid`, sql``));
+  const rows = await tx.execute<CreditRequestRow>(selectCreditRequests(sql`r.id = ${requestId}::uuid`, sql``));
   if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
   return toRequest(rows[0]);
 }
@@ -94,8 +94,8 @@ export async function loadCreditRequest(tx: Tx, requestId: string): Promise<Cred
 export async function listCreditRequests(tx: Tx, actor: ActorContext, query: CreditRequestListQuery): Promise<CreditRequest[]> {
   if (actor.orgId === undefined || actor.branchId === undefined) throw new DomainError('FORBIDDEN');
   const state = query.state ?? 'open';
-  const rows = await tx.execute<Row>(
-    select(
+  const rows = await tx.execute<CreditRequestRow>(
+    selectCreditRequests(
       sql`r.organization_id = ${actor.orgId}::uuid and r.branch_id = ${actor.branchId}::uuid and r.state = ${state}`,
       sql`order by r.created_at desc, r.id desc limit ${LIMIT}`,
     ),
