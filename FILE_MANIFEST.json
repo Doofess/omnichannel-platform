@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 561965,
-      "sha256": "a0931fafb335a94e1f7456108f80f33418acb34a86aea3e6fa874e0037d90334"
+      "bytes": 561937,
+      "sha256": "de0aee3af82fbd87a88806d5eb5147737ea4b6c5634c142ee4812c568ad17330"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 118994,
-      "sha256": "465687cc4e0ddddcb836382f07a13ce2561ecff0a5f3a20e6f30d6bf5a29f45a"
+      "bytes": 120456,
+      "sha256": "0109cc63c81bee6bea11113309c086ce99fac69da7888da2701af26c94911f58"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 124267,
-      "sha256": "482c12e3f041b5b682424b052c16998287fb3b6d75bf92f52ee2949fc04e35fe"
+      "bytes": 124747,
+      "sha256": "7f71eed33e94e7f05d822eeea66787a9f8ab3afa7a8b11eafca51b6f60319e2e"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1205904,
-      "sha256": "0d6d0f0dc47481bdbe00a567dc8d3e2ec7dc83d58144c6f45b22e0fc9c14ab51"
+      "bytes": 1211900,
+      "sha256": "726702058d29e84cd39fae558594047dca1673d0b0ea5252e6465350538a93b7"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 23312,
-      "sha256": "5a374821bc6ce94651938b54795c766d41c24e9d4005fce138a1da8247ca52c6"
+      "bytes": 23340,
+      "sha256": "7cc56947769318ba944b3d3c7e76a083a5edbff545bb1461c3adea6fcf4224e3"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
@@ -3495,8 +3495,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-27-activity-and-side-menu.md",
-      "bytes": 27152,
-      "sha256": "bf87974d64d6e95901b7ab03638870dbcb07bc215b816b8f06f38859ddc7e616"
+      "bytes": 28453,
+      "sha256": "10f365bb24786eba2db1e2e653470dffd7cad19d9ad71d19984c2a0c3ab28e63"
     }
   ]
 }

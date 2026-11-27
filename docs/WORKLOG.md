@@ -8575,3 +8575,35 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `worktree-s17-activity`; the commit that carries this text; the pull request is opened from this branch.
+
+## November 27, 2026 — Claude — The phone's bar is Home, Appointments and Activity with a side menu; New tour becomes New appointment (S26, S35, S22; D528, D530)
+
+**Changed**
+- Phone app, under `apps/android/app/src/main/kotlin/dev/omni/pilot/`: new `shell/SideMenu.kt` (the drawer sheet from the start edge, its header with the photo, the name and the role line, and the Branch and Settings items) and `shell/MenuButton.kt` (a glass button in the text colour with the List icon, spoken "Open menu"); `shell/Tabs.kt` (the bar loops over Home, Appointments and Activity; Branch and Settings keep their stacks and open from the menu; Back closes the menu first; the shell collects `RequestChanges` and reads the Activity count again; Home's card opens the booking form or self-booking on top of Home, and a save from there shows the new appointment in Appointments); `ui/Screen.kt` and `calendar/CalendarTopBar.kt` (the menu button at the start of each tab root's title bar); `ui/AppIcons.kt` (`List`); `activity/ActivityModel.kt` (a plain reload keeps the pages already loaded); `home/HomeViewModel.kt` and `HomeScreen.kt` (New tour becomes New appointment, or "Book with {trainer}" for a member); `appointments/staff/ProviderPicker.kt` (`canBookTypes`, `canBookSomewhere`, shared with `StaffCalendarViewModel.kt`); `appointments/member/MemberAppointmentsViewModel.kt` (`Member.bookingTrainerName()`, shared with `MemberAppointmentsScreen.kt`); `appointments/staff/BookingScreen.kt` and `member/SelfBookingScreen.kt` (an optional `onBooked`).
+- Windows app: `apps/desktop/src/renderer/desk/DeskPage.tsx` (one New appointment button opening the booking form, Tour last in the type list for a receptionist or manager; New tour removed); `src/renderer/ui/icons.ts` (`List`, paired with the phone's icon set).
+- Strings: `shell.menu.open` and `shell.menu.close` in both catalogs; `Generated.kt` regenerated.
+- Tests: phone new `shell/SideMenuTest.kt` and `testing/MenuHelpers.kt` (`openMenuTab`), updated `ActivityModelTest`, `HomeScreenTest`, `TabStackNavigationTest`, `AppRootTest`, `AppointmentsNavigationTest`, `SettingsScreenTest` and `AppIconsTest`; Windows `desk.test.tsx`, `tours/tours.test.tsx`, `appointments/feedback.test.tsx` and `ui/titleIcon.test.tsx`.
+- Docs: `DECISIONS.md` (rows D528 and D530 marked built), `FRONTEND_PLAN.md` (the lines "Phone navigation" and "New appointment"; the old Tabs line marked as before D528), `STATUS.md`, the slice file rows S22, S26 and S35, and the plan's "Changed during execution".
+
+**Decisions**
+- User answers, 2026-11-27, through AskUserQuestion, recorded in rows D528 and D530 (see the previous entry): "Bar of 3 + side menu (Recommended)", "Follow the language (Recommended)", "Everyone who can book (Recommended)". For the third review round of PR #216: "Merge now, fix in part B (Recommended)", so the two phone items it found are built here.
+- Claude's rulings, to confirm: the notes "Phone navigation (S26, S35)" and "New appointment (S22)" in `DECISIONS.md`, and the plan's execution notes for part B: the menu button only on tab roots and no edge swipe; the staff header photo read while the menu is open; "Book with {trainer}" under the Book button's condition, with no sessions-left check; staff's "can book" on Home as "some provider kind has a bookable type"; only a form opened from Home lands on the new appointment.
+- Paired (D431): the List icon, and New appointment on Home and on the Windows desk. Not paired, because Windows has no bottom bar: the bar of three and the side menu (Windows keeps its sidebar).
+
+**Verification**
+- Fail-first, by the workers' reports: phone `SideMenuTest` 10 of 10 failed, `ActivityModelTest` 2 of 11 (the kept pages and the microsecond tie), `TabStackNavigationTest` 1 of 1 (a decision while Activity is not shown), then for New appointment `HomeScreenTest` 4 of 38 and `TabStackNavigationTest` 5 of 44; Windows `titleIcon.test.tsx` (`expected [...] to have a length of 52 but got 51`), `desk.test.tsx` (`expected [] to have a length of 1 but got +0`) and `tours.test.tsx` (`New appointment not found`).
+- The main session after each task: `scripts/android-gate.sh` 3254 passed with `pnpm test:desktop` 2109 passed (Task 5 and the Windows desk), then `scripts/android-gate.sh` passed again on the New appointment commit.
+- On the three code commits of this branch with these docs in the working tree (all but this entry), after `npx supabase db reset`, `GATE_ANDROID=1 bash scripts/gate.sh`, exit 0:
+typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped, `pnpm test:desktop` 2109 passed, hooks 241 with 0 failed, and `scripts/android-gate.sh` 3259 passed with drift, Kotlin models, strings and calendar vectors ok.
+- Robolectric and jsdom do not judge the look or the gestures: the drawer's slide from the right in Hebrew and the left in English, the menu button's glass, the header photo, and New appointment on Home go to the hand check.
+- Nothing was run in a live app or an emulator, and nothing was deployed (slice 2 has one hand check when the file is done).
+
+**Open questions**
+- For the user to confirm: the rulings above, and the earlier lists (S17/S34, S16, S28, S15/S29, D522/D523), and issue #213.
+- For the hand check: the bar of three and Appointments in the middle in both languages; the menu button on each tab root, the menu from the right in Hebrew, Back closing it, Branch and Settings; the Activity count after deciding a request and going to Home; New appointment on Home as a receptionist (Tour last in the list), a trainer and a member ("Book with {trainer}"); the Windows desk's New appointment.
+
+**Next action**
+- Slice 2: S18 (customer-service link, which goes into the side menu), S19, S21, S24, S31-S33 and S36 (S25 held), queued D508 and the first/last name split, then one hand check of the whole file.
+
+**Commit or PR**
+- Branch `worktree-s35-side-menu`; the commit that carries this text; the pull request is opened from this branch.
