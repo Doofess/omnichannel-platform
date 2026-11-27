@@ -95,8 +95,8 @@
     },
     {
       "path": "apps/api/src/booking/load.ts",
-      "bytes": 36052,
-      "sha256": "8b657bfe5db15d795debbdba12e97092ae101b9ab44f754f6c9e0178ed0becd7"
+      "bytes": 36322,
+      "sha256": "cdfc4b00b8662337c2a71265a9291579fb640e2379c55ace1e95583e645377fd"
     },
     {
       "path": "apps/api/src/booking/move.ts",
@@ -185,13 +185,13 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 30365,
-      "sha256": "b9b51eb28aa1ac5f6793cc2fe47cd0f24effe29fe8b10c6ee2d79648c8c12e4e"
+      "bytes": 30469,
+      "sha256": "5d53f497544791754157b549062a838b49116d64d0d2d335ea5a21d23785423f"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
-      "bytes": 6928,
-      "sha256": "0b006b1458a0212478c2310b8b6c59a3941af980440a400d8ff8f32376a3fc4f"
+      "bytes": 7169,
+      "sha256": "59e8c98d089564be62a095f2837a9738542c6d855fe937eed922bb613e4bd6d5"
     },
     {
       "path": "apps/api/src/routes/devices.ts",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 50511,
-      "sha256": "b9703376d53dca1a741c36e3220ea3904d0427a29da9f4aee70bd83773213766"
+      "bytes": 50863,
+      "sha256": "9a8d7751938a4ff1a3d44969b8ad9356cb831dd17de877ea2934108750acb2c6"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 71032,
-      "sha256": "01be23a5aebb9507036b4fcaee61eb8513acc5956068470e045f8b2249170fb7"
+      "bytes": 71391,
+      "sha256": "ad4d383d31b5a4d050035c1c26176bbee4c0c349087718680591fb2cd6bc4c40"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -3502,6 +3502,11 @@
       "path": "docs/superpowers/plans/2026-11-27-customer-service-whatsapp.md",
       "bytes": 13739,
       "sha256": "638d3807bfbf77a7e72bc693a44462977273a1a83e8ef0d2f264c283a608cb2e"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-27-appointment-detail-rework.md",
+      "bytes": 18042,
+      "sha256": "5746608de01844503b5b1d884119eb74215cffa47ff55055bf2f13537a916c90"
     }
   ]
 }

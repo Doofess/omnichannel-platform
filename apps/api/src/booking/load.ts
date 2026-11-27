@@ -579,6 +579,9 @@ export type AppointmentRow = {
   created_by_role: string | null;
   trains_member: boolean;
   credit_found: boolean;
+  /** The ledger entry of each credit side (consume or override), for the package detail's numbering. */
+  credit_entry_id: string | null;
+  credit_partner_entry_id: string | null;
   credit_package_id: string | null;
   credit_package_expired_now: boolean | null;
   credit_returned: boolean;
@@ -644,6 +647,8 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
                 or (a.partner_member_id is not null and app.actor_trains_member(a.partner_member_id))
            else false end as trains_member,
       cons.id is not null as credit_found,
+      cons.id::text as credit_entry_id,
+      pcons.id::text as credit_partner_entry_id,
       cons.package_id::text as credit_package_id,
       (select p.expires_on < (${asOf.toString()}::timestamptz at time zone ${PILOT_TIME_ZONE})::date
          from app.workout_packages p where p.id = cons.package_id) as credit_package_expired_now,

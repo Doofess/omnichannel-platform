@@ -9,4 +9,5 @@ data class AppointmentCredit(
     val package_id: String? = null,
     val package_expired_now: Boolean? = null,
     val returned: Boolean,
+    val package_detail: AppointmentCreditPackageDetail? = null,
 )

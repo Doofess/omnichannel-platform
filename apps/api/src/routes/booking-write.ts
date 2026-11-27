@@ -8,6 +8,7 @@ import { bookAppointment } from '../booking/book.js';
 import { cancelAppointment } from '../booking/cancel.js';
 import { dbClock, loadViewer } from '../booking/load.js';
 import { changeDuration, moveAppointment } from '../booking/move.js';
+import { withPackageDetails } from '../booking/credit-package.js';
 import { toAppointment } from '../booking/project.js';
 import { UUID, jsonObject, parseBody, uuidField } from '../http/body.js';
 import { mapPgError } from '../http/problem.js';
@@ -87,7 +88,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
           deps.now !== undefined ? Temporal.Instant.fromEpochMilliseconds(deps.now().getTime()) : dbClock(tx);
         const row = await bookAppointment(tx, actor, body, now, clock, operationId, deps.env.REQUEST_DIGEST_KEY);
         const viewer = await loadViewer(tx, actor);
-        return { status: 201, data: toAppointment(row, viewer, now) };
+        return { status: 201, data: await withPackageDetails(tx, row, viewer, toAppointment(row, viewer, now)) };
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
       }
@@ -108,7 +109,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
       try {
         const row = await cancelAppointment(tx, actor, id, body, now, lockedClock(tx), operationId);
         const viewer = await loadViewer(tx, actor);
-        return { status: 200, data: toAppointment(row, viewer, now) };
+        return { status: 200, data: await withPackageDetails(tx, row, viewer, toAppointment(row, viewer, now)) };
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
       }
@@ -126,7 +127,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
       try {
         const row = await moveAppointment(tx, actor, id, body, now, lockedClock(tx), operationId, deps.env.REQUEST_DIGEST_KEY);
         const viewer = await loadViewer(tx, actor);
-        return { status: 200, data: toAppointment(row, viewer, now) };
+        return { status: 200, data: await withPackageDetails(tx, row, viewer, toAppointment(row, viewer, now)) };
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
       }
@@ -143,7 +144,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
       try {
         const row = await changeDuration(tx, actor, id, body, now, lockedClock(tx), operationId, deps.env.REQUEST_DIGEST_KEY);
         const viewer = await loadViewer(tx, actor);
-        return { status: 200, data: toAppointment(row, viewer, now) };
+        return { status: 200, data: await withPackageDetails(tx, row, viewer, toAppointment(row, viewer, now)) };
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
       }

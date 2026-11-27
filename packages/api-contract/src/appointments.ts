@@ -10,11 +10,25 @@ export const ALLOWED_ACTIONS = ['move', 'duration', 'cancel', 'contact', 'prepar
 export const PROVIDER_KINDS = ['trainer', 'consultant'] as const;
 export const TYPE_KINDS = ['trainer_session', 'couples_session', 'consultant_meeting'] as const;
 
+/** Staff only (S19, D532): which session of its package a funded appointment is, and the package's use and expiry. */
+const PackageDetail = z.object({
+  /** The session's place in booking order: the imported used count plus its rank among the package's kept sessions. */
+  number: z.number().int(),
+  count: z.number().int(),
+  used: z.number().int(),
+  /** YYYY-MM-DD, or null for a package with no expiry. */
+  expires_on: z.string().nullable(),
+  /** A free session (a free-workout package). */
+  free: z.boolean(),
+});
+
 const Credit = z.object({
   source: open(['package', 'manager_override'] as const),
   package_id: z.string().optional(),
   package_expired_now: z.boolean().optional(),
   returned: z.boolean(),
+  /** Staff only, never on a history read or a returned or override credit; left out when the package is not readable. */
+  package_detail: PackageDetail.optional(),
 });
 
 /** The server's `toAppointment` projection for one viewer; staff-only fields are optional. */
