@@ -37,9 +37,9 @@ import dev.omni.pilot.ui.addressErrors
 import dev.omni.pilot.ui.birthDateFromIso
 import dev.omni.pilot.ui.birthDateToIso
 import dev.omni.pilot.ui.checkNames
-import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.toDraft
 import dev.omni.pilot.ui.toValues
+import dev.omni.pilot.ui.phoneForEditing
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -192,7 +192,7 @@ class EditNamesModel(
         nameHe = p?.nameHe.orEmpty(), nameEn = p?.nameEn.orEmpty(), gender = p?.gender?.takeIf { it in PersonDetails.GENDERS },
         birthDate = birthDateFromIso(p?.birthDate), startedOnText = birthDateFromIso(p?.startedOn), startedOn = p?.startedOn,
         email = if (contact) p?.email.orEmpty() else "", address = if (contact) p?.homeAddress.toDraft(lang) else AddressDraft.Empty,
-        phone = if (phoneEditable) p?.phone?.let(::formatPhone).orEmpty() else "",
+        phone = if (phoneEditable) p?.phone?.let(::phoneForEditing).orEmpty() else "",
     )
 
     private val followLock = Any()

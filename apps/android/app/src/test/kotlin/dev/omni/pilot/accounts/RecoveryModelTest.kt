@@ -63,8 +63,8 @@ class RecoveryModelTest {
         assertEquals("+972509700002", body()["new_phone_e164"]?.jsonPrimitive?.content)
     }
 
-    @Test fun `the number starts with the Israeli prefix`() {
-        assertEquals("+972", model(AccountsFixtures.member).state.value.phone)
+    @Test fun `the number starts empty`() {
+        assertEquals("", model(AccountsFixtures.member).state.value.phone)
     }
 
     @Test fun `invalid number sets phone error`() = runBlocking {

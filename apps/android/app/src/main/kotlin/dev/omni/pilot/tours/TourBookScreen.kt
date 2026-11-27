@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import dev.omni.pilot.api.model.Tour
@@ -29,6 +28,7 @@ import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.ui.OmniPhoneField
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -96,12 +96,10 @@ fun TourBookScreen(vm: TourBookViewModel, onDone: (Tour) -> Unit, onType: (typeI
             modifier = Modifier.testTag("tour-name"),
             required = true,
         )
-        OmniTextField(
+        OmniPhoneField(
             value = state.phone,
             onValueChange = vm::setPhone,
             label = str(K.TOURS_GUEST_PHONE),
-            keyboard = KeyboardType.Phone,
-            ltr = true,
             error = state.phoneError?.let { resolveError(it, ctx) },
             modifier = Modifier.testTag("tour-phone"),
             required = true,

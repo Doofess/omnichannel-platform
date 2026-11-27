@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.R
@@ -36,11 +35,12 @@ import dev.omni.pilot.ui.CodeField
 import dev.omni.pilot.ui.LegalLine
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
-import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.OmniPhoneField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.Wordmark
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.formatPhone
+import dev.omni.pilot.ui.phoneForEditing
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
 
@@ -72,7 +72,7 @@ fun PhoneScreen(
     val scope = rememberCoroutineScope()
     val desk by vm.desk.state.collectAsState()
     // The number of the last desk request comes back when that request closed, so the person need not type it again.
-    var input by rememberSaveable { mutableStateOf(desk.lastPhone ?: "+972") }
+    var input by rememberSaveable { mutableStateOf(desk.lastPhone?.let(::phoneForEditing) ?: "") }
     var code by rememberSaveable { mutableStateOf("") }
     val countdownRunning = state.countdownSeconds > 0
     // The person chose the number field over the remembered card. It starts true when a closed reception request was for
@@ -139,13 +139,11 @@ fun PhoneScreen(
             )
             state.phoneError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("phone-error")) }
         } else if (state.step == PhoneStep.Enter) {
-            OmniTextField(
+            OmniPhoneField(
                 value = input,
                 onValueChange = { input = it },
                 label = str(K.PHONE_FIELD),
                 modifier = Modifier.testTag("phone-input"),
-                keyboard = KeyboardType.Phone,
-                ltr = true,
                 error = state.phoneError?.let { resolveError(it, ctx) },
             )
         } else {

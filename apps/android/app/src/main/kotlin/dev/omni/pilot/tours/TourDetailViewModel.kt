@@ -27,6 +27,7 @@ import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.onboarding.normalizePhone
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.phoneForEditing
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -92,7 +93,7 @@ data class TourEditForm(
         if (!guestAllowed || after.guest == null) return f.copy(guest = false, name = "", phone = "", nameMissing = false, phoneError = null)
         if (f.guest) {
             if (f.name == before.guest?.name.orEmpty()) f = f.copy(name = after.guest.name)
-            if (f.phone == before.guest?.phone_e164.orEmpty()) f = f.copy(phone = after.guest.phone_e164)
+            if (f.phone == before.guest?.phone_e164?.let(::phoneForEditing).orEmpty()) f = f.copy(phone = phoneForEditing(after.guest.phone_e164))
         }
         return f
     }
@@ -259,7 +260,7 @@ class TourDetailViewModel(
             it.copy(
                 edit = TourEditForm(
                     moves = moves, guest = guest, slot = TourSlot.of(tour.starts_at), giverId = tour.giver_staff_id,
-                    name = if (guest) tour.guest?.name.orEmpty() else "", phone = if (guest) tour.guest?.phone_e164.orEmpty() else "",
+                    name = if (guest) tour.guest?.name.orEmpty() else "", phone = if (guest) tour.guest?.phone_e164?.let(::phoneForEditing).orEmpty() else "",
                 ),
                 error = null,
             )

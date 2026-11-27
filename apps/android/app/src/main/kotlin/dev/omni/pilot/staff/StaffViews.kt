@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.accounts.SessionsRevokeDialog
 import dev.omni.pilot.accounts.SessionsRevokeModel
@@ -72,6 +71,7 @@ import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.ui.OmniPhoneField
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -456,8 +456,8 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
             } else {
                 if (mode == StaffMode.Add) {
                     NameFields("staff-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn, hint = false)
-                    OmniTextField(
-                        value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE), keyboard = KeyboardType.Phone, ltr = true,
+                    OmniPhoneField(
+                        value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE),
                         error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("staff-phone"), required = true,
                     )
                     StartedOnField(s.startedOn, model::setStartedOn, Modifier.testTag("staff-started-on"), s.startedOnError?.let { str(it) }, required = true)

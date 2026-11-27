@@ -9,22 +9,62 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val PHONE_E164 = Regex("^\\+[1-9]\\d{7,14}$")
-private val SEPARATORS = Regex("[\\s\\-().]")
+private val PHONE_READABLE = Regex("^\\+?[0-9]+$")
 
 /**
- * Turns what a person types into E.164, or null. Israeli local numbers (`05X-XXX-XXXX`) become `+9725X…`; a leading
- * `+972` is kept, with a stray trunk `0` after it dropped; any other `+` number is kept as typed.
+ * The code points the reader drops, listed one by one because Java's `\s` is ASCII-only: the invisible marks of
+ * `apps/api/src/members/search.ts` and the separators (white space, no-break spaces, the Unicode dashes, dot, brackets).
+ */
+private val PHONE_DROPPED: Set<Int> = setOf(
+    0x00AD, 0x061C, 0x200B, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2060, 0x2066, 0x2067, 0x2068, 0x2069,
+    0xFEFF,
+    0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0x00A0, 0x202F, 0x002D, 0x05BE, 0x2212, 0x2E, 0x28, 0x29,
+)
+
+private fun isDroppedPhoneChar(code: Int): Boolean =
+    code in PHONE_DROPPED || code in 0x2000..0x200A || code in 0x2010..0x2015
+
+/** The digit count of an Israeli national number by its first digit, or null when no Israeli number starts so. */
+private fun nationalLength(first: Char): Int? = when (first) {
+    '2', '3', '4', '8', '9' -> 8
+    '5', '7' -> 9
+    '1' -> 10
+    else -> null
+}
+
+/** [rest] (after `+972`, `00972`, `972` or a trunk `0`) as `+972...` when it has the length its first digit needs. */
+private fun israeliPhone(rest: String): String? {
+    val national = rest.removePrefix("0")
+    if (national.isEmpty()) return null
+    val length = nationalLength(national[0]) ?: return null
+    return if (national.length == length) "+972$national" else null
+}
+
+/**
+ * Reads what a person typed or pasted as an E.164 number, or null (S16). The invisible marks and separators are dropped; Israeli
+ * numbers (`05X...`, `+972...`, `972...`, `00972...`) need the length their first digit gives (8, 9 or 10 digits after the trunk `0`);
+ * `00` and `+` numbers of other countries must be `+` and 8 to 15 digits. Same cases as `phone.ts` (`phone-read-vectors.json`).
  */
 fun normalizePhone(raw: String): String? {
-    val compact = raw.replace(SEPARATORS, "")
-    val e164 = when {
-        compact.startsWith("+972") -> "+972" + compact.substring(4).removePrefix("0")
-        compact.startsWith("+") -> compact
-        compact.startsWith("972") -> "+972" + compact.substring(3).removePrefix("0")
-        compact.startsWith("0") -> "+972" + compact.substring(1)
+    val compact = StringBuilder()
+    var i = 0
+    while (i < raw.length) {
+        val code = raw.codePointAt(i)
+        if (!isDroppedPhoneChar(code)) compact.appendCodePoint(code)
+        i += Character.charCount(code)
+    }
+    val c = compact.toString()
+    if (!PHONE_READABLE.matches(c)) return null
+    val other = when {
+        c.startsWith("+972") -> return israeliPhone(c.substring(4))
+        c.startsWith("00972") -> return israeliPhone(c.substring(5))
+        c.startsWith("972") -> return israeliPhone(c.substring(3))
+        c.startsWith("+") -> c
+        c.startsWith("00") -> "+" + c.substring(2)
+        c.startsWith("0") -> return israeliPhone(c)
         else -> return null
     }
-    return if (PHONE_E164.matches(e164)) e164 else null
+    return if (PHONE_E164.matches(other)) other else null
 }
 
 /** Whole seconds until an ISO instant, or [fallback] when it is missing, unreadable, past or implausibly far. */

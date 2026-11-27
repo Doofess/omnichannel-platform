@@ -17,11 +17,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * What the number-change window holds. [phone] starts with the Israeli prefix; [phoneError] is `PHONE_INVALID` after a
+ * What the number-change window holds. [phone] starts empty (the field shows the grey example); [phoneError] is `PHONE_INVALID` after a
  * number that is not a phone number; [error] is an errorRef (the server's refusal or a network failure); [done] closes it.
  */
 data class RecoveryState(
-    val phone: String = "+972",
+    val phone: String = "",
     val idChecked: Boolean = false,
     val reason: String = "",
     val busy: Boolean = false,

@@ -35,6 +35,7 @@ import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.ui.OmniPhoneField
 import kotlinx.coroutines.launch
 
 /**
@@ -122,8 +123,8 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                 }
                 else -> {
                     NameFields("register-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn, hint = false)
-                    OmniTextField(
-                        value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE), keyboard = KeyboardType.Phone, ltr = true,
+                    OmniPhoneField(
+                        value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE),
                         error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("register-phone"), required = true,
                     )
                     // No maxLength: the field would cut a paste such as "12-345" before the model drops the dash and keeps five digits.

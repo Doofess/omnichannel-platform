@@ -1346,7 +1346,7 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { !exists("staff-move-dialog") }
         // The form is back as typed.
         assertTrue(exists("staff-phone"))
-        assertTrue(rule.onAllNodes(hasTestTag("staff-phone") and hasText("050-123 4567")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodes(hasTestTag("staff-phone") and hasText("050-123-4567")).fetchSemanticsNodes().isNotEmpty())
         tap("staff-next")
         rule.waitUntil(5_000) { exists("staff-summary") }
         tap("staff-confirm")

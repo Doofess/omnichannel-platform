@@ -13,6 +13,7 @@ import dev.omni.pilot.onboarding.normalizePhone
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.phoneForEditing
 import dev.omni.pilot.upload.CropRect
 import dev.omni.pilot.upload.MediaPrep
 import dev.omni.pilot.upload.PhotoPurpose
@@ -186,8 +187,8 @@ class BranchInfoEditModel(
     private fun draftOf(info: BranchInfo, background: PictureSlot = PictureSlot.Keep) = BranchDraft(
         addressHe = info.address_he,
         addressEn = info.address_en,
-        service = info.phone(BranchPhone.Service).orEmpty(),
-        whatsapp = info.phone(BranchPhone.Whatsapp).orEmpty(),
+        service = info.phone(BranchPhone.Service)?.let(::phoneForEditing).orEmpty(),
+        whatsapp = info.phone(BranchPhone.Whatsapp)?.let(::phoneForEditing).orEmpty(),
         background = background,
     )
 
