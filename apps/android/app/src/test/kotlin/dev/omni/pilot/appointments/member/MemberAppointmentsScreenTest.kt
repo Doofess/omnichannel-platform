@@ -1,6 +1,7 @@
 package dev.omni.pilot.appointments.member
 
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -255,5 +256,16 @@ class MemberAppointmentsScreenTest {
         assertTrue("the Day view is still on show", exists("day-pager"))
         assertTrue("the same day is selected", exists("day-pager-page-$day"))
         assertTrue("not back on the month", !exists("month-grid"))
+    }
+
+    @Test fun `the member's month grid runs from edge to edge and the top row keeps its margins`() {
+        show()
+        rule.waitUntil(5_000) { exists("calendar-view-menu") }
+        pick("month")
+        rule.waitUntil(5_000) { exists("month-grid") }
+        val b = rule.onNodeWithTag("month-pager").getBoundsInRoot()
+        assertEquals(0f, b.left.value, 0.5f)
+        assertEquals(400f, b.right.value, 0.5f)
+        assertEquals(16f, rule.onNodeWithTag("calendar-view-menu").getBoundsInRoot().left.value, 0.5f)
     }
 }

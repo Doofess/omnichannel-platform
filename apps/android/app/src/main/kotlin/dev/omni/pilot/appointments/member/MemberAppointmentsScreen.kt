@@ -110,7 +110,7 @@ fun MemberAppointmentsScreen(
     val underBar = LocalBottomInset.current > 0.dp
     val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("member-appointments")) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val today = JerusalemTime.today()
             val away = todayIsAway(view, selected, today)
             CalendarTopBar(
@@ -121,15 +121,17 @@ fun MemberAppointmentsScreen(
                     scope.launch { prefs.setCalendarView(ROLE, v) }
                 },
                 onToday = if (away) ({ select(today) }) else null,
-                modifier = Modifier.padding(top = 24.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
             )
-            MemberTop(state, onBookSelf)
+            MemberTop(state, onBookSelf, Modifier.padding(horizontal = 16.dp))
             if (stored is Stored.Value) {
-                val body = Modifier.weight(1f).padding(bottom = contentBottomPadding(8.dp))
+                // The list keeps the page's margins; the Day, Week and Month grids fill the width and end at the bar (D533).
+                val body = Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = contentBottomPadding(8.dp))
+                val grid = Modifier.weight(1f).padding(bottom = contentBottomPadding(0.dp))
                 when (view) {
-                    CalendarView.day -> DayBody(vm, state, selected, select, onOpen, body)
-                    CalendarView.week -> WeekBody(vm, state, selected, select, drill, onOpen, body)
-                    CalendarView.month -> MonthBody(vm, state, selected, select, drill, body)
+                    CalendarView.day -> DayBody(vm, state, selected, select, onOpen, grid)
+                    CalendarView.week -> WeekBody(vm, state, selected, select, drill, onOpen, grid)
+                    CalendarView.month -> MonthBody(vm, state, selected, select, drill, grid)
                     CalendarView.list -> ListBody(vm, state, onOpen, body)
                 }
             }
@@ -138,10 +140,10 @@ fun MemberAppointmentsScreen(
 }
 
 @Composable
-private fun MemberTop(state: MemberAppointmentsState, onBookSelf: () -> Unit) {
+private fun MemberTop(state: MemberAppointmentsState, onBookSelf: () -> Unit, modifier: Modifier = Modifier) {
     val member = state.member ?: return
     val links = LocalExternalLinks.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         member.credit?.let { MutedText(str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to it.available), Modifier.testTag("workouts-left")) }
         val trainer = member.bookingTrainerName()
         if (!member.bookable) {
@@ -164,7 +166,7 @@ private fun MemberTop(state: MemberAppointmentsState, onBookSelf: () -> Unit) {
 @Composable
 private fun RangeError(state: MemberAppointmentsState) {
     val ctx = LocalStrings.current
-    state.rangeError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("calendar-error")) }
+    state.rangeError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.padding(horizontal = 16.dp).testTag("calendar-error")) }
 }
 
 @Composable

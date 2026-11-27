@@ -29,7 +29,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
  * [previous][title][next]: an arrow on each stepper, mirrored in Hebrew, with the words as their labels (D415, revising D237
  * for the steppers); the title wraps rather than cut. A button shows only with its handler (the first week cannot go back
  * before today) and an empty 48 dp space keeps the title centred; "today" stays a word button below when [onToday] is given.
- * The arrows and Today wear the accent fill, Gold's yellow (D418).
+ * The arrows and Today wear the soft-tone fill (D418, D533).
  * Tags: `testTag`, `testTag-title`, `-prev`, `-next`, `-today`.
  */
 @Composable

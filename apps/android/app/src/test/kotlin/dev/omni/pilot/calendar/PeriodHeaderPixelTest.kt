@@ -35,10 +35,10 @@ class PeriodHeaderPixelTest {
         return hits.toFloat() / (bitmap.width * bitmap.height)
     }
 
-    @Test fun `previous, next and Today are filled with the accent`() {
+    @Test fun `previous, next and Today are filled with the soft tone`() {
         var accent = Color.Unspecified
         rule.setOmni(Lang.he) {
-            accent = LocalOmniColors.current.accent
+            accent = LocalOmniColors.current.accentSoft
             PeriodHeader("Week 3", "Earlier", "Later", {}, {}, "ph", onToday = {})
         }
         rule.waitForIdle()

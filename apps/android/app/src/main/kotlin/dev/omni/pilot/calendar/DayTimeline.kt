@@ -114,7 +114,8 @@ fun DayTimeline(
                         color = c.muted,
                         style = TextStyle(textDirection = TextDirection.Ltr, textAlign = TextAlign.Center),
                         fontSize = 12.sp,
-                        modifier = Modifier.offset(y = top - 9.dp).width(LABEL_WIDTH),
+                        // 4 dp from the screen edge, now that the grid runs to it (D533).
+                        modifier = Modifier.offset(y = top - 9.dp).padding(start = 4.dp).width(LABEL_WIDTH - 4.dp),
                     )
                 }
                 BoxWithConstraints(Modifier.padding(start = LABEL_WIDTH).fillMaxSize().testTag("day-track")) {

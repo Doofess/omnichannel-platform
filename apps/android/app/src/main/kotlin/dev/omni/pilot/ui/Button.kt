@@ -47,7 +47,7 @@ internal fun Modifier.drawsIcon(tag: String, icon: ImageVector): Modifier = test
 /**
  * A 48 dp button, with an optional [icon] (20 dp, before the text) in the text colour, or a one-colour brand [mark] (20 dp,
  * before the text, tinted in the button's own content colour, never the brand's colour; D495). Give one of them: when both
- * are passed the [mark] wins and the [icon] is not drawn. Neither is drawn while [busy]. Primary is the accent fill with onAccent text (yellow is never text on white); danger is the danger fill under the page colour. */
+ * are passed the [mark] wins and the [icon] is not drawn. Neither is drawn while [busy]. Primary is the soft-tone fill with onAccentSoft text (yellow is never text on white; D533); danger is the danger fill under the page colour. */
 @Composable
 fun OmniButton(
     text: String,
@@ -69,7 +69,7 @@ fun OmniButton(
                 modifier = Modifier.size(20.dp),
                 strokeWidth = 2.dp,
                 color = when (variant) {
-                    ButtonVariant.Primary -> c.onAccent
+                    ButtonVariant.Primary -> c.onAccentSoft
                     ButtonVariant.Danger -> c.bg
                     else -> c.text
                 },
@@ -94,10 +94,9 @@ fun OmniButton(
             enabled = active,
             interactionSource = source,
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
-            border = if (active) BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)) else null,
             colors = ButtonDefaults.buttonColors(
-                containerColor = c.accent,
-                contentColor = c.onAccent,
+                containerColor = c.accentSoft,
+                contentColor = c.onAccentSoft,
                 disabledContainerColor = c.border,
                 disabledContentColor = c.muted,
             ),
@@ -138,7 +137,7 @@ fun OmniButton(
 
 /**
  * A 48 dp round button holding one 24 dp [icon]: the [OmniButton] look of its [variant] (Secondary: outline; Primary: the
- * accent fill with onAccent icon) with its press depth and disabled colours, at its smallest. [contentDescription] is its
+ * soft-tone fill with onAccentSoft icon) with its press depth and disabled colours, at its smallest. [contentDescription] is its
  * label for a screen reader; it never fills the width.
  */
 @Composable
@@ -196,10 +195,9 @@ private fun RoundButton(
             shape = CircleShape,
             contentPadding = PaddingValues(0.dp),
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
-            border = if (enabled) BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)) else null,
             colors = ButtonDefaults.buttonColors(
-                containerColor = c.accent,
-                contentColor = c.onAccent,
+                containerColor = c.accentSoft,
+                contentColor = c.onAccentSoft,
                 disabledContainerColor = c.border,
                 disabledContentColor = c.muted,
             ),

@@ -166,6 +166,8 @@ fun WeekGrid(
                             style = TextStyle(textDirection = TextDirection.Ltr, textAlign = TextAlign.Center),
                             modifier = Modifier
                                 .offset(y = if (h == START_HOUR) 0.dp else ((h - START_HOUR) * pxPerHour).dp - 7.dp)
+                                // 4 dp from the screen edge, now that the grid runs to it (D533).
+                                .padding(start = 4.dp)
                                 .width(HOUR_COLUMN - 4.dp),
                         )
                     }
