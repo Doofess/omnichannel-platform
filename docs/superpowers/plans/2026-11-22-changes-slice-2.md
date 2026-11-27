@@ -64,6 +64,8 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S34 | Notifications move into home; requests return to the bottom bar | built (D529): requests and notifications merge into one Activity tab (the user's answer) in both apps; Home has no bell and no requests section |
 | S35 | Hamburger side menu instead of the bottom bar | built (D528): a bar of three plus a side menu from the start edge with Branch and Settings, opened by a menu button on each tab root |
 | S36 | Branch page title: name and address, chain logo on the other side | open |
+| Q1 | D508: first and last name as separate fields, in both languages (user, 2026-11-24) | queued |
+| Q2 | Research: the style and design of today's Android flagship apps for the Kotlin app, with the user's reference pictures (D534; user's message, 2026-11-27) | queued, after Q1 |
 
 Figma (S20): not worth it now. Its MCP produces React and Tailwind rather than Compose, the look is already kept as tokens in code on both apps, and the Gold and GymBro themes live there. The free Starter plan with Google's Material 3 kit is enough for sketching a screen. Revisit when a designer joins.
 

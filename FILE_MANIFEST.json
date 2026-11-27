@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 24595,
-      "sha256": "32173fe6ac296ee34009c03f40aebe3139c10941ab21e7fc01bfd0bde89cf14e"
+      "bytes": 24960,
+      "sha256": "30cc5e8f1e45a8b3388fcc60cbdcb722758206c2501dc8741136b78467c87f12"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 568796,
-      "sha256": "8384893f1e46e8a8e1c4e8ec37825622f3023fafc9cfd367a287a7b74b780cee"
+      "bytes": 572310,
+      "sha256": "dbed54e3489ec0c0ef96c5373000e0711fe9f1633e6138fd94edcdaf4e0536b5"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 23826,
-      "sha256": "9c350b5960dac784dee43c4c5e822318695de83fe7b58d56509d777ea8ad288b"
+      "bytes": 24109,
+      "sha256": "31ed080a1766e95a836ae9120237edf48aede6b952885d9ab3970f80ad695a68"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
