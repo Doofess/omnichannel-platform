@@ -8685,3 +8685,29 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 4 of PR #217: an Activity reload re-reads as many rows as it showed
+
+**Changed**
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/activity/ActivityModel.kt` (`reread()` asks for exactly the rows held, at least 30 and at most 100 a request, from the newest, and stops when it has them or the API has no more; the round-1 rule, paging on while the last row read was newer than the oldest held row, read a whole extra page whenever one new row had arrived, so the list doubled on each such reload).
+- Windows app: `apps/desktop/src/renderer/activity/ActivityPage.tsx` (`load(false)`, the same rule; D431).
+- Tests: phone `ActivityModelTest`, Windows `activity.test.tsx` (the list keeps its length across reloads with new rows and Load more continues with no gap; depth over 100; the gap and failed-later-page tests adapted; the tests of the old stop rule replaced).
+- Docs: `FRONTEND_PLAN.md` "Phone navigation" (the reload line).
+
+**Decisions**
+- Review of PR #217 at head b0369226 (`/code-review high`), 3 findings: 1 fixed, 2 not changed (repeats of rounds 2 and 3's count and Home-card findings, same reasons). After a fourth round with a change, the user answered on 2026-11-27, through AskUserQuestion, "Fix it, review again (Recommended)".
+- Claude's ruling, to confirm: when new rows arrive, a reload keeps the list's length, so the oldest rows it showed move behind Load more, which continues from the new cursor with no gap.
+
+**Verification**
+- Fail-first: phone `ActivityModelTest` "a reload keeps the list as long as it was, one request of 30 for 30 held, and Load more follows with no gap" (60 rows instead of 30), "a reload of more than 100 held rows reads pages of 100 and then the rest" (`expected:<[100, 50]> but was:<[100, 100]>`) and the adapted gap test (120 rows instead of 60); the same three in Windows `activity.test.tsx` (`expected [ '100', '100' ] to deeply equal [ '100', '50' ]`, the other two on the list's length). The adapted failed-later-page test (150 held: 100, then 50 that fails) passed on the old code too, which also made a second request there. The reload also stops on a short page in both apps, so a test page shorter than its limit that still carries a cursor ends the read; the API can also return a short page with more to come (`apps/api/src/routes/activity.ts:141` leaves out a row that changed between its two reads), and then the read stops early and the rest waits behind Load more with no gap, since the cursor is that page's.
+- After the fix: `pnpm typecheck` ok; `pnpm test:desktop` 2116 passed; `scripts/android-gate.sh` 3272 passed with drift, Kotlin models, strings and calendar vectors ok. The db, API and domain suites were not run again (nothing under `apps/api`, `packages` or `supabase` changed).
+- Nothing was run in a live app or an emulator.
+
+**Open questions**
+- For the user to confirm: the rulings of this PR's entries above, and issue #213.
+
+**Next action**
+- Review the new head of PR #217, then merge it; then slice 2 continues with S18.
+
+**Commit or PR**
+- Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.

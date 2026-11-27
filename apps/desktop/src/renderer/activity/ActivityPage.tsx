@@ -41,20 +41,6 @@ export interface ActivityPageProps {
 const PAGE = 30;
 const MAX_PAGE = 100;
 const keyOf = (i: ActivityItem) => `${i.type}:${i.id}`;
-/**
- * An item's UTC instant as text that sorts as the server ranks it: the API sends microseconds (`...:SS.ffffffZ`), which
- * `Date.parse` would cut to milliseconds, so the fraction is padded to six digits and the strings are compared.
- */
-const instantKey = (at: string) => {
-  const m = /^([^.Z]*)(?:\.(\d+))?Z$/.exec(at);
-  return m ? `${m[1]}.${(m[2] ?? '').padEnd(6, '0')}Z` : at;
-};
-/** Whether [a] is newer than [b] in the feed's order: by time at microsecond precision, then by id (the greater id is newer). */
-const isNewer = (a: ActivityItem, b: ActivityItem) => {
-  const x = instantKey(a.at);
-  const y = instantKey(b.at);
-  return x > y || (x === y && a.id > b.id);
-};
 
 /**
  * Activity (S17, D529): notices and credit requests in one newest-first list under day headings, with the chips All, Unread and
@@ -102,29 +88,27 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
 
   /**
    * Reads the list. A fresh list (a new branch, role or chip) reads one page of 30 and replaces what is held. A plain reload
-   * re-reads the loaded depth from the top: the page limit is the rows held (30 to 100), and pages follow while the API has more
-   * and the last row read is newer than the oldest held row, for at most ceil(held / limit) + 1 requests. The rows read replace
-   * the list and the cursor is the last page's; if a request fails, nothing is applied and the list stays as it was.
+   * reads from the newest row as many rows as are held (at least 30), in pages of at most 100, each after the previous page's
+   * cursor, and stops when the API has no more, a page comes back short, or that many rows are read. The rows read replace the
+   * list and the cursor is the last page's, so the list keeps its length and, when new rows arrived, the oldest held rows wait
+   * behind Load more. If a request fails, nothing is applied and the list stays as it was.
    */
   const load = useCallback(
     async (fresh: boolean) => {
       const mine = ++latest.current;
-      const held = fresh ? [] : itemsHeld.current;
-      const oldest = held[held.length - 1];
-      const limit = Math.min(MAX_PAGE, Math.max(PAGE, held.length));
-      const cap = Math.ceil(held.length / limit) + 1;
+      const target = Math.max(PAGE, fresh ? 0 : itemsHeld.current.length);
       const rows: ActivityItem[] = [];
       let from: string | undefined;
       let next: string | null = null;
       let r: Awaited<ReturnType<typeof fetchActivity>>;
-      for (let n = 1; ; n += 1) {
+      for (;;) {
+        const limit = Math.min(MAX_PAGE, target - rows.length);
         r = await fetchActivity(branchId, role, filter, from, limit);
         if (mine !== latest.current) return;
         if (!r.ok) break;
         rows.push(...r.data.data);
         next = r.data.page.has_more ? r.data.page.next_cursor : null;
-        const tail = rows[rows.length - 1];
-        if (next === null || n >= cap || !oldest || !tail || !isNewer(tail, oldest)) break;
+        if (next === null || r.data.data.length < limit || rows.length >= target) break;
         from = next;
       }
       setFailure(failureOf(r));

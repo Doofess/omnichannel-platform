@@ -77,9 +77,9 @@ class ActivityModel(
     fun now(): Instant = clock()
 
     /**
-     * Reads the chosen filter again from the newest row and replaces the list with what the server lists now, as deep as the list
-     * was loaded: the page limit is the rows held (30 to 100) and pages follow until one ends at or below the oldest held row.
-     * Nothing is applied when any page fails. True when the rows arrived.
+     * Reads the chosen filter again from the newest row and replaces the list with what the server lists now, as many rows as are
+     * held (at least 30): the newest rows, so new rows push the oldest held ones behind Load more. Nothing is applied when any
+     * page fails. True when the rows arrived.
      */
     suspend fun refresh(): Boolean = mutex.withLock { reread(_state.value.filter) }
 
@@ -169,40 +169,29 @@ class ActivityModel(
         }
     }
 
-    /** Whether [a] is newer than [b] in the feed's order: by time at microsecond precision (the API sends `...:SS.ffffffZ`, which `Instant` keeps whole), then by id. */
-    private fun newer(a: ActivityItem, b: ActivityItem): Boolean {
-        val x = Instant.parse(a.at)
-        val y = Instant.parse(b.at)
-        return x > y || (x == y && a.id > b.id)
-    }
-
     /**
-     * A plain reload: reads from the newest row with a page limit of the rows held (30 to 100), and goes on with the next page
-     * while the API has more and the last row read is newer than the oldest held row, for at most ceil(held / limit) + 1 requests.
-     * The rows read then replace the list, and the cursor is the last page's. If a request fails, nothing is applied. An answer for
-     * a filter that is no longer the chosen one is dropped. True when the rows arrived.
+     * A plain reload: reads from the newest row as many rows as are held (at least 30), in pages of at most 100, each after the
+     * previous page's cursor, and stops when the API has no more, a page comes back short, or that many rows are read. The rows
+     * read then replace the list, and the cursor and [ActivityState.hasMore] are the last page's, so the list keeps its length
+     * and, when new rows arrived, the oldest held rows wait behind Load more. If a request fails, nothing is applied. An answer
+     * for a filter that is no longer the chosen one is dropped. True when the rows arrived.
      */
     private suspend fun reread(filter: ActivityFilter): Boolean {
         _state.update { it.copy(busy = true) }
         try {
-            val held = _state.value.items
-            val oldest = held.lastOrNull()
-            val limit = held.size.coerceIn(ACTIVITY_PAGE_SIZE, ACTIVITY_MAX_PAGE_SIZE)
-            val cap = (held.size + limit - 1) / limit + 1
+            val target = _state.value.items.size.coerceAtLeast(ACTIVITY_PAGE_SIZE)
             val rows = mutableListOf<ActivityItem>()
             var cursor: String? = null
-            var requests = 0
             var more: Boolean
             var next: String?
             while (true) {
+                val limit = minOf(ACTIVITY_MAX_PAGE_SIZE, target - rows.size)
                 val page = api.activity(acting.branchId, acting.role, ActivityQuery(filter = filter.wire, cursor = cursor, limit = limit))
                 if (_state.value.filter != filter) return false
-                requests++
                 rows += page.data
                 more = page.page?.has_more == true
                 next = page.page?.next_cursor
-                val last = rows.lastOrNull()
-                if (!more || next == null || requests >= cap || oldest == null || last == null || !newer(last, oldest)) break
+                if (!more || next == null || page.data.size < limit || rows.size >= target) break
                 cursor = next
             }
             val fresh = rows.map(::applyReads).distinctBy { it.type to it.id }
