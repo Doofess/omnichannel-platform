@@ -12,6 +12,8 @@ export function themeVars(name: ThemeName, brand: Brand = 'golds'): Record<strin
     '--border': c.border,
     '--accent': c.accent,
     '--on-accent': c.onAccent,
+    '--accent-soft': c.accentSoft,
+    '--on-accent-soft': c.onAccentSoft,
     '--danger': c.danger,
     '--success': c.success,
     '--glass-tint': c.glassTint,

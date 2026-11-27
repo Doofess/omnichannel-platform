@@ -13,6 +13,9 @@ data class OmniColors(
     val border: Color,
     val accent: Color,
     val onAccent: Color,
+    /** The soft tone every yellow button fills with (D533), under [onAccentSoft]; marks keep [accent]. */
+    val accentSoft: Color,
+    val onAccentSoft: Color,
     val danger: Color,
     val success: Color,
     /**
@@ -30,20 +33,21 @@ object Tokens {
     val light = OmniColors(
         bg = Color(0xFFFFFFFF), surface = Color(0xFFF5F5F3), text = Color(0xFF111111),
         muted = Color(0xFF595959), border = Color(0xFFE3E3E0), accent = Color(0xFFFFC800),
-        onAccent = Color(0xFF111111), danger = Color(0xFFB42318), success = Color(0xFF067647),
+        onAccent = Color(0xFF111111), accentSoft = Color(0xFFFFE48A), onAccentSoft = Color(0xFF111111),
+        danger = Color(0xFFB42318), success = Color(0xFF067647),
         raised = Color(0xFFFFFFFF),
     )
     val dark = OmniColors(
         bg = Color(0xFF1F1F1F), surface = Color(0xFF2A2A2A), text = Color(0xFFF5F5F5),
         muted = Color(0xFFA6A6A6), border = Color(0xFF3D3D3D), accent = Color(0xFFFFC800),
-        onAccent = Color(0xFF111111),
+        onAccent = Color(0xFF111111), accentSoft = Color(0xFF4A3D00), onAccentSoft = Color(0xFFFFE48A),
         // Dark danger is a pink-leaning red (hue 353, same in client-core); the earlier F97066 (hue 4) read as orange.
         danger = Color(0xFFFF7A8A), success = Color(0xFF47CD89), raised = Color(0xFF303030),
     )
 
-    /** The GymBro default (D452): today's tokens with a black (dark: near-white) accent in place of yellow. */
-    val gymbroLight = light.copy(accent = Color(0xFF111111), onAccent = Color(0xFFFFFFFF))
-    val gymbroDark = dark.copy(accent = Color(0xFFF5F5F5), onAccent = Color(0xFF111111))
+    /** The GymBro default (D452): today's tokens with a black (dark: near-white) accent in place of yellow, and grey soft-tone buttons (D533). */
+    val gymbroLight = light.copy(accent = Color(0xFF111111), onAccent = Color(0xFFFFFFFF), accentSoft = Color(0xFFE4E4E1), onAccentSoft = Color(0xFF111111))
+    val gymbroDark = dark.copy(accent = Color(0xFFF5F5F5), onAccent = Color(0xFF111111), accentSoft = Color(0xFF454545), onAccentSoft = Color(0xFFF5F5F5))
 }
 
 fun Tokens.colors(brand: Brand, dark: Boolean): OmniColors = when (brand) {
