@@ -14,7 +14,6 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.requests.RequestFixtures
-import dev.omni.pilot.requests.RequestsModel
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
@@ -205,41 +204,25 @@ class HomeScreenTest {
 
     private fun homeWith(role: ActingRole, me: Me) {
         val acting = ActingContext(fake.api, "b1", role, me)
-        val requests = RequestsModel(fake.api, acting) { now }
-        rule.setOmni { HomeScreen(HomeViewModel(fake.api, acting), onOpen = {}, requests = requests, scope = appScope()) }
+        rule.setOmni { HomeScreen(HomeViewModel(fake.api, acting), onOpen = {}) }
     }
 
-    @Test fun `a manager's Home shows the requests section and no coming soon`() {
-        fake.on("GET", requestsPath) { r -> if (r.query == "state=open") RequestFixtures.list(RequestFixtures.json(id = "r1")) else RequestFixtures.list() }
+    // Requests moved to the Activity tab (S34): Home has no requests section and reads no requests.
+    @Test fun `a manager's Home has no requests section and reads no credit requests`() {
         homeWith(ActingRole.manager, managerMe)
-        rule.waitUntil(5_000) { exists("requests-section") && exists("request-card") }
-        assertTrue(!shown(hebrew(K.TABS_COMING_SOON)))
-        assertTrue(!exists("next-appointment"))
+        rule.waitUntil(5_000) { exists("home-members") }
+        rule.waitForIdle()
+        assertTrue(!exists("requests-section") && !exists("request-card"))
+        assertTrue(fake.requests.none { it.path.contains("credit-requests") })
     }
 
-    @Test fun `a click on a recent decision reaches onOpenRequest with the request's id`() {
-        fake.on("GET", requestsPath) { r ->
-            if (r.query == "state=approved") RequestFixtures.list(RequestFixtures.json(id = "r9", state = "approved", decidedBy = "Maya")) else RequestFixtures.list()
-        }
-        var opened: String? = null
-        val acting = ActingContext(fake.api, "b1", ActingRole.manager, managerMe)
-        val requests = RequestsModel(fake.api, acting) { now }
-        rule.setOmni { HomeScreen(HomeViewModel(fake.api, acting), onOpen = {}, requests = requests, scope = appScope(), onOpenRequest = { opened = it }) }
-        rule.waitUntil(5_000) { exists("request-row") }
-        rule.onNodeWithTag("request-row").performClick()
-        assertEquals("r9", opened)
-    }
-
-    @Test fun `a trainer's Home shows the next appointment and their own open requests`() {
+    @Test fun `a trainer's Home shows the next appointment and no requests`() {
         fake.on("GET", "/branches/b1/me/card", card)
         fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
-        fake.on("GET", requestsPath) { r ->
-            if (r.query == "state=open") RequestFixtures.list(RequestFixtures.json(id = "r1", by = "s3", role = "trainer")) else RequestFixtures.list()
-        }
         homeWith(ActingRole.trainer, trainerMe)
-        rule.waitUntil(5_000) { exists("next-appointment") && exists("request-card") }
-        assertTrue(shown(hebrew(K.REQUESTS_MINE)))
-        assertTrue(exists("request-withdraw"))
+        rule.waitUntil(5_000) { exists("next-appointment") }
+        assertTrue(!exists("requests-section") && !exists("request-card"))
+        assertTrue(fake.requests.none { it.path.contains("credit-requests") })
     }
 
     // Sales (plan 35): the card shows by permission, never by role name, and needs no request or next-appointment card.
@@ -360,16 +343,14 @@ class HomeScreenTest {
         assertTrue(!exists("home-members"))
     }
 
-    @Test fun `on a manager's Home the Members card is below New tour and above the requests and Sales`() {
+    @Test fun `on a manager's Home the Members card is below New tour and above Sales`() {
         val me = RequestFixtures.me(
             ActingRole.manager, "s1", "appointments.manage_workouts", "tours.read", "tours.manage",
             "requests.decide_free_workout", "reports.branch_totals", "price_list.read", "history.read_counts",
         )
-        fake.on("GET", requestsPath) { r -> if (r.query == "state=open") RequestFixtures.list(RequestFixtures.json(id = "r1")) else RequestFixtures.list() }
         homeWith(ActingRole.manager, me)
-        rule.waitUntil(5_000) { exists("home-new-tour") && exists("requests-section") && exists("home-sales") && exists("home-members") }
+        rule.waitUntil(5_000) { exists("home-new-tour") && exists("home-sales") && exists("home-members") }
         assertTrue(top("home-members") > top("home-new-tour"))
-        assertTrue(top("home-members") < top("requests-section"))
         assertTrue(top("home-members") < top("home-sales"))
     }
 

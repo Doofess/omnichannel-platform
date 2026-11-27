@@ -136,8 +136,8 @@ class AppRootTest {
         env!!.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
-        val keys = listOf(K.TABS_HOME, K.TABS_APPOINTMENTS, K.TABS_BRANCH, K.TABS_INBOX, K.TABS_SETTINGS)
-        val tags = listOf("tab-home", "tab-appointments", "tab-branch", "tab-inbox", "tab-settings")
+        val keys = listOf(K.TABS_HOME, K.TABS_APPOINTMENTS, K.TABS_BRANCH, K.TABS_ACTIVITY, K.TABS_SETTINGS)
+        val tags = listOf("tab-home", "tab-appointments", "tab-branch", "tab-activity", "tab-settings")
         val lefts = tags.map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.left }
         // Right to left: each next tab sits further left.
         assertEquals(lefts.sortedDescending(), lefts)

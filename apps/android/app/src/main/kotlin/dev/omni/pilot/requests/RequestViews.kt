@@ -7,20 +7,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,54 +48,11 @@ import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
-import kotlinx.coroutines.CoroutineScope
-
-/** The request a decision window is open for, and in which mode. */
-private data class Acting(val id: String, val mode: DecideMode)
-
-/**
- * The Requests section of Home (D327): the open requests oldest first with their age, each decided in a centred window;
- * below them the last decisions as one-row cards (`RequestRow`), each of which runs [onOpen] with its id. The header counts the
- * open rows this role may decide. [scope] is the app scope, so a decision is announced even if the window has gone.
- * Tags: `requests-section`, `requests-open-count`, `requests-error`, `requests-empty`, `requests-recent`, `request-row`.
- */
-@Composable
-fun RequestsSection(model: RequestsModel, scope: CoroutineScope, modifier: Modifier = Modifier, onOpen: (String) -> Unit = {}) {
-    val c = LocalOmniColors.current
-    val ctx = LocalStrings.current
-    val s by model.state.collectAsState()
-    var acting by remember { mutableStateOf<Acting?>(null) }
-    val now = model.now()
-    Column(modifier.fillMaxWidth().testTag("requests-section"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                str(K.REQUESTS_TITLE), color = c.text, style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            if (s.decidable > 0) MutedText(str(K.REQUESTS_OPEN_COUNT, "n" to s.decidable), Modifier.testTag("requests-open-count"))
-        }
-        s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("requests-error")) }
-        if (s.loaded && s.error == null && s.open.isEmpty()) MutedText(str(K.REQUESTS_EMPTY), Modifier.testTag("requests-empty"))
-        for (r in s.open) {
-            RequestCard(r, model.role, model.powers, model.staffId, now, onAct = { mode -> acting = Acting(r.id, mode) })
-        }
-        if (s.recent.isNotEmpty()) {
-            Text(
-                str(K.REQUESTS_RECENT), color = c.text, style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.testTag("requests-recent").semantics { heading() },
-            )
-            for (r in s.recent) RequestRow(r, onOpen = { onOpen(r.id) })
-        }
-    }
-    acting?.let { a ->
-        val decide = remember(a) { model.decide(a.mode, a.id, scope) }
-        DecideDialog(decide, onDone = { acting = null }, onDismiss = { acting = null })
-    }
-}
 
 /**
  * One request: what, for whom, who asked and why, and what the acting role's rules allow: round ✓ and ✗ on the name's row
- * (they open the decision window) and Withdraw. A decided request is read-only.
+ * (they open the decision window) and Withdraw. A decided request is read-only. When [onOpen] is given, a tap on the card
+ * runs it (the buttons keep their own taps); the card is not one merged clickable, so its buttons stay separate nodes.
  * Tags: `request-card`, `request-age`, `request-age-icon`, `request-name`, `request-meta`, `request-state`, `request-mine`,
  * `request-approve`, `request-reject`, `request-withdraw`, and the typed `request-reason`, `request-note`.
  */
@@ -110,6 +65,7 @@ fun RequestCard(
     now: Instant,
     onAct: (DecideMode) -> Unit,
     modifier: Modifier = Modifier,
+    onOpen: (() -> Unit)? = null,
 ) {
     val c = LocalOmniColors.current
     val open = request.state == CreditRequestState.OPEN
@@ -129,7 +85,12 @@ fun RequestCard(
     val meta = request.appointment?.let { a ->
         by + " · " + str(K.REQUESTS_SESSION, "when" to "${dateText(JerusalemTime.localDate(a.starts_at))} ${isolate(JerusalemTime.formatTime(a.starts_at))}")
     } ?: by
-    OmniCard(onClick = null, modifier = modifier.fillMaxWidth().testTag("request-card")) {
+    val tap = if (onOpen == null) {
+        Modifier
+    } else {
+        Modifier.pointerInput(onOpen) { detectTapGestures { onOpen() } }.semantics { onClick { onOpen(); true } }
+    }
+    OmniCard(onClick = null, modifier = modifier.fillMaxWidth().testTag("request-card").then(tap)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(str(kind), color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -190,7 +151,7 @@ private fun requestWho(request: CreditRequest): String =
     request.partner?.let { "${request.member.display_name} + ${it.display_name}" } ?: request.member.display_name
 
 /**
- * A decided request as one tight row under "Recent decisions" (S14): `<kind> · <name>` on one line, cut with an ellipsis,
+ * A decided request as one tight row (S14): `<kind> · <name>` on one line, cut with an ellipsis,
  * and the state word at the end, never cut. The whole row opens the request through [onOpen].
  * Tags: `request-row`, `request-state`.
  */

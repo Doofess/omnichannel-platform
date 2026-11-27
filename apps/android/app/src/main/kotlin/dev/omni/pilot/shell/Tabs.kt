@@ -85,8 +85,10 @@ import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.gate.showsSwitchRow
 import dev.omni.pilot.home.HomeScreen
 import dev.omni.pilot.home.displayNameFor
+import dev.omni.pilot.activity.ActivityModel
+import dev.omni.pilot.activity.ActivityScreen
+import dev.omni.pilot.activity.ActivityTabIcon
 import dev.omni.pilot.inbox.InboxDetailScreen
-import dev.omni.pilot.inbox.InboxScreen
 import dev.omni.pilot.inbox.TapBranch
 import dev.omni.pilot.inbox.routeTap
 import dev.omni.pilot.inbox.tapBranchAction
@@ -118,7 +120,9 @@ import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.upload.discardCapture
 import java.time.LocalDate
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -128,7 +132,7 @@ enum class Tab(val key: String, val titleKey: String) {
     Home("home", K.TABS_HOME),
     Appointments("appointments", K.TABS_APPOINTMENTS),
     Branch("branch", K.TABS_BRANCH),
-    Inbox("inbox", K.TABS_INBOX),
+    Activity("activity", K.TABS_ACTIVITY),
     Settings("settings", K.TABS_SETTINGS),
 }
 
@@ -140,13 +144,13 @@ private fun Tab.icon(): ImageVector = when (this) {
     Tab.Home -> AppIcons.House
     Tab.Appointments -> AppIcons.CalendarBlank
     Tab.Branch -> AppIcons.MapPin
-    Tab.Inbox -> AppIcons.Bell
+    Tab.Activity -> AppIcons.Bell
     Tab.Settings -> AppIcons.GearSix
 }
 
 private const val INBOX_DETAIL = "inbox/{id}"
 
-// A credit request opened from Home, from its inbox notice or from a push (D327). It belongs to the Home tab.
+// A credit request opened from Activity (a row or a push) or from a notice there (D327, S34). It belongs to the tab it was opened from.
 const val REQUEST_DETAIL = "request/{id}"
 
 // The Sales section, opened from a Home card (D328). It belongs to the Home tab.
@@ -258,7 +262,7 @@ private fun cardVisibility(
 }
 
 /** The names of the models that the role-dependent entries of the Appointments and Branch tabs hold (see [retainedModel]). */
-private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card", "cardEdit", "cardVisibility", "branchEdit", "galleryEdit", "locationEdit")
+private val STACK_MODELS = listOf("activity", "activityCount", "appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card", "cardEdit", "cardVisibility", "branchEdit", "galleryEdit", "locationEdit")
 
 /** The keys among [keys] that the Appointments and Branch tabs' entries built while [old] was the acting role. */
 private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
@@ -450,6 +454,17 @@ fun NavController.swapForm(entry: NavBackStackEntry, route: String) {
     navigate(route) { popUpTo(entry.destination.id) { inclusive = true } }
 }
 
+/** How often the Activity count is read again while the app is on show. */
+private const val ACTIVITY_COUNT_POLL_MS = 60_000L
+
+/** The Activity model of [role], kept per acting role (D380): a role switch starts from the All chip and reads again. */
+@Composable
+private fun activityModel(services: AppServices, me: Me, role: ActingRole): ActivityModel {
+    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+    val count = services.retained("Home:activityCount:${role.wire}") { services.activityCount(role) }
+    return services.retained("Home:activity:${role.wire}") { services.activity(acting, count) }
+}
+
 // The chooser opened from Settings: it belongs to the Settings tab (its root is `settings`).
 const val SETTINGS_BRANCHES = "settings/branches"
 
@@ -464,8 +479,8 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
     val storedRole by account.role.collectAsState(null)
     val role = resolveActingRole(roles, storedRole)
     val tap by services.pendingTap.collectAsState()
-    // A tapped push notification opens its item in the Inbox tab, or, for an appointment, the appointment (after the
-    // notification is marked read). One the account cannot read shows inbox.gone.
+    // A tapped push notification opens its item in the Activity tab, or, for an appointment, the appointment (after the
+    // notification is marked read); a request opens in Activity too. One the account cannot read shows inbox.gone.
     val graphReady = entry != null
     // One scope for the shell's own follow-up work (a tap, the calendar's day after a booking): a route that leaves must
     // not cancel what it started.
@@ -527,15 +542,34 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                 t,
                 markRead = { id -> services.api.markNotificationRead(branchId, role, id, Mutation(newIdempotencyKey())) },
                 openAppointment = { id -> nav.openAppointment(id) },
-                openRequest = { id -> nav.openRequest(id) },
+                openRequest = { id ->
+                    // A request lives in Activity (S34): its page opens above that tab's list, so Back lands on the list.
+                    nav.openTab(Tab.Activity)
+                    nav.openRequest(id)
+                },
                 openTour = { id -> nav.openTour(id) },
                 openInbox = { id ->
-                    nav.openTab(Tab.Inbox)
+                    nav.openTab(Tab.Activity)
                     nav.navigate("inbox/${android.net.Uri.encode(id)}")
                 },
             )
         }
     }
+    // The Activity tab's count, for the acting role (D380): read when the shell starts, whenever the app comes to the front,
+    // every 60 s while it is on show, and after an open or a decision (the Activity model asks for those). The app has no
+    // foreground-push event to hook (the messaging service only posts the system notification), so the poll covers a push.
+    val activityCount = role?.let { r -> services.retained("Home:activityCount:${r.wire}") { services.activityCount(r) } }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(activityCount, lifecycle) {
+        if (activityCount == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                activityCount.refresh()
+                delay(ACTIVITY_COUNT_POLL_MS)
+            }
+        }
+    }
+    val unread = activityCount?.count?.collectAsState()?.value ?: 0
     val c = LocalOmniColors.current
     val haze = rememberHazeState()
     CompositionLocalProvider(LocalHazeState provides haze) {
@@ -553,7 +587,11 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                             if (current != tab.key) nav.openTab(tab) else if (!LeaveGuard.active) nav.popToRoot(tab)
                         },
                         icon = {
-                            if (tab == Tab.Appointments) TodayCalendarIcon(rememberTodayDay()) else Icon(tab.icon(), contentDescription = null)
+                            when (tab) {
+                                Tab.Appointments -> TodayCalendarIcon(rememberTodayDay())
+                                Tab.Activity -> ActivityTabIcon(unread)
+                                else -> Icon(tab.icon(), contentDescription = null)
+                            }
                         },
                         label = { Text(str(tab.titleKey)) },
                         modifier = Modifier.heightIn(min = 48.dp).testTag("tab-${tab.key}"),
@@ -606,12 +644,17 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
-                            val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, requests = requests, onOpenRequest = { id -> nav.openRequest(id) }, scope = services.scope, name = displayNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, name = displayNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
                         }
-                        tab == Tab.Inbox && role != null -> {
-                            val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
-                            InboxScreen(vm, onOpen = { id -> nav.navigate("inbox/${android.net.Uri.encode(id)}") })
+                        tab == Tab.Activity && role != null -> {
+                            val vm = activityModel(services, me, role)
+                            ActivityScreen(
+                                vm,
+                                onOpenNotice = { id -> nav.navigate("inbox/${android.net.Uri.encode(id)}") },
+                                onOpenRequest = { id -> nav.openRequest(id) },
+                                scope = services.scope,
+                                now = { java.time.Instant.ofEpochMilli(services.clock()) },
+                            )
                         }
                         tab == Tab.Appointments && role != null -> AppointmentsTab(role, me, services, nav)
                         tab == Tab.Branch && role != null -> {
@@ -1013,10 +1056,15 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                 if (role != null && id != null) {
                     // The server words the notice in the reader's language when it is read, so a notice read earlier in
                     // another language is read again. The list learns at once that this one was marked read.
-                    val list = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
+                    val list = activityModel(services, me, role)
+                    val count = services.retained("Home:activityCount:${role.wire}") { services.activityCount(role) }
                     val lang = LocalStrings.current.lang.name
                     val vm = backStack.retainedModel(services, "Home:inboxDetail:${role.wire}:$id:$lang") {
-                        services.inboxDetail(role, id, onRead = list::markRead)
+                        services.inboxDetail(role, id, onRead = { read, at ->
+                            // The row shows read at once, and the tab's count drops with it.
+                            list.markRead(read, at)
+                            services.scope.launch { count.refresh() }
+                        })
                     }
                     InboxDetailScreen(vm, onOpenAppointment = { appt -> nav.openAppointment(appt) },
                         onOpenHome = { nav.openTab(Tab.Home) },
