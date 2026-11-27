@@ -23,10 +23,12 @@ object DetailFixtures {
         colour: String = """{"key":"blue","source":"default"}""",
         duration: Int = 60,
         providerAccessOff: Boolean? = null,
+        partnerCredit: String? = null,
     ): String {
         fun s(v: String?) = v?.let { "\"$it\"" } ?: "null"
         val extras = listOfNotNull(
             credit?.let { """"credit":$it""" },
+            partnerCredit?.let { """"partner_credit":$it""" },
             outsideHours?.let { """"outside_branch_hours":$it""" },
             cancelReason?.let { """"cancel_reason":"$it"""" },
             providerAccessOff?.let { """"provider_access_off":$it""" },
