@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 553951,
-      "sha256": "143bfff14e05322b6864655e61a627667f532c390befa62af3cc5fea78b75080"
+      "bytes": 554188,
+      "sha256": "8fe5c200ef1b2459c3261c4b2d7d59330e8e0cce01685b3527e5a93c79511ff8"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -761,7 +761,7 @@
     {
       "path": "docs/STATUS.md",
       "bytes": 123621,
-      "sha256": "403f060d7093cbea5c243e88af14a2a113ecd6685f69a463fd765d2be4383a92"
+      "sha256": "e5f690d824b19191716f50813ab6203deb6c95fd6afb2705963aabcd646c7a49"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1193040,
-      "sha256": "3698ef25f184df248c3a3ff7e65c6a7669c225a7bf26b6177f837f02d3b2ffc5"
+      "bytes": 1194488,
+      "sha256": "0ce1c1233d5750956aeeab681b2c366117800785555d305c6b4216e732f3e0a3"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3490,8 +3490,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-27-phone-dashes.md",
-      "bytes": 20509,
-      "sha256": "bc3a039fb72b762feece2c29b048b5e619683909555b0fb2af917501b4db9436"
+      "bytes": 20931,
+      "sha256": "3b20c0b390ce657cd32e20651d3217552ec450a0ca9d49a56b15ed76f464fbd4"
     }
   ]
 }

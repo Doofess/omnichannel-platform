@@ -52,6 +52,15 @@ class PhoneTest {
         assertEquals(60, secondsUntil(null, now))
     }
 
+    @Test fun `readPhoneField reads a changed field and keeps the saved number for a field that still shows it`() {
+        assertEquals("+97250123", readPhoneField("050123", "+97250123"))
+        assertEquals("+97250123", readPhoneField("050-123", "+97250123"))
+        assertNull(readPhoneField("0501234", "+97250123"))
+        assertEquals("+972501234567", readPhoneField("0501234567", "+97250123"))
+        assertNull(readPhoneField("050123", null))
+        assertEquals("+972501234567", readPhoneField("0501234567", null))
+    }
+
     @Test fun `retryAfter uses the server's seconds, otherwise 60`() {
         assertEquals(42, retryAfter(ApiProblem(429, "RATE_LIMITED", retryAfterSeconds = 42)))
         assertEquals(60, retryAfter(ApiProblem(429, "RATE_LIMITED")))

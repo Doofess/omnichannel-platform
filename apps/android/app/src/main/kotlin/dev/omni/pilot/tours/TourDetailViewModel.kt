@@ -24,7 +24,7 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.onboarding.errorRef
-import dev.omni.pilot.onboarding.normalizePhone
+import dev.omni.pilot.onboarding.readPhoneField
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.phoneForEditing
@@ -313,7 +313,7 @@ class TourDetailViewModel(
         val form = _extras.value.edit ?: return
         val start = current() ?: return
         val name = form.name.trim()
-        val phone = normalizePhone(form.phone)
+        val phone = readPhoneField(form.phone, start.guest?.phone_e164)
         if (form.guest && (name.isEmpty() || phone == null)) {
             _extras.update { e -> e.edit?.let { e.copy(edit = it.copy(nameMissing = name.isEmpty(), phoneError = if (phone == null) K.TOURS_PHONE_INVALID else null)) } ?: e }
             return

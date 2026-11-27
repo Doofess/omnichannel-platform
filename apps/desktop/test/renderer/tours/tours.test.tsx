@@ -518,6 +518,18 @@ describe('the tour detail', () => {
     expect(dialog()).toBeNull();
   });
 
+  it('a guest phone saved with an impossible length stays that number: moving the time saves with no phone error', async () => {
+    const live = liveServer(tour({ guest: { name: 'Gal Cohen', phone_e164: '+97250123' } }));
+    const host = await openLive(live, 'manager');
+    await openEdit(host);
+    await typeInto(field('input[type="time"]'), '11:15');
+    await settle();
+    await save();
+    expect(callsOf(live.call, 'moveTour')).toHaveLength(1);
+    expect(callsOf(live.call, 'editTourGuest')).toHaveLength(0);
+    expect(dialog()).toBeNull();
+  });
+
   it('both changed: the move first, then the guest with the version the move returned', async () => {
     const live = liveServer(tour({ version: 3 }));
     const host = await openLive(live);

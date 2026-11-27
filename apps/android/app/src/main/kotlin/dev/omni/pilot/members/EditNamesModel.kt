@@ -23,7 +23,7 @@ import dev.omni.pilot.api.updateStaffNames
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.onboarding.errorRef
-import dev.omni.pilot.onboarding.normalizePhone
+import dev.omni.pilot.onboarding.readPhoneField
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.AddressDraft
@@ -446,7 +446,7 @@ class EditNamesModel(
 
         // The number is compared as E.164: the same number typed with spaces, dashes or as 05X is not a change; one that is not a number is.
         val phoneTyped = s.phone.trim()
-        val phoneE164 = if (phoneTyped.isEmpty()) null else normalizePhone(phoneTyped)
+        val phoneE164 = if (phoneTyped.isEmpty()) null else readPhoneField(phoneTyped, current.phone)
         val phoneChanged = phoneEditable && (if (phoneTyped.isEmpty()) !current.phone.isNullOrEmpty() else phoneE164 == null || phoneE164 != current.phone)
 
         val dirty get() = namesChanged || genderChanged || birthChanged || startedChanged || emailChanged || addressChanged || phoneChanged

@@ -265,6 +265,24 @@ class EditNamesModelTest {
 
     private fun staffDetails(): JsonObject = Json.parseToJsonElement(fake.requestsTo("PATCH", sp)[0].body).jsonObject
 
+    @Test fun `an untouched saved staff phone of an impossible length is not a change and does not block a gender change`() = runBlocking {
+        val row = dev.omni.pilot.api.OmniJson.json.decodeFromString(
+            dev.omni.pilot.api.model.StaffRow.serializer(),
+            StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 2, nameHe = "נועה", nameEn = "Noa", phone = "+97250123"),
+        )
+        fake.on("PATCH", sp, Answer.ok(StaffFixtures.row("s1", 1, "Noa", listOf("trainer"), version = 3)))
+        val m = EditNamesModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(),
+            { NamesSubject.Staff(row) }, { true }, newKey = { "key-${keys++}" }, clock = { today }, phoneEdit = true,
+        )
+        assertEquals("050123", m.state.value.phone)
+        assertFalse(m.isDirty())
+        m.setGender("female")
+        assertTrue(m.confirm())
+        assertNull(m.state.value.phoneError)
+        assertEquals(1, fake.requestsTo("PATCH", sp).size)
+    }
+
     @Test fun `a staff subject starts from the stored start date and a member has none`() {
         assertEquals("15/01/2020", staffModel("2020-01-15").state.value.startedOn)
         assertEquals("", staffModel(null).state.value.startedOn)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppointmentType, CreateTourBody, EditTourGuestBody, MoveTourBody, Tour, TourGiver } from '@omni/api-contract';
-import { formatTime, phoneForEditing, todayLocal } from '@omni/client-core';
+import { formatTime, phoneForEditing, readPhoneField, todayLocal } from '@omni/client-core';
 import type { StaffPowers } from '@omni/client-core/staff';
 import { answerMayBeLost, failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
@@ -169,7 +169,7 @@ function TourForm({ branchId, role, staff, ownStaffId, tour, title, onDone, onPa
     let e164: string | null = null;
     if (editsGuest) {
       if (name.trim() === '') return;
-      e164 = normalizePhone(phone.trim());
+      e164 = readPhoneField(phone.trim(), base.guest?.phone_e164 ?? null);
       if (!e164) {
         setPhoneError(true);
         phoneRef.current?.focus();

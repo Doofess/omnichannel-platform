@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { formatPhone, formatPhoneTyping, normalizePhone, PHONE_EXAMPLE, phoneChars, phoneForEditing } from '../src/phone.js';
+import { formatPhone, formatPhoneTyping, normalizePhone, PHONE_EXAMPLE, phoneChars, phoneForEditing, readPhoneField } from '../src/phone.js';
 
 /**
  * The cases live in `phone-vectors.json`, which the Android test `PhoneFormatTest.kt` reads too: the two formatters
@@ -55,6 +55,19 @@ describe('phoneForEditing (S16)', () => {
 
   it.each(EDIT_VECTORS)('$why: "$input"', ({ input, expected }) => {
     expect(phoneForEditing(input)).toBe(expected);
+  });
+});
+
+describe('readPhoneField (S16)', () => {
+  it.each([
+    ['050123', '+97250123', '+97250123'],
+    ['050-123', '+97250123', '+97250123'],
+    ['0501234', '+97250123', null],
+    ['0501234567', '+97250123', '+972501234567'],
+    ['050123', null, null],
+    ['0501234567', null, '+972501234567'],
+  ])('"%s" with saved %s is %s', (text, stored, expected) => {
+    expect(readPhoneField(text, stored)).toBe(expected);
   });
 });
 

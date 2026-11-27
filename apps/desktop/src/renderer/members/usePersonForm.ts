@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import type { StringKey } from '@omni/strings';
-import { checkNames, phoneForEditing, todayLocal, type NameCheck } from '@omni/client-core';
+import { checkNames, phoneForEditing, readPhoneField, todayLocal, type NameCheck } from '@omni/client-core';
 import { isBirthDate, isEmail, type Gender } from '@omni/client-core/details';
 import { isStartDate, type Locality, type Member, type StaffRow } from '@omni/api-contract';
 import { addressErrors, bodyOf, draftOf, sameAddress, withExactCity, type AddressDraft, type AddressErrors } from '../account/address';
 import { useLocalities } from '../account/useLocalities';
-import { normalizePhone } from '../auth/support';
 import { failureOf, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
@@ -195,8 +194,8 @@ export function usePersonForm({ branchId, role, subject, contact = false, canPho
   const emailChanged = contact && email.trim() !== (person.email ?? '');
   const addressChanged = contact && !sameAddress(address, person.home_address);
   const genderChanged = gender !== storedGender(person.gender);
-  // The same number typed with spaces, dashes or as 05X is not a change; text that is not a number differs when it is not the shown text.
-  const phoneNumber = normalizePhone(phone.trim());
+  // The same number typed with spaces, dashes or as 05X is not a change; the shown text of a saved number the reader refuses is that number, unchanged; other text that is not a number differs.
+  const phoneNumber = readPhoneField(phone.trim(), person.phone_e164 ?? null);
   const phoneChanged = phoneOn && (phoneNumber === null ? phone.trim() !== phoneText(subject) : phoneNumber !== (person.phone_e164 ?? null));
   /** Something typed differs from the stored values: the discard question, and Save's enabled state. */
   const dirty = namesChanged || genderChanged || birthChanged || birthPartial || startChanged || startedPartial || emailChanged || addressChanged || phoneChanged;

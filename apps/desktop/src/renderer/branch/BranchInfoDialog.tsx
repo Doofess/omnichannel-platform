@@ -1,10 +1,9 @@
 import type { BranchInfo, BranchInfoBody } from '@omni/api-contract';
-import { phoneForEditing } from '@omni/client-core';
+import { phoneForEditing, readPhoneField } from '@omni/client-core';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
-import { normalizePhone } from '../auth/support';
 import type { Chosen } from '../../shared/bridge';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
@@ -69,12 +68,13 @@ export function BranchInfoDialog({ branchId, role, info, onConflict, onImageExpi
   });
 
   const mediaLocked = !info.media_complete;
+  const stored = (name: PhoneName) => (name === 'whatsapp' ? info.phones.whatsapp?.e164 : info.phones.customer_service?.e164) ?? null;
   const phoneRequired = (name: PhoneName) => name === 'whatsapp';
   const phoneOk = (name: PhoneName) => {
     const v = phones[name].trim();
-    return v === '' ? !phoneRequired(name) : normalizePhone(v) !== null;
+    return v === '' ? !phoneRequired(name) : readPhoneField(v, stored(name)) !== null;
   };
-  const e164 = (name: PhoneName) => (phones[name].trim() === '' ? null : normalizePhone(phones[name].trim()));
+  const e164 = (name: PhoneName) => (phones[name].trim() === '' ? null : readPhoneField(phones[name].trim(), stored(name)));
   const textOk = (v: string) => v.trim().length >= 1 && v.trim().length <= ADDRESS_MAX;
   const valid = textOk(addressHe) && textOk(addressEn) && PHONES.every(phoneOk);
   const busy = pending || uploading;

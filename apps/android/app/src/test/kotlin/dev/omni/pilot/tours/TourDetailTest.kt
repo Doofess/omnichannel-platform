@@ -221,6 +221,20 @@ class TourDetailTest {
         assertNull(vm.extras.value.edit)
     }
 
+    @Test fun `a guest phone saved with an impossible length stays that number - moving the time saves with no phone error`() = runBlocking {
+        serve(tour(guest = "Guy" to "+97250123"))
+        fake.on("POST", "$path/move", Answer.ok(tour(startsAt = MOVED, endsAt = MOVED_END, guest = "Guy" to "+97250123", version = 2)))
+        val vm = vm()
+        vm.load()
+        vm.openEdit()
+        vm.editStep(1)
+        vm.confirmEdit()
+        assertNull(vm.extras.value.edit?.phoneError)
+        assertEquals(1, moves().size)
+        assertTrue(guests().isEmpty())
+        assertNull(vm.extras.value.edit)
+    }
+
     @Test fun `a manager changes the giver with the time, and the givers are asked for with the tour's id`() = runBlocking {
         fake.on("GET", path, Answer.ok(tour(version = 3)))
         fake.on("GET", GIVERS, page(listOf(ToursFixtures.giver("g1", "Dana R", free = true), ToursFixtures.giver("g2", "Eli R", free = true))))

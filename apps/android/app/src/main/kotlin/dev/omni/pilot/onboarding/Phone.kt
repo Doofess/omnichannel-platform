@@ -1,6 +1,8 @@
 package dev.omni.pilot.onboarding
 
 import dev.omni.pilot.api.ApiProblem
+import dev.omni.pilot.ui.phoneChars
+import dev.omni.pilot.ui.phoneForEditing
 import java.time.Instant
 import kotlin.math.ceil
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +68,13 @@ fun normalizePhone(raw: String): String? {
     }
     return if (PHONE_E164.matches(other)) other else null
 }
+
+/**
+ * What a phone field means (S16): [normalizePhone] of the text; or, when that reads nothing, the [stored] number when the field
+ * still shows the number the form opened on (an old number of an impossible length stays what it was); otherwise null.
+ */
+fun readPhoneField(text: String, stored: String?): String? =
+    normalizePhone(text) ?: stored?.takeIf { phoneChars(text) == phoneChars(phoneForEditing(it)) }
 
 /** Whole seconds until an ISO instant, or [fallback] when it is missing, unreadable, past or implausibly far. */
 fun secondsUntil(iso: String?, nowMs: Long, fallback: Int = 60): Int {

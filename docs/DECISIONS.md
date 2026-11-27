@@ -1061,3 +1061,4 @@ Consequences (Claude analysis, not user decisions): D118 + D119 put real member 
   5. The reader drops the same hidden marks as the API's member search, and Unicode spaces and dashes; it reads 00972 and other 00 numbers and checks the length by the first digit. The API, the member search and the member import keep their own rules.
   6. `branchEdit.phoneInvalid` keeps its words; only its example becomes 050-123-4567.
   7. Not in S16: 1-700, 1-80X and star numbers typed without a prefix, Arabic-Indic digits, and showing the error when leaving the field on the phone.
+  8. A saved number that the length check refuses (saved before S16) goes back as saved while its field is untouched: only a changed field is read and checked, so no edit form is locked by an old number (the pre-merge review's finding).

@@ -63,6 +63,16 @@ export function normalizePhone(raw: string): string | null {
   return /^\+[1-9]\d{7,14}$/.test(other) ? other : null;
 }
 
+/**
+ * What a phone field means (S16): the text read by `normalizePhone`; or, when that reads nothing, the `stored` number when the
+ * field still shows the number the form opened on (an old number of an impossible length stays what it was); otherwise null.
+ */
+export function readPhoneField(text: string, stored: string | null): string | null {
+  const read = normalizePhone(text);
+  if (read !== null) return read;
+  return stored !== null && phoneChars(text) === phoneChars(phoneForEditing(stored)) ? stored : null;
+}
+
 /** What a phone field keeps of its text (S16): ASCII digits, and a `+` only as the first kept character. */
 export function phoneChars(text: string): string {
   let kept = '';
