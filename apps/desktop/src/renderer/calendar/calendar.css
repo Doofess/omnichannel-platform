@@ -77,9 +77,9 @@
    never text on a light surface (D143). */
 .cal-iconbtn,
 .cal-today {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+  border-color: var(--accent-soft);
+  background: var(--accent-soft);
+  color: var(--on-accent-soft);
 }
 .cal-iconbtn:focus-visible,
 .cal-today:focus-visible {
@@ -178,7 +178,7 @@
   }
   .cal-iconbtn:hover,
   .cal-today:hover {
-    background: color-mix(in oklch, var(--accent), black 10%);
+    background: color-mix(in oklch, var(--accent-soft), var(--on-accent-soft) 8%);
   }
 }
 .cal-iconbtn:active,

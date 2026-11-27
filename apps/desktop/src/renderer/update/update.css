@@ -24,8 +24,8 @@
   padding: 0;
   border: 1px solid var(--text);
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--accent-soft);
+  color: var(--on-accent-soft);
   cursor: pointer;
 }
 .update-icon:focus-visible {
@@ -34,7 +34,7 @@
 }
 @media (hover: hover) {
   .update-icon:hover {
-    background: color-mix(in oklch, var(--accent), black 10%);
+    background: color-mix(in oklch, var(--accent-soft), var(--on-accent-soft) 8%);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
