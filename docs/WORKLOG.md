@@ -8506,3 +8506,35 @@ Items 1-5 of the DECISIONS implementation note are Claude's rulings, not user-co
 
 **Commit or PR**
 - Branch `worktree-s28-photo-controls`; the commit that carries this text; the pull request is opened from this branch.
+
+## November 27, 2026 — Claude — Phone fields show the dashes as you type; the reader checks the length; sign-in starts empty (S16, D527)
+
+**Changed**
+- Shared: `packages/client-core/src/phone.ts` gains `normalizePhone` (drops the hidden marks of the API's member search and Unicode spaces and dashes, reads `0`, `+972`, `972` and `00972` numbers, checks the Israeli length by the first digit), `phoneChars`, `formatPhoneTyping`, `phoneForEditing` and `PHONE_EXAMPLE`; three shared vector files `packages/client-core/test/phone-read-vectors.json`, `phone-typing-vectors.json` and `phone-edit-vectors.json`, read by `phone.test.ts` and the Kotlin tests. Windows' `apps/desktop/src/renderer/auth/support.ts` re-exports `normalizePhone`.
+- Strings: `branchEdit.phoneInvalid`'s example is `050-123-4567` in English and the three Hebrew forms (`packages/strings/src/catalog.en.ts`, `catalog.he.ts`, `packages/strings/test/strings.test.ts`); `Generated.kt` regenerated.
+- Phone app, under `apps/android/app/src/main/kotlin/dev/omni/pilot/`: new `ui/PhoneField.kt` (`OmniPhoneField`, its input filter and a `VisualTransformation` with a total offset mapping); `onboarding/Phone.kt` and `ui/PhoneFormat.kt` (the ports); the eight phone fields in `onboarding/PhoneScreen.kt`, `accounts/RecoveryDialog.kt`, `members/RegisterMemberDialog.kt`, `staff/StaffPanel.kt`, `staff/StaffViews.kt`, `branch/edit/BranchInfoEditScreen.kt`, `tours/TourBookScreen.kt`, `tours/TourDetailScreen.kt`; the seeds in `accounts/RecoveryModel.kt` (starts empty), `branch/edit/BranchInfoEditModel.kt`, `members/EditNamesModel.kt`, `tours/TourDetailViewModel.kt`.
+- Windows app, under `apps/desktop/src/renderer/`: new `ui/PhoneField.tsx` (held characters, the shown dashes, the caret by held count, Backspace and Delete across a dash); `ui/TextField.tsx` exports its props; the phone inputs in `auth/PhoneSignIn.tsx` (starts empty), `branch/BranchInfoDialog.tsx`, `members/RegisterMemberDialog.tsx`, `staff/StaffPanel.tsx`, `staff/StaffWindow.tsx`, `tours/GuestFields.tsx` (no rewrite to +972 on leaving the field); the seeds in `tours/TourDialog.tsx` and `members/usePersonForm.ts`.
+- Tests: phone `onboarding/PhoneTest.kt`, `ui/PhoneFormatTest.kt`, new `ui/PhoneFieldTest.kt` and `testing/SharedVectors.kt`, and the updated `PhoneScreenTest`, `BranchInfoEditModelTest`, `BranchEditScreensTest`, `RecoveryModelTest`, `RecoveryDialogTest`, `RegisterMemberDialogTest`, `StaffScreenTest`; Windows new `test/renderer/ui/phoneField.test.tsx` and the updated `auth/phone.test.tsx`, `branch/branchEdits.test.tsx`, `staff/staff.test.tsx`, `tours/tours.test.tsx`.
+- Docs: `DECISIONS.md` (row D527 and the implementation note "Phone fields (S16)"), `FRONTEND_PLAN.md` (the new line and D439's line), `STATUS.md`, the slice file row S16, the plan `docs/superpowers/plans/2026-11-27-phone-dashes.md` (with "Changed during execution"), `FILE_MANIFEST.json`.
+- No API, contract or migration change.
+
+**Decisions**
+- User answers, 2026-11-27, through AskUserQuestion, recorded in the D527 row: "typed in phone login screen" on the phone app (emulator), "the point is the text bar didn't put a '-' between the 05x and the rest", "Empty, grey example", "Check length by first digit", "Keep as typed", "Every phone field, both apps", "+972 50-123-4567", each the recommended option where one was offered. D527 revises D439's "typing fields stay as they are".
+- Claude's rulings, to confirm: the seven points of the implementation note in `DECISIONS.md` (dashes drawn, not stored; a dash only once a digit follows; edit forms in the national form; the grey example in every phone field and recovery empty too; the reader's marks, `00` numbers and length; the error text's example only; what stays out).
+- Paired (D431): every phone field in both apps, the empty sign-in field and the edit seeds. The phone's number-change window (`accounts/RecoveryDialog.kt`) starts empty; Windows changes a number inside the staff form, which opens on the saved number, so it has no empty counterpart.
+
+**Verification**
+- Fail-first, by the workers' reports: client-core `phone.test.ts` 69 of 84 failed (`normalizePhone is not a function`), now 84 passed; Windows `phoneField.test.tsx` failed on the missing module, now 9 passed, `phone.test.tsx` (`expected '+972' to be ''`) and `branchEdits.test.tsx` (`expected '+972501234567' to be '050-123-4567'`) failed first; phone `PhoneTest` (`00972501234567` read as null), `PhoneScreenTest` 5 of 55, `BranchInfoEditModelTest` 2 of 35 and `BranchEditScreensTest` 2 of 49 failed with the old readers and seeds put back. The main session's own runs: the Windows tour guest case failed on `+972 50-123-4567` before the fix; the mutation check of `PhoneFormatTest` and `PhoneFieldTest` (6 of 13 failed); `npx vitest run packages/client-core packages/strings apps/desktop/test/renderer/auth` 465 passed; `pnpm test:desktop` 2080 passed; `pnpm typecheck` clean.
+- On the three code commits of this branch with the D527 docs in the working tree (all but this entry and the plan's execution notes), after `npx supabase db reset`, `GATE_ANDROID=1 bash scripts/gate.sh`, exit 0: typecheck ok, db 1914 passed, API 2284 passed, domain 1636 passed and 1 skipped, Windows 2080 passed, hooks 241 passed with 0 failed, phone `android: tests ok` with 3224 passed, the debug APK, drift, Kotlin models, strings and calendar vectors ok. The intermittent `test/main/auth.test.ts` failure one worker saw in a full Windows run did not appear.
+- Robolectric and jsdom do not judge the look or a real keyboard: the grey example's colour, the caret on a real phone keyboard and Windows IME, and pasting from WhatsApp go to the hand check.
+- Nothing was run in a live app or an emulator, and nothing was deployed (slice 2 has one hand check when the file is done).
+
+**Open questions**
+- For the user to confirm: the seven rulings above. Still open from earlier entries: the S28, S15/S29 and D522/D523 rulings and Hebrew drafts, and issue #213.
+- For the hand check: typing and pasting a number on the phone's sign-in in Hebrew and English (the dashes appear as you type, the field reads left to right, the grey example), Backspace across a dash, `+972` typed first, the branch edit and staff and tour forms opening a saved number as `050-123-4567`; the same on Windows.
+
+**Next action**
+- S17: read the screens and the research, then the questions through AskUserQuestion.
+
+**Commit or PR**
+- Branch `worktree-s16-phone-dashes`; the commit that carries this text; the pull request is opened from this branch.
