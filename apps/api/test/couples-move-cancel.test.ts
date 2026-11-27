@@ -617,7 +617,7 @@ describe('couples session: what each viewer sees of the credit', () => {
     });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     const got = await http('GET', `/appointments/${res.body['data']['id']}`, w.trainerA, 'trainer');
-    expect(Object.keys(got.body['data']['credit']).sort()).toEqual(['package_expired_now', 'package_id', 'returned', 'source']);
+    expect(Object.keys(got.body['data']['credit']).sort()).toEqual(['package_detail', 'package_expired_now', 'package_id', 'returned', 'source']);
     expect(got.body['data']['partner_credit'] ?? null).toBeNull();
   });
 });

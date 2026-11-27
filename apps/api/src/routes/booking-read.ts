@@ -52,6 +52,7 @@ import {
   type Viewer,
 } from '../booking/load.js';
 import { INSTANT, assembleWindows } from '../booking/assemble.js';
+import { withPackageDetails } from '../booking/credit-package.js';
 import { toAppointment } from '../booking/project.js';
 import { waUrl } from '../booking/whatsapp.js';
 import { currentConsultantCard } from '../members/consultants.js';
@@ -627,7 +628,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       const viewer: Viewer = await loadViewer(tx, actor);
       const row = await getAppointment(tx, id, now);
       if (row === undefined) throw new DomainError('NOT_FOUND');
-      return toAppointment(row, viewer, now);
+      return withPackageDetails(tx, row, viewer, toAppointment(row, viewer, now));
     });
     return ok(c, item);
   });

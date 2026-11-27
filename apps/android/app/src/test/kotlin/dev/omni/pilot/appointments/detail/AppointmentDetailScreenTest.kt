@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.ui.assertWhatsAppLogo
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.Key
+import dev.omni.pilot.appointments.colourNameKey
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.detail.DetailFixtures.PATH
 import dev.omni.pilot.appointments.detail.DetailFixtures.appt
@@ -250,6 +252,16 @@ class AppointmentDetailScreenTest {
         assertEquals(listOf("m1", "m2"), opened)
     }
 
+    @Test fun `a tap on the chevron at the row's end opens the member page too`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", partnerId = "m2", partner = "Gal")))
+        val vm = AppointmentDetailViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1", external = { false }, scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        rule.setOmni { AppointmentDetailScreen(vm, onMove = {}, onHandoff = {}, onOpenMember = { opened += it }) }
+        rule.waitUntil(5_000) { exists("appt-member-link") }
+        rule.onNodeWithTag("appt-member-link-chevron", useUnmergedTree = true).performClick()
+        rule.onNodeWithTag("appt-partner-link-chevron", useUnmergedTree = true).performClick()
+        assertEquals(listOf("m1", "m2"), opened)
+    }
+
     @Test fun `the name links keep a 48 dp tap area`() {
         fake.on("GET", PATH, Answer.ok(appt(actions = "[]", partnerId = "m2", partner = "Gal")))
         show(ActingRole.manager)
@@ -271,5 +283,141 @@ class AppointmentDetailScreenTest {
         rule.onNodeWithTag("cancel-open").performClick()
         rule.waitUntil(5_000) { exists("cancel-dialog") }
         rule.onNodeWithTag("cancel-reason", useUnmergedTree = true).assertStarred()
+    }
+
+    private fun pkg(number: Int, count: Int, used: Int, free: Boolean = false, expires: String? = "2027-10-30") =
+        """{"number":$number,"count":$count,"used":$used,"expires_on":${expires?.let { "\"$it\"" } ?: "null"},"free":$free}"""
+
+    private fun credit(detail: String?, source: String = "package", returned: Boolean = false, expired: Boolean = false) =
+        """{"source":"$source","returned":$returned,"package_expired_now":$expired${detail?.let { ""","package_detail":$it""" } ?: ""}}"""
+
+    private fun text(tag: String) = rule.onNodeWithTag(tag)
+
+    @Test fun `a manager reads which session of the package it is and the package usage`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", credit = credit(pkg(7, 48, 20)))))
+        show(ActingRole.manager)
+        text("appt-credit").assertTextEquals(hebrew(K.APPOINTMENTS_CREDIT_PACKAGE_NUMBER, "n" to 7, "count" to 48))
+        val date = dev.omni.pilot.testing.longDateWords(dev.omni.pilot.strings.Lang.he, 2027, 10, 30)
+        text("appt-credit-usage").assertTextEquals(hebrew(K.PACKAGES_ROW, "used" to 20, "count" to 48, "date" to date))
+    }
+
+    @Test fun `a package without an expiry reads the usage without a date`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", credit = credit(pkg(2, 6, 1, expires = null)))))
+        show(ActingRole.manager)
+        text("appt-credit-usage").assertTextEquals(hebrew(K.PACKAGES_ROW_NO_EXPIRY, "used" to 1, "count" to 6))
+    }
+
+    @Test fun `a counselling session reads the counselling wording`() {
+        fake.on("GET", PATH, Answer.ok(appt(kind = "consultant", actions = "[]", credit = credit(pkg(3, 6, 2)))))
+        show(ActingRole.manager)
+        text("appt-credit").assertTextEquals(hebrew(K.APPOINTMENTS_CREDIT_PACKAGE_NUMBER_COUNSELLING, "n" to 3, "count" to 6))
+    }
+
+    @Test fun `a gift session reads the gift line`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", credit = credit(pkg(1, 6, 0, free = true)))))
+        show(ActingRole.manager)
+        text("appt-credit").assertTextEquals(hebrew(K.APPOINTMENTS_CREDIT_FREE))
+    }
+
+    @Test fun `a one-session package reads single`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", credit = credit(pkg(1, 1, 0)))))
+        show(ActingRole.manager)
+        text("appt-credit").assertTextEquals(hebrew(K.APPOINTMENTS_CREDIT_SINGLE))
+    }
+
+    @Test fun `a one-session counselling package reads single counselling`() {
+        fake.on("GET", PATH, Answer.ok(appt(kind = "consultant", actions = "[]", credit = credit(pkg(1, 1, 0)))))
+        show(ActingRole.manager)
+        text("appt-credit").assertTextEquals(hebrew(K.APPOINTMENTS_CREDIT_SINGLE_COUNSELLING))
+    }
+
+    @Test fun `without package detail the line falls back and there is no usage line`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", credit = credit(null))))
+        show(ActingRole.manager)
+        text("appt-credit").assertTextEquals(hebrew(K.APPOINTMENTS_CREDIT_PACKAGE))
+        assertFalse(exists("appt-credit-usage"))
+    }
+
+    @Test fun `a returned session keeps its text and has no usage line`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", credit = credit(pkg(7, 48, 20), returned = true))))
+        show(ActingRole.manager)
+        text("appt-credit").assertTextEquals(hebrew(K.APPOINTMENTS_CREDIT_RETURNED))
+        assertFalse(exists("appt-credit-usage"))
+    }
+
+    @Test fun `an override session keeps its text and has no usage line`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", credit = credit(null, source = "manager_override"))))
+        show(ActingRole.manager)
+        text("appt-credit").assertTextEquals(hebrew(K.APPOINTMENTS_CREDIT_OVERRIDE))
+        assertFalse(exists("appt-credit-usage"))
+    }
+
+    @Test fun `a couples session shows a block per side with the member's name`() {
+        fake.on(
+            "GET", PATH,
+            Answer.ok(
+                appt(
+                    actions = "[]", partnerId = "m2", partner = "Gal", credit = credit(pkg(7, 48, 20)),
+                    partnerCredit = credit(pkg(2, 6, 1, expires = null), expired = true),
+                ),
+            ),
+        )
+        show(ActingRole.manager)
+        text("appt-credit-name").assertTextEquals("Dana")
+        text("appt-partner-credit-name").assertTextEquals("Gal")
+        text("appt-credit").assertTextEquals(hebrew(K.APPOINTMENTS_CREDIT_PACKAGE_NUMBER, "n" to 7, "count" to 48))
+        text("appt-partner-credit").assertTextEquals(hebrew(K.APPOINTMENTS_CREDIT_PACKAGE_NUMBER, "n" to 2, "count" to 6))
+        text("appt-partner-credit-usage").assertTextEquals(hebrew(K.PACKAGES_ROW_NO_EXPIRY, "used" to 1, "count" to 6))
+        assertTrue(exists("appt-partner-credit-expired"))
+        assertFalse(exists("appt-credit-expired"))
+    }
+
+    @Test fun `a member sees no package block`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", credit = credit(pkg(7, 48, 20)))))
+        show(ActingRole.member)
+        assertFalse(exists("appt-credit"))
+        assertFalse(exists("appt-credit-usage"))
+    }
+
+    @Test fun `the colour dot button sits on the title row, small, wide enough and named`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]")))
+        show(ActingRole.manager)
+        val dot = rule.onNodeWithTag("colour-open").fetchSemanticsNode().boundsInRoot
+        val title = rule.onNodeWithTag("appt-title").fetchSemanticsNode().boundsInRoot
+        assertEquals("same top as the title", title.top, dot.top, 2f)
+        val density = rule.density.density
+        assertTrue("under 64 dp tall", dot.height < 64 * density)
+        assertTrue("at least 48 dp wide", dot.width >= 48 * density - 1f)
+        val name = hebrew(colourNameKey(Key.BLUE))
+        rule.onNodeWithTag("colour-open").assertContentDescriptionEquals("${hebrew(K.COLOUR_ROW)}: $name")
+        rule.onNodeWithTag("colour-open").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(hebrew(K.COLOUR_SHEET_TITLE)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `no colour dot once the appointment is cancelled`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", status = "cancelled")))
+        show(ActingRole.manager)
+        assertFalse(exists("colour-open"))
+    }
+
+    @Test fun `the warning rows show their icon`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", providerAccessOff = true, outsideHours = true)))
+        show(ActingRole.manager)
+        assertTrue(exists("appt-provider-off-icon"))
+        assertTrue(exists("appt-outside-hours-icon"))
+    }
+
+    @Test fun `the expired warning shows its icon`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", credit = credit(pkg(7, 48, 20), expired = true))))
+        show(ActingRole.manager)
+        assertTrue(exists("appt-credit-expired-icon"))
+    }
+
+    @Test fun `cancel sits below hand-off with at least 16 dp between them`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["move","cancel"]""")))
+        show(ActingRole.trainer)
+        val hand = rule.onNodeWithTag("handoff-open").fetchSemanticsNode().boundsInRoot
+        val cancel = rule.onNodeWithTag("cancel-open").fetchSemanticsNode().boundsInRoot
+        assertTrue("cancel below hand-off", cancel.top >= hand.bottom + 16 * rule.density.density - 1f)
     }
 }
