@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 565097,
-      "sha256": "7d48b0ac93485aa4c1ace40fd09460226d917379a73508cd20e8c4e1e3142089"
+      "bytes": 568796,
+      "sha256": "8384893f1e46e8a8e1c4e8ec37825622f3023fafc9cfd367a287a7b74b780cee"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 120762,
-      "sha256": "c57329134cf7d128a65c2828a66f208d11baa206acad0c6ca62e7da71fcbd927"
+      "bytes": 121254,
+      "sha256": "5c97655596b32dc7b95370e1311cf1a4aeb6d13ef77623712263ab2ceefcde1e"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 266002,
-      "sha256": "aa14d024fe6526b110c78c7872b018c5de7bfd4734391ff92eb6ed95a27c889d"
+      "bytes": 266479,
+      "sha256": "fbb014b6cc1ba09f859c592d9024ade0ee8ceb554fc6c912f9a3635bc1e579ab"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 125928,
-      "sha256": "134aea3b21d7884c07ec767d56e212bf92254468649c8163469af29edab9d208"
+      "bytes": 126362,
+      "sha256": "7b4222ef190efe41c889b6533b67830e752f65d1c09ee0e050428383ee5067c0"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1233493,
-      "sha256": "56367e5275c052c95c66fde414920a6c345b852536027d85183a55dab39e6e95"
+      "bytes": 1237873,
+      "sha256": "01886de58782470a7628ccc8973157092f74e40cf889530b4b4266483ec94a8a"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 23621,
-      "sha256": "9e8e4e309161b3194267ef3d2def4bbd16f32888505b12bf5306c2df8489867d"
+      "bytes": 23826,
+      "sha256": "9c350b5960dac784dee43c4c5e822318695de83fe7b58d56509d777ea8ad288b"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",

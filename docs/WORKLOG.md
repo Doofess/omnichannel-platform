@@ -8812,3 +8812,34 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s18-service-link`, PR #218; the commit that carries this text.
+
+## November 27, 2026 — Claude — S19: the appointment detail in grouped sections, with the session number (D532)
+
+**Changed**
+- API and contract: `packages/api-contract/src/appointments.ts` (`credit.package_detail` and `partner_credit.package_detail`: `{number, count, used, expires_on, free}`, optional), the new `apps/api/src/booking/credit-package.ts` (`withPackageDetails`), `apps/api/src/booking/load.ts` (the consume entry id of each side), `booking-read.ts` (single read) and `booking-write.ts` (book, cancel, move and duration answers). Regenerated `openapi.json`, the Kotlin models and `Generated.kt`. No migration.
+- Strings (both catalogs): `appointments.credit.packageNumber`, `packageNumberCounselling`, `single`, `singleCounselling`, `free`.
+- Phone app: `appointments/detail/AppointmentDetailScreen.kt` in grouped sections (headline with the colour dot at the end of the title, people, package, warnings, actions with Cancel apart); `ui/AppIcons.kt` gains Phosphor's Warning (official duotone paths).
+- Windows app: `calendar/DetailPane.tsx` and `calendar.css` (the dot ends the Type row; package blocks under the labelled rows; warnings with the same icon; Cancel apart), `ui/icons.ts` (Warning).
+- Tests: the new `apps/api/test/booking-package-detail.test.ts` (14), `couples-move-cancel.test.ts` (key set), phone `AppointmentDetailScreenTest` (41) and `DetailFixtures`, the new Windows `detailPackage.test.tsx` (12), `titleIcon.test.tsx` (icon count).
+- Docs: DECISIONS D532 and the note "Appointment detail (S19; D532)", FRONTEND_PLAN, DATA_MODEL_AND_API (`Appointment.credit`), STATUS, the slice-2 table row S19 (built). Plan `docs/superpowers/plans/2026-11-27-appointment-detail-rework.md`.
+
+**Decisions**
+- D532 from the user's answers, 2026-11-27, through AskUserQuestion: "Grouped sections (Recommended)", "A small dot on the title row (Recommended)", "Add usage and expiry below (Recommended)", "In booking order (Recommended)". Claude's rulings (the field name `package_detail`, the write answers carrying it, row security plus the current-trainer check, "עם <name>", the warning icon, the Windows notes order, the D380 gap) are listed in the DECISIONS note, to confirm.
+- Whole-branch review (Opus) of 8a92b259..b519af27: 0 Critical, 1 Important, 6 Minor. Fixed: a former trainer read a couples partner's package detail (row security also shows a trainer anyone they once had a session with; the detail now needs `app.actor_trains_member`, D133). Re-graded and fixed: the phone's member-row chevron did nothing when tapped (the whole row is now one button), and Windows flashed "From a package" before the number (the block waits for the single read; a failed read falls back to the calendar row). Deferred: two simultaneous bookings of one package can both answer the same number for an instant (the next read is right); a bare divider under a cancelled appointment with no actions; the display-only query runs inside the write transaction; three API test gaps (cancel without a return, a replay, couples sides with distinct packages).
+
+**Not paired**
+- Nothing: every change has its counterpart. Windows keeps its labelled rows instead of the phone's sections (its existing layout, D431).
+
+**Verification**
+- Fail-first: the API package-detail tests before the code; the review's couples-partner test (`expected { number: 1, count: 3, … } to be undefined`); the phone chevron test (`expected:<[m1, m2]> but was:<[]>`); the Windows no-flash test (`expected <p class="detail-credit"> to be null`); the phone class before the rework (11 of 40 failed).
+- After the fixes: `pnpm test:api` 2288 passed, 21 skipped; `pnpm test:desktop` 2136 passed; `pnpm typecheck` ok; `scripts/android-gate.sh` 3302 passed with drift, Kotlin models, strings and calendar vectors ok; `pnpm test` 1642 passed, 1 skipped, and `pnpm test:hooks` 241 passed (both before the fixes, which touched neither). `test:db` not run: no migration or database file changed.
+
+**Open questions**
+- The rulings in the DECISIONS note "Appointment detail (S19; D532)".
+- D380's consultant read rule is still not built; once it is, consultants also get the number on trainer sessions.
+
+**Next action**
+- Pre-merge review of the S19 pull request, then merge; then slice 2 continues with S21.
+
+**Commit or PR**
+- Branch `worktree-s19-appointment-detail`; the commit that carries this text.
