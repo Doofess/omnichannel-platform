@@ -79,11 +79,12 @@ class TabStackNavigationTest {
         rule.waitForIdle()
     }
 
-    private fun staff(vararg roles: String, acting: ActingRole = ActingRole.manager, tours: Boolean = false, unread: Int? = null): AppServices {
+    private fun staff(vararg roles: String, acting: ActingRole = ActingRole.manager, tours: Boolean = false, unread: Int? = null, memberJson: String? = null): AppServices {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         val fake = e.fake
         val appt = DetailFixtures.appt(actions = """["move"]""", startsAt = at(9, 0), endsAt = at(10, 0))
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = roles.toList(), appointmentGrants = true, tourGrants = tours, staffId = if (tours) "g1" else null)))
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = roles.toList(), appointmentGrants = true, tourGrants = tours, staffId = if (tours) "g1" else null, memberId = if (memberJson != null) "m1" else null)))
+        if (memberJson != null) fake.on("GET", "/branches/b1/members/m1", Answer.ok(memberJson))
         if (tours) {
             fake.on("GET", ToursFixtures.BASE, page(emptyList()))
             fake.on("GET", ToursFixtures.GIVERS, page(listOf(ToursFixtures.giver("g1", "Dana R", free = true))))
@@ -93,13 +94,14 @@ class TabStackNavigationTest {
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
         if (unread != null) fake.on("GET", "/branches/b1/me/activity/count", Answer.ok("""{"count":$unread}"""))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
-        fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"), StaffFixtures.typeJson("t2", "consultant_meeting"))))
         fake.on("GET", "/branches/b1/calendar", page(listOf(appt)))
         fake.on("GET", "/branches/b1/appointments/a1", Answer.ok(appt))
         fake.on("GET", "/branches/b1/members", page(listOf(MemberFixtures.member())))
-        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberPageFixtures.json()))
+        if (memberJson == null) fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberPageFixtures.json()))
         fake.on("GET", "/branches/b1/members/m1/packages", page(emptyList()))
         fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
+        fake.on("POST", "/branches/b1/appointments", Answer.ok(MemberFixtures.appointment("a1")))
         fake.on(
             "GET", "/branches/b1/availability",
             Answer.ok(
@@ -439,21 +441,28 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("tour-detail") }
     }
 
-    @Test fun `New tour from Home keeps Home selected and Back returns to Home`() {
+    private fun newAppointmentFromHome() {
+        rule.waitUntil(5_000) { exists("home-new-appointment") }
+        rule.onNodeWithTag("home-new-appointment").performClick()
+        rule.waitUntil(5_000) { exists("book-type") }
+    }
+
+    @Test fun `New appointment from Home opens the form with Tour in its type list, keeps Home selected and Back returns to Home`() {
         staff("receptionist", acting = ActingRole.receptionist, tours = true)
-        rule.waitUntil(5_000) { exists("home-new-tour") }
-        rule.onNodeWithTag("home-new-tour").performClick()
-        rule.waitUntil(5_000) { exists("tour-book-screen") }
+        newAppointmentFromHome()
         rule.onNodeWithTag("tab-home").assertIsSelected()
+        rule.onNodeWithTag("book-type").performClick()
+        rule.waitUntil(5_000) { exists("book-type-tour") }
+        rule.onNodeWithTag("book-type").performClick()
         systemBack()
         rule.waitUntil(5_000) { exists("home") }
         assertTrue("not the calendar", !exists("staff-calendar"))
     }
 
-    @Test fun `a tour booked from Home opens in the Appointments tab, and Back goes to the calendar, then Home`() {
+    @Test fun `a tour picked in the form opened from Home opens in the Appointments tab, and Back goes to the calendar, then Home`() {
         staff("receptionist", acting = ActingRole.receptionist, tours = true)
-        rule.waitUntil(5_000) { exists("home-new-tour") }
-        rule.onNodeWithTag("home-new-tour").performClick()
+        newAppointmentFromHome()
+        pickInForm("book-type", "tour")
         bookTour()
         rule.onNodeWithTag("tab-appointments").assertIsSelected()
         assertTrue("the form is gone", !exists("tour-book-screen"))
@@ -473,8 +482,8 @@ class TabStackNavigationTest {
         rule.onNodeWithTag("add-tour").performClick()
         rule.waitUntil(5_000) { exists("tour-book-screen") }
         tab("home")
-        rule.waitUntil(5_000) { exists("home-new-tour") }
-        rule.onNodeWithTag("home-new-tour").performClick()
+        newAppointmentFromHome()
+        pickInForm("book-type", "tour")
         bookTour()
         rule.onNodeWithTag("tab-appointments").assertIsSelected()
         systemBack()
@@ -482,6 +491,40 @@ class TabStackNavigationTest {
         assertTrue("not the form left open in the tab", !exists("tour-book-screen"))
         systemBack()
         rule.waitUntil(5_000) { exists("home") }
+    }
+
+    @Test fun `an appointment booked from Home opens in the Appointments tab, and Back goes to the calendar, then Home`() {
+        staff("manager")
+        newAppointmentFromHome()
+        pickInForm("book-type", "t1")
+        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("strip-day-${JerusalemTime.today()}") }
+        rule.onNodeWithTag("strip-day-${JerusalemTime.today()}").performClick()
+        rule.waitUntil(5_000) { exists("time-${at(9, 0)}") }
+        tap("time-${at(9, 0)}")
+        tap("book-open")
+        rule.waitUntil(5_000) { exists("book-confirm") }
+        tap("book-confirm")
+        rule.waitUntil(5_000) { exists("appointment-detail") }
+        rule.onNodeWithTag("tab-appointments").assertIsSelected()
+        assertTrue("the form is gone", !exists("booking"))
+        systemBack()
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        systemBack()
+        rule.waitUntil(5_000) { exists("home") }
+        rule.onNodeWithTag("tab-home").assertIsSelected()
+    }
+
+    @Test fun `Book with the trainer from a member's Home opens self-booking, and Back returns to Home`() {
+        staff(acting = ActingRole.member, memberJson = MemberFixtures.member())
+        rule.waitUntil(5_000) { exists("home-book-self") }
+        rule.onNodeWithTag("home-book-self").performClick()
+        rule.waitUntil(5_000) { exists("self-booking") }
+        rule.onNodeWithTag("tab-home").assertIsSelected()
+        systemBack()
+        rule.waitUntil(5_000) { exists("home") }
+        assertTrue(!exists("self-booking"))
     }
 
     @Test fun `a tour booked from the calendar opens in place of the form, and Back returns to the calendar`() {

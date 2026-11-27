@@ -54,9 +54,10 @@ import kotlinx.coroutines.delay
  * The tab label stays "Home". The next appointment as a card that runs [onOpen] with its id, or a line saying there is none. Credit
  * requests are not here: they are rows of the Activity tab (S34). A role with a Sales section gets its card, which runs [onSales] (D328). A role
  * with none of these keeps the "coming soon" line.
- * A role that books tours also gets a New tour card that runs [onNewTour]. Every staff role gets a Members card that runs [onMembers],
- * right after the next-appointment card or line and the New tour card (D417).
- * Tags: `home`, `home-new-tour`, `home-members`, `next-appointment`, `home-empty`, `home-error`, `home-sales`, `home-staff`, `home-desk`.
+ * A staff role that can book gets a New appointment card that runs [onNewAppointment] (the booking form, with Tour in its type
+ * list for a role that books tours); a member who can book gets "Book with {trainer}", which runs [onBookSelf] (S22, D530). Every
+ * staff role gets a Members card that runs [onMembers], right after the next-appointment card or line and that card (D417).
+ * Tags: `home`, `home-new-appointment`, `home-book-self`, `home-members`, `next-appointment`, `home-empty`, `home-error`, `home-sales`, `home-staff`, `home-desk`.
  */
 @Composable
 fun HomeScreen(
@@ -66,7 +67,8 @@ fun HomeScreen(
     onSales: () -> Unit = {},
     onStaff: () -> Unit = {},
     onDesk: () -> Unit = {},
-    onNewTour: () -> Unit = {},
+    onNewAppointment: () -> Unit = {},
+    onBookSelf: () -> Unit = {},
     onMembers: () -> Unit = {},
     name: String? = null,
     now: () -> Instant = Instant::now,
@@ -93,7 +95,7 @@ fun HomeScreen(
     val greeting = str(part.key)
     val title = if (name.isNullOrBlank()) greeting else str(K.GREETING_NAMED, "greeting" to greeting, "name" to name)
     Screen(title = title, icon = part.icon, modifier = modifier.testTag("home")) {
-        if (!vm.showsNext && !vm.seesSales && !vm.seesStaff && !vm.seesDesk && !vm.booksTours && !vm.seesMembers) {
+        if (!vm.showsNext && !vm.seesSales && !vm.seesStaff && !vm.seesDesk && !state.canBook && !vm.seesMembers) {
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen
         }
@@ -105,7 +107,8 @@ fun HomeScreen(
                 state.loaded -> MutedText(str(K.APPOINTMENTS_EMPTY_UPCOMING), Modifier.testTag("home-empty"))
             }
         }
-        if (vm.booksTours) LinkCard(str(K.TOURS_NEW_TITLE), "home-new-tour", onNewTour)
+        state.bookWith?.let { trainer -> LinkCard(str(K.APPOINTMENTS_BOOK_WITH, "trainer" to trainer), "home-book-self", onBookSelf) }
+        if (state.canBook) LinkCard(str(K.CALENDAR_NEW_APPOINTMENT), "home-new-appointment", onNewAppointment)
         if (vm.seesMembers) LinkCard(str(K.MEMBERS_TITLE), "home-members", onMembers)
         if (vm.seesSales) LinkCard(str(K.SALES_TITLE), "home-sales", onSales)
         if (vm.seesStaff) LinkCard(str(K.STAFF_TITLE), "home-staff", onStaff)

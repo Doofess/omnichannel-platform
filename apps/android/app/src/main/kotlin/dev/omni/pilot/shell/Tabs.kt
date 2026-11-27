@@ -372,6 +372,33 @@ fun NavController.newTour(day: LocalDate? = null, giver: String? = null) {
     navigate(tourNewRoute(day, giver))
 }
 
+/**
+ * Opens the booking form on top of Home (S22, D530); Back returns to Home. A second call while the form is on top does nothing.
+ * The form's type list carries Tour for a role that books tours, so the receptionist's tour is one pick away.
+ */
+fun NavController.newAppointment() {
+    if (currentBackStackEntry?.destination?.route == BOOK) return
+    navigate(bookRoute(null, null, null))
+}
+
+/** Opens a member's self-booking on top of Home (S22, D530); a second call while it is on top does nothing. */
+fun NavController.bookSelf() {
+    if (currentBackStackEntry?.destination?.route == BOOK_SELF) return
+    navigate(BOOK_SELF)
+}
+
+/**
+ * Leaves the booking form [entry] opened from outside the Appointments tab (Home) for the saved appointment [id], in that
+ * tab: Back then goes to the calendar and on to Home (D414). The pages left open in the tab are popped, so the calendar is
+ * right under the appointment. A second call for the same entry does nothing.
+ */
+private fun NavController.showBooked(entry: NavBackStackEntry, id: String) {
+    if (!popEntry(entry)) return
+    openTab(Tab.Appointments)
+    popBackStack(Tab.Appointments.key, inclusive = false)
+    navigate("appointments/${android.net.Uri.encode(id)}")
+}
+
 /** The New tour page for [day] (today when null) and, when a manager came from one, that [giver]. */
 fun tourNewRoute(day: LocalDate?, giver: String?): String =
     buildString {
@@ -683,7 +710,7 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewTour = { nav.newTour() }, onMembers = { nav.openMembers() }, name = displayNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewAppointment = { nav.newAppointment() }, onBookSelf = { nav.bookSelf() }, onMembers = { nav.openMembers() }, name = displayNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
                         }
                         tab == Tab.Activity && role != null -> {
                             val vm = activityModel(services, me, role)
@@ -887,6 +914,12 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                         // Back to the calendar, on the day just booked.
                         nav.popEntry(backStack)
                         shellScope.launch { calendar.select(day) }
+                    }, onBooked = { appt ->
+                        // From Home, the saved appointment opens in Appointments (D414); from the calendar, Back to it, on that day.
+                        val day = JerusalemTime.localDate(appt.starts_at)
+                        val fromCalendar = nav.shownTab() == Tab.Appointments
+                        if (fromCalendar) nav.popEntry(backStack) else nav.showBooked(backStack, appt.id)
+                        shellScope.launch { calendar.select(day) }
                     }, onTour = { day ->
                         // Tour is another form: it takes this one's place (one Back leaves), on the same day.
                         if (!swapped) {
@@ -1030,7 +1063,10 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                 // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                 val acting = services.retained("Home:acting:${ActingRole.member.wire}") { services.acting(ActingRole.member, me) }
                 val vm = backStack.retainedModel(services, "Home:selfBooking:${backStack.id}") { services.selfBooking(acting) }
-                SelfBookingScreen(vm, onDone = { nav.popEntry(backStack) })
+                SelfBookingScreen(vm, onDone = { nav.popEntry(backStack) }, onBooked = { appt ->
+                    // From Home, the saved appointment opens in Appointments (D414); from the calendar, Back to it.
+                    if (nav.shownTab() == Tab.Appointments) nav.popEntry(backStack) else nav.showBooked(backStack, appt.id)
+                })
             }
             composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")

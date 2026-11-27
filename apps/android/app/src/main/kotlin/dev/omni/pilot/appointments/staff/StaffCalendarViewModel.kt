@@ -93,7 +93,7 @@ data class StaffCalendarState(
     val tourBookable: Boolean = false,
 ) {
     /** Whether this role can book on this provider's calendar: the plus button and tapping free time need it. */
-    val canBook: Boolean get() = provider != null && bookable.isNotEmpty()
+    val canBook: Boolean get() = provider != null && canBookTypes(bookable)
 
     /** The type free time is read for: the first bookable one by Hebrew name. */
     val type: AppointmentType? get() = bookable.sortedWith(compareBy({ it.name_he }, { it.id })).firstOrNull()

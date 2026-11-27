@@ -79,6 +79,13 @@ fun typesForRole(types: List<AppointmentType>, role: ActingRole, powers: StaffPo
     return types.filter { it.enabled && (it.kind == kind || (couples && kind == AppointmentTypeKind.TRAINER_SESSION && it.kind == AppointmentTypeKind.COUPLES_SESSION)) }
 }
 
+/** Whether [bookable] types let a role book: the calendar's plus button and Home's New appointment card (S22) both ask this. */
+fun canBookTypes(bookable: List<AppointmentType>): Boolean = bookable.isNotEmpty()
+
+/** Whether [role] can book on some provider's calendar, with no provider chosen yet (Home's New appointment card, D530). */
+fun canBookSomewhere(types: List<AppointmentType>, role: ActingRole, powers: StaffPowers): Boolean =
+    listOf("trainer", "consultant").any { canBookTypes(typesForRole(types, role, powers, it)) }
+
 private fun byProvider(providerKind: String) =
     if (providerKind == "consultant") AppointmentTypeKind.CONSULTANT_MEETING else AppointmentTypeKind.TRAINER_SESSION
 

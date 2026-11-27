@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.AppointmentTypeKind
 import dev.omni.pilot.appointments.TimeChips
 import dev.omni.pilot.appointments.TypeBlock
@@ -64,7 +65,13 @@ import kotlinx.coroutines.launch
 // One scope for the whole screen: the parts below hide themselves when a call changes the state (paging hides the times,
 // a refused time closes the window), and a scope of their own would cancel the read that follows.
 @Composable
-fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, onTour: (LocalDate?) -> Unit, modifier: Modifier = Modifier) {
+fun BookingScreen(
+    vm: BookingViewModel,
+    onDone: (LocalDate) -> Unit,
+    onTour: (LocalDate?) -> Unit,
+    modifier: Modifier = Modifier,
+    onBooked: ((Appointment) -> Unit)? = null,
+) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
     val scope = rememberCoroutineScope()
@@ -73,7 +80,8 @@ fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, onTour: (Lo
         val done = state.done
         if (done != null) {
             Feedback.show(K.FEEDBACK_BOOKED)
-            onDone(JerusalemTime.localDate(done.starts_at))
+            // [onBooked], when given, takes over from [onDone] and gets the saved appointment (Home opens it in Appointments, D414).
+            if (onBooked != null) onBooked(done) else onDone(JerusalemTime.localDate(done.starts_at))
         }
     }
 

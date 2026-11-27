@@ -55,33 +55,69 @@ class HomeScreenTest {
         assertEquals("CloudMoon", titleIcon())
     }
 
-    @Test fun `New tour shows for a role that books tours and runs its callback`() {
+    private fun types(vararg kinds: String) =
+        fake.on("GET", "/branches/b1/appointment-types", page(kinds.mapIndexed { i, k -> dev.omni.pilot.appointments.staff.StaffFixtures.typeJson("t$i", k) }))
+
+    @Test fun `a receptionist's card reads New appointment and runs its callback`() {
+        types("consultant_meeting")
         var started = 0
-        rule.setOmni { HomeScreen(tourVm(ActingRole.receptionist, dev.omni.pilot.appointments.staff.ToursFixtures.receptionist()), onOpen = {}, onNewTour = { started++ }) }
-        rule.waitUntil(5_000) { exists("home-new-tour") }
-        rule.onNodeWithTag("home-new-tour").performClick()
+        rule.setOmni { HomeScreen(tourVm(ActingRole.receptionist, dev.omni.pilot.appointments.staff.ToursFixtures.receptionist()), onOpen = {}, onNewAppointment = { started++ }) }
+        rule.waitUntil(5_000) { exists("home-new-appointment") }
+        assertTrue(shown(hebrew(K.CALENDAR_NEW_APPOINTMENT)))
+        assertTrue(!exists("home-new-tour"))
+        rule.onNodeWithTag("home-new-appointment").performClick()
         assertEquals(1, started)
         assertTrue(!exists("next-appointment"))
     }
 
-    @Test fun `New tour shows for a manager, and not for a read-only role or a trainer`() {
+    @Test fun `a manager and a trainer get the New appointment card`() {
+        types("trainer_session", "consultant_meeting")
         rule.setOmni { HomeScreen(tourVm(ActingRole.manager, dev.omni.pilot.appointments.staff.ToursFixtures.manager()), onOpen = {}) }
-        rule.waitUntil(5_000) { exists("home-new-tour") }
+        rule.waitUntil(5_000) { exists("home-new-appointment") }
     }
 
-    @Test fun `a role that only reads tours gets no New tour button`() {
-        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
-        rule.setOmni { HomeScreen(tourVm(ActingRole.fitness_manager, dev.omni.pilot.appointments.staff.ToursFixtures.fitnessManager()), onOpen = {}) }
-        rule.waitForIdle()
-        assertTrue(!exists("home-new-tour"))
-    }
-
-    @Test fun `a trainer gets no New tour button`() {
+    @Test fun `a trainer gets the New appointment card`() {
         fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         fake.on("GET", "/branches/b1/me/card", Answer.ok(dev.omni.pilot.appointments.staff.StaffFixtures.cardOk))
+        types("trainer_session")
         rule.setOmni { HomeScreen(tourVm(ActingRole.trainer, dev.omni.pilot.appointments.staff.ToursFixtures.trainer()), onOpen = {}) }
+        rule.waitUntil(5_000) { exists("home-new-appointment") }
+    }
+
+    @Test fun `a role that cannot book gets no card and reads no types`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        types("trainer_session", "consultant_meeting")
+        rule.setOmni { HomeScreen(tourVm(ActingRole.fitness_manager, dev.omni.pilot.appointments.staff.ToursFixtures.me(ActingRole.fitness_manager, "f9", "tours.read")), onOpen = {}) }
         rule.waitForIdle()
-        assertTrue(!exists("home-new-tour"))
+        assertTrue(!exists("home-new-appointment") && !exists("home-new-tour"))
+        assertTrue(fake.requests.none { it.path.contains("appointment-types") })
+    }
+
+    private fun memberHome(trainer: Boolean = true, bookable: Boolean = true, book: () -> Unit = {}) {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(trainer = trainer, bookable = bookable)))
+        rule.setOmni { HomeScreen(vm(ActingRole.member), onOpen = {}, onBookSelf = book) }
+        rule.waitUntil(5_000) { shown(hebrew(K.APPOINTMENTS_EMPTY_UPCOMING)) }
+        rule.waitForIdle()
+    }
+
+    @Test fun `a member with a trainer gets Book with the trainer, which runs its callback`() {
+        var booked = 0
+        memberHome(book = { booked++ })
+        rule.waitUntil(5_000) { exists("home-book-self") }
+        assertTrue(shown(hebrew(K.APPOINTMENTS_BOOK_WITH, "trainer" to "Noa")))
+        rule.onNodeWithTag("home-book-self").performClick()
+        assertEquals(1, booked)
+    }
+
+    @Test fun `an inactive member, and one without a trainer, get no card`() {
+        memberHome(bookable = false)
+        assertTrue(!exists("home-book-self"))
+    }
+
+    @Test fun `a member without a trainer gets no card`() {
+        memberHome(trainer = false)
+        assertTrue(!exists("home-book-self"))
     }
 
     @Test fun `the next appointment card shows its title and opens the appointment`() {
@@ -343,14 +379,15 @@ class HomeScreenTest {
         assertTrue(!exists("home-members"))
     }
 
-    @Test fun `on a manager's Home the Members card is below New tour and above Sales`() {
+    @Test fun `on a manager's Home the Members card is below New appointment and above Sales`() {
+        types("trainer_session", "consultant_meeting")
         val me = RequestFixtures.me(
             ActingRole.manager, "s1", "appointments.manage_workouts", "tours.read", "tours.manage",
             "requests.decide_free_workout", "reports.branch_totals", "price_list.read", "history.read_counts",
         )
         homeWith(ActingRole.manager, me)
-        rule.waitUntil(5_000) { exists("home-new-tour") && exists("home-sales") && exists("home-members") }
-        assertTrue(top("home-members") > top("home-new-tour"))
+        rule.waitUntil(5_000) { exists("home-new-appointment") && exists("home-sales") && exists("home-members") }
+        assertTrue(top("home-members") > top("home-new-appointment"))
         assertTrue(top("home-members") < top("home-sales"))
     }
 

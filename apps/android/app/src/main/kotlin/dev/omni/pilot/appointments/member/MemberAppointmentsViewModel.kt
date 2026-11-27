@@ -49,6 +49,12 @@ data class MemberAppointmentsState(
     val rangeError: String? = null,
 )
 
+/**
+ * The name on the member's Book button: the assigned trainer, only while the member can book (D098, D102). Null means no
+ * button. The appointments page and Home's "Book with" card (S22) both read it.
+ */
+fun Member.bookingTrainerName(): String? = if (bookable) assigned_trainer?.display_name else null
+
 /** A member's own appointments at one branch: the list in two views, and any period for the calendar views. */
 class MemberAppointmentsViewModel(
     private val api: ApiClient,
