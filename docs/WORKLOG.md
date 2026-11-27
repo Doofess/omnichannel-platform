@@ -8789,3 +8789,26 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s18-service-link`, PR #218; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 3 of PR #218: the side menu reads the branch at each open again
+
+**Changed**
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt` (each side-menu open reads the branch again, as S18 first did, so a changed or removed customer-service number reaches the row; a failed re-read keeps the copy held). This undoes round 2's read-once change.
+- Tests: phone `SideMenuTest` (a changed number reaches the menu at the next open; a failed later read keeps the row; the failed-first-read retry test stays). Round 2's one-read test is gone.
+
+**Decisions**
+- Review of PR #218 at head 08160f4b (`/code-review high`), 4 findings: 1 fixed, 3 not changed. Round 3 still found a needed change (the menu kept a stale number, caused by round 2's fix), so the user was asked: "Read at each open, review again (Recommended)". Not changed: the Windows customer-service row and the required `whatsapp_url` (as in rounds 1-2), and the Windows Activity retry (one extra read per Load more that lands during a reload, never wrong rows: no await sits between the stale-read check and the retry).
+- Round 2's request-count finding now stands as not changed: one small public read per menu open.
+
+**Verification**
+- Fail-first: `SideMenuTest` "each open reads the branch again, so a changed customer-service number reaches the menu" and "a failed read at a later open keeps the row it already had" (ComposeTimeoutException waiting for the second read).
+- After the fix: `SideMenuTest` 23 passed; `scripts/android-gate.sh` 3285 passed with drift, Kotlin models, strings and calendar vectors ok. The other suites were not run again (no API, contract, Windows or database file changed).
+
+**Open questions**
+- As in the S18 entry above.
+
+**Next action**
+- Review the new head of PR #218 (round 4), then merge it; then slice 2 continues with S19.
+
+**Commit or PR**
+- Branch `worktree-s18-service-link`, PR #218; the commit that carries this text.
