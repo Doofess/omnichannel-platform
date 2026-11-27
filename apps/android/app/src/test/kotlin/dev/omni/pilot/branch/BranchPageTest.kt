@@ -94,7 +94,7 @@ class BranchPageTest {
         assertEquals(hebrew("appointments.messageBranch"), branch)
     }
 
-    @Test fun `no customer-service number or an http link shows no customer-service button`() {
+    @Test fun `no customer-service number shows no customer-service button`() {
         val base = BranchFixtures.info()
         show(BranchState.Ready(base.copy(phones = base.phones.copy(customer_service = null))))
         assertFalse(exists("branch-whatsapp-customer-service"))

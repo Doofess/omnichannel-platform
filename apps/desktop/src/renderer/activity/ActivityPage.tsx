@@ -41,6 +41,11 @@ export interface ActivityPageProps {
 const PAGE = 30;
 const MAX_PAGE = 100;
 const keyOf = (i: ActivityItem) => `${i.type}:${i.id}`;
+/** [list] followed by the rows of [page] it does not hold yet. */
+const appendPage = (list: ActivityItem[], page: ActivityItem[]) => {
+  const held = new Set(list.map(keyOf));
+  return [...list, ...page.filter((i) => !held.has(keyOf(i)))];
+};
 
 /**
  * Activity (S17, D529): notices and credit requests in one newest-first list under day headings, with the chips All, Unread and
@@ -216,10 +221,9 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
     if (seen !== applied.current) return;
     setFailure(failureOf(r));
     if (!r.ok) return;
-    setItems((list) => {
-      const held = new Set(list.map(keyOf));
-      return [...list, ...r.data.data.filter((i) => !held.has(keyOf(i)))];
-    });
+    setItems((list) => appendPage(list, r.data.data));
+    // The rows held at once, not at the next render: a reload that lands before that render reads again at this depth.
+    itemsHeld.current = appendPage(itemsHeld.current, r.data.data);
     setCursor(r.data.page.has_more ? r.data.page.next_cursor : null);
     extended.current += 1;
   };

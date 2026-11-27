@@ -8742,3 +8742,26 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s18-service-link`; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 1 of PR #218: a Windows reload right after a Load more keeps its depth
+
+**Changed**
+- Windows app: `apps/desktop/src/renderer/activity/ActivityPage.tsx` (Load more sets the held rows at once, not at the next render, so a reload that lands before that render reads again at the new depth; `appendPage` shared with the state update).
+- Tests: Windows `activity.test.tsx` (both answers inside one act); phone `BranchPageTest` (a test name that claimed the http case, which the next test covers).
+
+**Decisions**
+- Review of PR #218 at head 2842b021 (`/code-review high`), 4 findings: 2 fixed, 2 not changed. Not changed: `whatsapp_url` stays required, because the API and both apps ship from one commit and no client is released; and the customer-service link stays a WhatsApp chat with no call, the user's answer for D531 (the real number is a mobile; the owner's one-time check is already recorded).
+- Before a debug app is pointed at staging, staging needs this API: an older staging API sends branch phones without `whatsapp_url`, and the new apps cannot read the branch page from it.
+
+**Verification**
+- Fail-first: `activity.test.tsx` "a reload that lands right after a Load more, before the list is drawn again, still reads as deep as the list then is" (`expected [ 'n200', 'n199', 'n198', …(27) ] to deeply equal [ 'n200', 'n199', 'n198', …(57) ]`).
+- After the fix: `pnpm typecheck` ok; `pnpm test:desktop` 2120 passed; `scripts/android-gate.sh` 3282 passed with drift, Kotlin models, strings and calendar vectors ok. The other suites were not run again (nothing outside these three files changed).
+
+**Open questions**
+- As in the S18 entry above.
+
+**Next action**
+- Review the new head of PR #218, then merge it; then slice 2 continues with S19.
+
+**Commit or PR**
+- Branch `worktree-s18-service-link`, PR #218; the commit that carries this text.
