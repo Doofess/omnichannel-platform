@@ -32,7 +32,7 @@ class PeriodHeaderTest {
         rule.setOmni(lang) { PeriodHeader("Week 3", "Earlier", "Later", onPrev, onNext, "ph", onToday = onToday) }
     }
 
-    @Test fun `the arrows sit on the accent fill and draw the outline only`() {
+    @Test fun `the arrows draw the outline icon only`() {
         show(Lang.en)
         for ((tag, icon) in listOf("ph-prev" to "CaretLeftOutline", "ph-next" to "CaretRightOutline")) {
             val drawn = rule.onNode(androidx.compose.ui.test.hasTestTag("button-icon").and(androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(tag))), useUnmergedTree = true)

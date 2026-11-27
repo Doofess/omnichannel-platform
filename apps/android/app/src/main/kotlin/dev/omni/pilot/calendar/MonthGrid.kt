@@ -116,6 +116,7 @@ private fun MoreCount(text: String, modifier: Modifier = Modifier) {
 }
 
 private val LETTERS_HEIGHT = 28.dp
+private val LETTERS_LINE = 20.sp
 private val MIN_WEEK = 64.dp
 private val NUMBER_SIZE = 24.dp
 
@@ -126,7 +127,7 @@ private val CHIP_GAP = 2.dp
 
 /**
  * A month as one continuous grid, Sunday first, in the manner of Outlook's month (D421, D423): the weekday letters (28 dp, 14 sp, cells of the grid with the same 0.5 dp lines, tags `month-weekday-<i>`), then
- * the weeks, all the same height, `(height - 28 dp) / weeks` and at least 64 dp, so a taller box gives taller cells and a
+ * the weeks, all the same height, `(height - letters) / weeks` (the letters' row is 28 dp, taller under a larger font) and at least 64 dp, so a taller box gives taller cells and a
  * shorter one scrolls. A cell has 0.5 dp lines like the week grid and the `surface` fill when it is the selected day of
  * the month; its number sits at the top centre, ([MonthDayNumber]: the 1st reads with its short month name, today is on the accent). Below it one 18 dp line (12 sp) per
  * appointment or tour of that Jerusalem day, in start order (ties by id): a tint of the item's colour with a bar on the
@@ -158,8 +159,11 @@ fun MonthGrid(
     }
     // A line is 18 dp, and taller once the reader's font is larger than the default.
     val chipHeight = with(LocalDensity.current) { maxOf(18.dp, (12.sp * 1.4f).toDp()) }
+    // The weekday letters' row is 28 dp, and taller once the reader's font is larger than the default: their 20 sp line
+    // and 4 dp of air.
+    val lettersHeight = with(LocalDensity.current) { maxOf(LETTERS_HEIGHT, LETTERS_LINE.toDp() + 4.dp) }
     BoxWithConstraints(modifier.fillMaxWidth().testTag("month-grid")) {
-        val weekHeight = if (constraints.hasBoundedHeight) maxOf(MIN_WEEK, (maxHeight - LETTERS_HEIGHT) / weeks.size) else MIN_WEEK
+        val weekHeight = if (constraints.hasBoundedHeight) maxOf(MIN_WEEK, (maxHeight - lettersHeight) / weeks.size) else MIN_WEEK
         // The room for lines in a week of height h: under the number, less the cell's padding.
         val number = numberSize()
         fun linesIn(h: Dp) = (((h - number - 6.dp + CHIP_GAP) / (chipHeight + CHIP_GAP)).toInt()).coerceAtLeast(0)
@@ -168,13 +172,13 @@ fun MonthGrid(
         val cellWidth = maxWidth / 7
         val reserved = linesIn(weekHeight - endReserve.height)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().height(LETTERS_HEIGHT)) {
+            Row(Modifier.fillMaxWidth().height(lettersHeight)) {
                 for (i in 0..6) {
                     Box(
                         Modifier.weight(1f).fillMaxHeight().border(0.5.dp, c.border).testTag("month-weekday-$i"),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(str("appointments.weekdayLetter.$i"), color = c.muted, fontSize = 14.sp)
+                        Text(str("appointments.weekdayLetter.$i"), color = c.muted, fontSize = 14.sp, lineHeight = LETTERS_LINE)
                     }
                 }
             }

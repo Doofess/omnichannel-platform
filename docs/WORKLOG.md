@@ -8906,12 +8906,19 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - `test:api` and `test:hooks` were not rerun, because the fixes changed neither. `test:db` was not run: no migration or database file changed.
 - Pre-merge review round 1 (`/code-review high` of 552e22eb) found 9 findings. Five were fixed, each with a test that failed first:
   - a two-digit corner count overlapped the day number at 360 dp: count 31 to 49 dp, number 18 to 34 dp. They now sit side by side;
-  - January's 1st label was cut in a 360 dp cell (36 dp needed, up to 47 dp for September). It now shrinks to fit, down to 9 sp;
+  - the 1st's label was cut in a 360 dp cell for February, April, September and December (up to 47 dp needed in 43 dp of room). It now shrinks to fit, down to 9 sp;
   - the Week and Day hidden-hours lines touched the screen edge (`expected 384 but was 400`). They keep the 16 dp margin;
   - one show condition for the plus now serves both the month's corner reserve and the button;
   - stale comments and docs: the MonthGrid KDoc, update.css, calendar.css, FRONTEND_PLAN's D421 bullet and the plan's GymBro values.
   The other four are explained on the pull request.
 - After round 1: `scripts/android-gate.sh` 3332 passed, with drift, Kotlin models, strings and calendar vectors ok; `pnpm test:desktop` 2143 passed.
+- Round 2 (12b64500) found 6 findings. Three were fixed:
+  - the Week's hour labels grew past their old 28 dp box (`expected 28 but was 32`). They now sit 4 dp in, inside it, as the Day view's do;
+  - at twice the font size the weekday letters were cut in their fixed 28 dp row; the test failed against the old code. The row now grows with their 20 sp line;
+  - stale texts: the update.css arrow, the PeriodHeader test KDoc and name, and FRONTEND_PLAN's D418, D423 and D496 bullets now point to D533.
+  The other three are explained on the pull request.
+- A `hasVisualOverflow` check on a short centred text also fires on width: the paragraph is laid out as wide as its cell. The letters test therefore checks height only.
+- After round 2: `scripts/android-gate.sh` 3334 passed, with drift, Kotlin models, strings and calendar vectors ok; `pnpm test:desktop` 2143 passed.
 
 **Open questions**
 - The rulings in the DECISIONS note "Full-screen grids and soft-tone buttons (S21; D533)", including rulings 6 and 7 as updated in round 1.

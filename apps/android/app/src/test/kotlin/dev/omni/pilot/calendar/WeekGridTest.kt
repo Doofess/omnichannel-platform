@@ -170,6 +170,17 @@ class WeekGridTest {
         assertEquals(384f, bounds("week-hidden-after").right.value, 0.5f)
     }
 
+    @Test fun `an hour label keeps its old 28 dp box, 4 dp in from the screen edge`() {
+        show(ahead)
+        val label = rule.onNode(
+            androidx.compose.ui.test.hasText("07") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("week-hours")),
+            useUnmergedTree = true,
+        ).getBoundsInRoot()
+        // English: the gutter is on the left, from 0 to 32 dp.
+        assertEquals(4f, label.left.value, 0.5f)
+        assertEquals(28f, label.right.value, 0.5f)
+    }
+
     @Test fun `a heading cell still opens its day`() {
         val opened = mutableListOf<LocalDate>()
         showHebrew(ahead, onDay = { opened += it })

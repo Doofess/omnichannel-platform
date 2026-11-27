@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The stepper's arrows and Today wear the theme's accent fill, Gold's yellow (D418). */
+/** The stepper's arrows and Today wear the theme's soft tone, as every button does (D418, revised by D533). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h800dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

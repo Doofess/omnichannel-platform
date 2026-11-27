@@ -1,5 +1,5 @@
-/* The update icon is a disc in the soft tone with a dark arrow (--accent-soft / --on-accent-soft, D533), so it reads
-   on white and on black and yellow is never text. It sits in the title-bar strip at the inline end, clear of the Windows caption buttons
+/* The update icon is a disc in the soft tone with its arrow in the on-soft colour (--accent-soft / --on-accent-soft,
+   D533; dark in the light themes, pale in the dark ones), so it reads on white and on black and yellow is never text. It sits in the title-bar strip at the inline end, clear of the Windows caption buttons
    (always on the physical right: in English that is the inline end, so it keeps the caption reserve). */
 .update-corner {
   position: fixed;

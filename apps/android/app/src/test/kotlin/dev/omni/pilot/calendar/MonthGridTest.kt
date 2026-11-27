@@ -242,6 +242,26 @@ class MonthGridTest {
         assertTrue("the pill is $h dp, it must grow past 24 with the text (sp scales nonlinearly at 2.0)", h >= 28f)
     }
 
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun `at twice the font size the weekday letters still fit their row`() {
+        rule.setOmni {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
+                MonthGrid(2026, 10, emptyList(), LocalDate.of(2026, 10, 1), onDay = {}, modifier = Modifier.fillMaxSize())
+            }
+        }
+        for (i in 0..6) {
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNode(
+                androidx.compose.ui.test.hasAnyAncestor(hasTestTag("month-weekday-$i")) and
+                    androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult),
+                useUnmergedTree = true,
+            ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(results) }
+            // Height only: a centred one-letter text reports its paragraph as the whole cell wide.
+            assertTrue("weekday $i is cut", !results.single().didOverflowHeight)
+        }
+    }
+
     // ---- D533: first names and the corner for the floating button
 
     private fun lineText(id: String) =
