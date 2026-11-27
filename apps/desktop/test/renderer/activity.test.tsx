@@ -288,6 +288,33 @@ describe('chips and headings', () => {
     await flush();
     expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ cursor: 'cur2' });
   });
+
+  it('a plain reload orders rows in the same millisecond by their microseconds, as the server does', async () => {
+    // Page 1 ends with m at .000500. A held row at .000900 is newer and not on page 1 (it moved), so it goes; one at
+    // .000100 is older, so it stays, whatever their ids say.
+    const top = noticeItem(notice('top', '2026-11-10T09:00:00.000000Z'));
+    const m = noticeItem(notice('m', '2026-11-10T08:00:00.000500Z'));
+    const gone = noticeItem(notice('a', '2026-11-10T08:00:00.000900Z'));
+    const kept = noticeItem(notice('z', '2026-11-10T08:00:00.000100Z'));
+    let first = 0;
+    const { host } = mount({
+      activity: (_b, _r, q) => {
+        if ((q as { cursor?: string }).cursor) return page([gone, kept], 'cur2');
+        first += 1;
+        return first === 1 ? page([top, m], 'cur1') : page([top, m], 'cur1');
+      },
+    });
+    await flush();
+    await press(host, 'Load more');
+    await flush();
+    const ids = () => [...host.querySelectorAll('[data-notification]')].map((e) => e.getAttribute('data-notification'));
+    expect(ids()).toEqual(['top', 'm', 'a', 'z']);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await flush();
+    expect(ids()).toEqual(['top', 'm', 'z']);
+  });
 });
 
 describe('rows', () => {

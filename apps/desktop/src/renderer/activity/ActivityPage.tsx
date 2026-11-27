@@ -39,6 +39,14 @@ export interface ActivityPageProps {
 }
 
 const keyOf = (i: ActivityItem) => `${i.type}:${i.id}`;
+/**
+ * An item's UTC instant as text that sorts as the server ranks it: the API sends microseconds (`...:SS.ffffffZ`), which
+ * `Date.parse` would cut to milliseconds, so the fraction is padded to six digits and the strings are compared.
+ */
+const instantKey = (at: string) => {
+  const m = /^([^.Z]*)(?:\.(\d+))?Z$/.exec(at);
+  return m ? `${m[1]}.${(m[2] ?? '').padEnd(6, '0')}Z` : at;
+};
 
 /**
  * Activity (S17, D529): notices and credit requests in one newest-first list under day headings, with the chips All, Unread and
@@ -97,12 +105,12 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
         } else {
           const firstKeys = new Set(first.map(keyOf));
           const last = first[first.length - 1];
-          const lastAt = Date.parse(last?.at ?? '');
+          const lastAt = instantKey(last?.at ?? '');
           const lastId = last?.id ?? '';
           // Held rows older than page 1's last row (by time, then id, newest first) that page 1 does not hold stay below it.
           const older = itemsHeld.current.filter((i) => {
             if (firstKeys.has(keyOf(i))) return false;
-            const at = Date.parse(i.at);
+            const at = instantKey(i.at);
             return at < lastAt || (at === lastAt && i.id < lastId);
           });
           setItems([...first, ...older]);

@@ -182,6 +182,28 @@ describe('signed-in window', () => {
     expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('7');
   });
 
+  it('a role change clears the badge until the new role count answers (D380)', async () => {
+    const roles = ['trainer', 'receptionist'];
+    const { host, inbox, open } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: roles, staff_id: 's1' }] });
+    let releaseNew: (v: unknown) => void = () => {};
+    const newAnswer = new Promise((r) => (releaseNew = r));
+    const first = inbox.unreadCount.mock.calls[0]![0] as string;
+    const other = roles.find((r) => r !== first)!;
+    inbox.unreadCount.mockImplementation((r?: string) => (r === first ? Promise.resolve(okResult(12)) : newAnswer));
+    (window as unknown as { desktop: Record<string, unknown> }).desktop.settings = {
+      idleMinutes: vi.fn().mockResolvedValue(okResult(15)),
+      setIdleMinutes: vi.fn(),
+    };
+    await act(async () => open(null));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('12'));
+    await click([...host.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.includes('Settings')));
+    await click(host.querySelector(`[data-acting-role="${other}"]`));
+    await flush(2);
+    expect(host.querySelector('[data-testid="activity-badge"]')).toBeNull();
+    await act(async () => releaseNew(okResult(3)));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="activity-badge"]')?.textContent).toBe('3'));
+  });
+
   it('the desk follows the acting role and leaves for the calendar when the role no longer has it', async () => {
     localStorage.clear(); // the previous test chose trainer for this account
     const roles = ['trainer', 'receptionist'];

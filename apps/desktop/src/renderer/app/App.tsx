@@ -147,6 +147,8 @@ function AppSections({
     });
   }, [bridge]);
   useEffect(() => {
+    // The count belongs to one acting role (D380): a new role shows no badge until its own count answers.
+    setUnread(0);
     countFor.current.alive = true;
     refreshCount();
     const timer = setInterval(refreshCount, UNREAD_REFRESH_MS);
