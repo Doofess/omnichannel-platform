@@ -120,7 +120,7 @@ fun WeekGrid(
         if (hiddenBefore > 0) {
             Text(
                 str(K.APPOINTMENTS_HIDDEN_BEFORE, "n" to hiddenBefore),
-                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("week-hidden-before"),
+                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp).testTag("week-hidden-before"),
             )
         }
         // The heading is one table row of 0.5 dp bordered cells, the empty corner over the hour gutter and one cell over each day
@@ -222,7 +222,7 @@ fun WeekGrid(
         if (hiddenAfter > 0) {
             Text(
                 str(K.APPOINTMENTS_HIDDEN_AFTER, "n" to hiddenAfter),
-                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("week-hidden-after"),
+                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp).testTag("week-hidden-after"),
             )
         }
     }

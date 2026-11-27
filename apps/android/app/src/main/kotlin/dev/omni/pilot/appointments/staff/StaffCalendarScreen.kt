@@ -119,6 +119,9 @@ fun StaffCalendarScreen(
 
     val underBar = LocalBottomInset.current > 0.dp
     val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
+    // The floating plus shows on a bookable tour calendar, or with a provider picked by someone who may book; the month
+    // keeps its corner clear only while it shows.
+    val addShown = if (state.tourKey != null) state.tourBookable else state.provider != null && state.canBook
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("staff-calendar")) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val today = JerusalemTime.today()
@@ -147,7 +150,6 @@ fun StaffCalendarScreen(
                 // The lists keep the page's margins; the Day, Week and Month grids fill the width and end at the bar (D533).
                 val body = Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = contentBottomPadding(8.dp))
                 val grid = Modifier.weight(1f).padding(bottom = contentBottomPadding(0.dp))
-                val addShown = if (state.tourKey != null) state.tourBookable else state.provider != null && state.canBook
                 when (state.view) {
                     CalendarView.day -> DayBody(vm, state, scope, onOpen, onBook, grid, onOpenTour)
                     CalendarView.week -> WeekBody(vm, state, scope, onOpen, grid, onOpenTour, onBook, onBookTour)
@@ -156,18 +158,15 @@ fun StaffCalendarScreen(
                 }
             }
         }
-        val provider = state.provider
         // A success note is drawn over the bottom of the page for four seconds: the button rises above it.
         val noteHeight = with(LocalDensity.current) { Feedback.heightPx.collectAsState().value.toDp() }
-        if (state.tourKey != null) {
-            if (state.tourBookable) {
-                AddFab(
-                    onClick = { onBookTour(state.selected, state.tourKey.takeIf { it != MY_TOURS_KEY }) },
-                    contentDescription = str(K.TOURS_NEW),
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-tour"),
-                )
-            }
-        } else if (provider != null && state.canBook) {
+        if (addShown && state.tourKey != null) {
+            AddFab(
+                onClick = { onBookTour(state.selected, state.tourKey.takeIf { it != MY_TOURS_KEY }) },
+                contentDescription = str(K.TOURS_NEW),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-tour"),
+            )
+        } else if (addShown) {
             AddFab(
                 onClick = { onBook(state.selected, null, null) },
                 contentDescription = str(K.APPOINTMENTS_ADD_BOOKING),

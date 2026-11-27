@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 574967,
-      "sha256": "313fb96301e89d70568d50734e4a5acd89a5366917183fd18dfaf212bd7fac76"
+      "bytes": 575201,
+      "sha256": "332bab149e7c185fa6838bd4429e3f587da448f19a4a0d6e3498985a78c84fd7"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 121896,
-      "sha256": "b3b4e6275292ae236ff781a44ab0e2b6845e8299d1aa603611ba07ee0ac76ac0"
+      "bytes": 122088,
+      "sha256": "e9f1d827d100d1b90bedd3e0577a5f0825a18678c0f1d7d7f0a7eee1a8334408"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1243799,
-      "sha256": "3d7e292d3e1070656ae68d921245673c204c92980fbf56408d9c16870e28b024"
+      "bytes": 1244792,
+      "sha256": "0106741e093372c37835d93b2f7c8d7cb9d511cb6eccf1941cbd102458b26563"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3510,8 +3510,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-27-full-grids-soft-buttons.md",
-      "bytes": 12978,
-      "sha256": "8f51b16ddd92ac88d1a1a912cddad5a55f43c5fb9293092eaaf2a8259561137b"
+      "bytes": 13126,
+      "sha256": "d78962678e4c5e7c933347513674f2bfbad217749860220ae4969800b4f9967f"
     }
   ]
 }

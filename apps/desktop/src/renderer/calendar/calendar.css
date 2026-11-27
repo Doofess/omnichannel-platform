@@ -73,8 +73,8 @@
   padding-inline: var(--space-l);
   font-weight: 600;
 }
-/* The arrows and Today have the primary look, as on Android (D418, D433): the accent is a fill under --on-accent,
-   never text on a light surface (D143). */
+/* The arrows and Today have the primary look, as on Android (D418, D433): the soft tone is a fill under
+   --on-accent-soft (D533), never text on a light surface (D143). */
 .cal-iconbtn,
 .cal-today {
   border-color: var(--accent-soft);

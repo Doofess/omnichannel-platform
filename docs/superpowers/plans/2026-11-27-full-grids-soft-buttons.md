@@ -24,8 +24,8 @@
 - Soft-tone values. `accentSoft` / `onAccentSoft`:
   - Gold's light: `#FFE48A` / `#111111`.
   - Gold's dark: `#4A3D00` / `#FFE48A`.
-  - GymBro light: `#E4E4E1` / `#111111`.
-  - GymBro dark: `#454545` / `#F5F5F5`.
+  - GymBro light: `#CCCCC8` / `#111111` (first planned as `#E4E4E1`; changed in the final review so it stands clear of the disabled fill).
+  - GymBro dark: `#575757` / `#F5F5F5` (first planned as `#454545`, for the same reason).
   - Disabled buttons keep today's disabled colours (`border` fill, `muted` text).
 - D143: yellow is never text on white. `#FFE48A` text appears only on `#4A3D00`.
 - D445: an icon on a filled button draws its outline only (`AppIcons.outline`); keep that on the soft fill.

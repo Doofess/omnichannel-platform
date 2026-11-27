@@ -8904,9 +8904,17 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - Full gate at 68e9cbfe: `pnpm typecheck` ok; `pnpm test:hooks` 241 passed; `pnpm test` 1643 passed, 1 skipped; `pnpm test:desktop` 2143 passed; `pnpm test:api` 2288 passed, 21 skipped; `scripts/android-gate.sh` 3324 passed, with drift, Kotlin models, strings and calendar vectors ok.
 - After the review fixes: `pnpm typecheck` ok, `pnpm test` 1644 passed, 1 skipped, and `pnpm test:desktop` 2143 passed. `scripts/android-gate.sh`: 3328 passed, with drift, Kotlin models, strings and calendar vectors ok.
 - `test:api` and `test:hooks` were not rerun, because the fixes changed neither. `test:db` was not run: no migration or database file changed.
+- Pre-merge review round 1 (`/code-review high` of 552e22eb) found 9 findings. Five were fixed, each with a test that failed first:
+  - a two-digit corner count overlapped the day number at 360 dp: count 31 to 49 dp, number 18 to 34 dp. They now sit side by side;
+  - January's 1st label was cut in a 360 dp cell (36 dp needed, up to 47 dp for September). It now shrinks to fit, down to 9 sp;
+  - the Week and Day hidden-hours lines touched the screen edge (`expected 384 but was 400`). They keep the 16 dp margin;
+  - one show condition for the plus now serves both the month's corner reserve and the button;
+  - stale comments and docs: the MonthGrid KDoc, update.css, calendar.css, FRONTEND_PLAN's D421 bullet and the plan's GymBro values.
+  The other four are explained on the pull request.
+- After round 1: `scripts/android-gate.sh` 3332 passed, with drift, Kotlin models, strings and calendar vectors ok; `pnpm test:desktop` 2143 passed.
 
 **Open questions**
-- The rulings in the DECISIONS note "Full-screen grids and soft-tone buttons (S21; D533)".
+- The rulings in the DECISIONS note "Full-screen grids and soft-tone buttons (S21; D533)", including rulings 6 and 7 as updated in round 1.
 - `docs/research/SLICE_2_UX_RESEARCH.md` is untracked in the main checkout. Nine DECISIONS notes since S11 cite it, this one included. Should it be committed?
 
 **Next action**

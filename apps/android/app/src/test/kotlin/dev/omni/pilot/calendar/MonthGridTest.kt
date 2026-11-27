@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertContentDescriptionContains
@@ -19,6 +20,8 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -268,6 +271,42 @@ class MonthGridTest {
         )
         assertEquals("Dana", lineText("a"))
         assertEquals("\u25C6 Noa", lineText("t"))
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h900dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun `a two-digit count beside the day number does not run into it on a 360 dp phone`() {
+        show((1..12).map { appt("2026-10-31-$it", "2026-10-31", 6 + it) }, height = 28 + 5 * 100, endReserve = DpSize(72.dp, 72.dp))
+        val count = rule.onNodeWithTag("month-more-2026-10-31", useUnmergedTree = true).getBoundsInRoot()
+        val number = rule.onNode(
+            androidx.compose.ui.test.hasText("31") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("month-day-2026-10-31")),
+            useUnmergedTree = true,
+        ).getBoundsInRoot()
+        assertTrue("count $count, number $number", count.right <= number.left || count.left >= number.right)
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h900dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun `every 1st-of-month label fits its cell on a 360 dp phone`() {
+        rule.setOmni(dev.omni.pilot.strings.Lang.he) {
+            androidx.compose.foundation.layout.Column {
+                for (m in 1..12) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.width(360.dp / 7).testTag("first-$m"),
+                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                    ) { MonthDayNumber(LocalDate.of(2026, m, 1), isToday = true, inMonth = true) }
+                }
+            }
+        }
+        for (m in 1..12) {
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNode(
+                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("first-$m")) and
+                    androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult),
+                useUnmergedTree = true,
+            ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(results) }
+            assertTrue("month $m is cut", !results.single().hasVisualOverflow)
+        }
     }
 
     @Test fun `with first names a tour whose guest was erased reads its start time`() {

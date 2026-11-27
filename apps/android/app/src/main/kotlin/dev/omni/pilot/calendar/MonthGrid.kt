@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,8 +65,8 @@ internal fun dayLabel(d: LocalDate): String = str(
 
 /**
  * The number at the top of a day cell (D423): the day of the month, or on the 1st (in the month or a neighbour) the day
- * with its short month name ("1 בנוב׳", "1 Nov"). It is muted on a neighbour's day and sits on the accent (a circle, or a
- * 22 dp pill for the 1st) with `onAccent` text when it is today, tag `month-today`.
+ * with its short month name ("1 בנוב׳", "1 Nov"), which shrinks to fit a narrow cell. It is muted on a neighbour's day and
+ * sits on the accent (a 24 dp circle, or a pill as tall for the 1st) with `onAccent` text when it is today, tag `month-today`.
  */
 @Composable
 internal fun MonthDayNumber(d: LocalDate, isToday: Boolean, inMonth: Boolean) {
@@ -88,6 +89,8 @@ internal fun MonthDayNumber(d: LocalDate, isToday: Boolean, inMonth: Boolean) {
             text,
             color = if (isToday) c.onAccent else if (inMonth) c.text else c.muted,
             fontSize = 14.sp, lineHeight = 14.sp,
+            // The 1st's label ("1 בספט׳", "1 Sep") shrinks only as far as its cell needs, down to 9 sp on a narrow phone.
+            autoSize = if (first) TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp, stepSize = 0.5.sp) else null,
             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1, softWrap = false,
             style = if (first) TextStyle.Default else LtrStyle,
@@ -127,7 +130,7 @@ private val CHIP_GAP = 2.dp
  * shorter one scrolls. A cell has 0.5 dp lines like the week grid and the `surface` fill when it is the selected day of
  * the month; its number sits at the top centre, ([MonthDayNumber]: the 1st reads with its short month name, today is on the accent). Below it one 18 dp line (12 sp) per
  * appointment or tour of that Jerusalem day, in start order (ties by id): a tint of the item's colour with a bar on the
- * leading edge and its start time, or with [label] = [MonthLabel.FirstName] the first name (D533: "Dana", "Dana+" for a couples session, "◆ Noa" for a tour, the time when there is no name; a cancelled one on `surface` with a muted bar and a struck time; a tour shows its time like any
+ * leading edge and its start time, or with [label] = [MonthLabel.FirstName] the first name (D533: "Dana", "Dana+" for a couples session, "◆ Noa" for a tour, the time when there is no name; a cancelled one on `surface` with a muted bar and a struck label; with [MonthLabel.Time] a tour shows its time like any
  * appointment, its violet bar tells it apart). When the chips do not all fit the last line reads "+N", N being the items left out plus the one line that
  * made room. The days of the neighbouring months keep a muted number, no chips and no tap. A day says its count to a
  * screen reader; a tap on a day calls [onDay]. [endReserve] is the corner the floating add button covers at the end of the last week: the cells under it count their lines from a shorter week, so "+N" shows sooner instead of a line being hidden. Tags: `month-grid`, `month-week-<w>`, `month-day-<date>`, `month-today`,
@@ -201,13 +204,18 @@ fun MonthGrid(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(CHIP_GAP),
                         ) {
-                            // No line fits (the end cell of a short last week, under the floating button): the count joins the day number on
-                            // the start side, away from the button, instead of being drawn under it.
+                            // No line fits (the end cell of a short last week, under the floating button): the count sits beside the day
+                            // number, on its start side, away from the button, instead of being drawn under it; side by side, a two-digit count
+                            // never runs into the number.
                             val countByNumber = items.isNotEmpty() && lines == 0
                             if (countByNumber) {
-                                Box(Modifier.fillMaxWidth().height(number)) {
-                                    Box(Modifier.align(Alignment.Center)) { MonthDayNumber(d, isToday, inMonth) }
-                                    MoreCount("+${items.size}", Modifier.align(Alignment.CenterStart).padding(start = 2.dp).testTag("month-more-$d"))
+                                Row(
+                                    Modifier.fillMaxWidth().height(number),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    MoreCount("+${items.size}", Modifier.testTag("month-more-$d"))
+                                    MonthDayNumber(d, isToday, inMonth)
                                 }
                             } else {
                                 MonthDayNumber(d, isToday, inMonth)
@@ -235,7 +243,7 @@ fun MonthGrid(
     }
 }
 
-/** One line of a day cell: the colour's tint, a bar on the leading edge, and the start time. */
+/** One line of a day cell: the colour's tint, a bar on the leading edge, and its [label] (the start time or the first name). */
 @Composable
 private fun MonthChip(item: MonthItem, height: Dp, label: MonthLabel) {
     val c = LocalOmniColors.current
