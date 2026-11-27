@@ -2,6 +2,7 @@ package dev.omni.pilot.shell
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -122,6 +123,17 @@ class SideMenuTest {
         rule.systemBack()
         rule.waitUntil(5_000) { !exists("shell-menu") }
         assertTrue("still on Home", exists("home") && exists("tab-home"))
+    }
+
+    @Test fun `Back closes the menu opened on another tab's root, and that tab stays on show`() {
+        shell("he", meJson(admission = "admitted"))
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("shell-menu-button") }
+        openMenu()
+        rule.systemBack()
+        rule.waitUntil(5_000) { !exists("shell-menu") }
+        rule.onNodeWithTag("tab-appointments").assertIsSelected()
+        assertTrue("not back on Home", !exists("home"))
     }
 
     @Test fun `the close button closes the menu and is spoken as Close menu`() {

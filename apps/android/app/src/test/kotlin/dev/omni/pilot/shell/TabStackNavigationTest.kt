@@ -311,6 +311,24 @@ class TabStackNavigationTest {
         assertTrue(!exists("booking"))
     }
 
+    @Test fun `an appointment booked from a member page opened on Home returns to that member page`() {
+        staff("manager")
+        openMemberPage()
+        tap("member-book")
+        rule.waitUntil(5_000) { exists("member-picked") }
+        pickInForm("book-type", "t1")
+        rule.waitUntil(5_000) { exists("strip-day-${JerusalemTime.today()}") }
+        rule.onNodeWithTag("strip-day-${JerusalemTime.today()}").performClick()
+        rule.waitUntil(5_000) { exists("time-${at(9, 0)}") }
+        tap("time-${at(9, 0)}")
+        tap("book-open")
+        rule.waitUntil(5_000) { exists("book-confirm") }
+        tap("book-confirm")
+        rule.waitUntil(5_000) { !exists("booking") }
+        assertTrue("back on the member page, not the saved appointment", exists("member-page") && !exists("appointment-detail"))
+        rule.onNodeWithTag("tab-home").assertIsSelected()
+    }
+
     @Test fun `Book on a member page opens the booking form with that member already picked`() {
         staff("manager")
         openMemberPage()

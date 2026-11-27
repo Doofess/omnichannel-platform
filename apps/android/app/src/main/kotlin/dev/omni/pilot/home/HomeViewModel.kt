@@ -11,9 +11,12 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.appointments.member.bookingTrainerName
 import dev.omni.pilot.appointments.staff.canBookSomewhere
+import dev.omni.pilot.appointments.staff.offersTour
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.staff.isStaff
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +29,7 @@ data class HomeState(
     val next: Appointment? = null,
     val loaded: Boolean = false,
     val error: String? = null,
-    /** Staff: this role can book, so Home shows New appointment (S22, D530). */
+    /** Staff: this role can book an appointment or a tour, so Home shows New appointment (S22, D530). */
     val canBook: Boolean = false,
     /** A member: the assigned trainer's name while the member can book, so Home shows "Book with {trainer}". */
     val bookWith: String? = null,
@@ -67,10 +70,14 @@ class HomeViewModel(
 
     private val isProvider get() = acting.role == ActingRole.trainer || acting.role == ActingRole.consultant
 
-    /** The booking card: staff by the calendar's own check (no call for a role that cannot book), a member by the appointments page's. */
-    private suspend fun readBooking(): HomeState {
+    /**
+     * The booking card: staff by tour rights (the form offers Tour with no type to book) or the calendar's own check (no call
+     * for a role that cannot book), a member by the appointments page's. Null when the read failed: the card shown stays.
+     */
+    private suspend fun readBooking(): HomeState? {
         try {
             if (acting.role.isStaff()) {
+                if (offersTour(acting.staff)) return HomeState(canBook = true)
                 if (!mayBook) return HomeState()
                 val types = api.appointmentTypes(acting.branchId, acting.role)
                 return HomeState(canBook = canBookSomewhere(types, acting.role, acting.staff))
@@ -80,30 +87,38 @@ class HomeViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Best effort, like the appointments page's header: no card is shown.
-            return HomeState()
+            // Best effort, like the appointments page's header: a failed read changes no card.
+            return null
         }
     }
 
+    /** The first upcoming appointment. A provider asks for their own; without a card there is nothing to ask for. */
+    private suspend fun readNext(): Appointment? {
+        val staffId = if (isProvider) acting.ownStaffId() else null
+        if (isProvider && staffId == null) return null
+        return api.appointments(acting.branchId, acting.role, AppointmentQuery(view = "upcoming", providerStaffId = staffId, limit = 1)).data.firstOrNull()
+    }
+
+    /** Reads the booking card beside the next appointment, so neither waits for the other, and shows both at once. */
     suspend fun refresh() = mutex.withLock {
-        val booking = readBooking()
-        if (!showsNext) {
-            _state.value = booking.copy(loaded = true)
-            return@withLock
-        }
-        try {
-            // A provider asks for their own appointments; without a card there is nothing to ask for.
-            val staffId = if (isProvider) acting.ownStaffId() else null
-            val next = if (isProvider && staffId == null) {
-                null
-            } else {
-                api.appointments(acting.branchId, acting.role, AppointmentQuery(view = "upcoming", providerStaffId = staffId, limit = 1)).data.firstOrNull()
+        coroutineScope {
+            val booking = async { readBooking() }
+            var next: Appointment? = null
+            var failure: String? = null
+            if (showsNext) {
+                try {
+                    next = readNext()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = errorRef(e)
+                }
             }
-            _state.value = booking.copy(next = next, loaded = true)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _state.update { it.copy(error = errorRef(e), canBook = booking.canBook, bookWith = booking.bookWith) }
+            val card = booking.await()
+            _state.update { s ->
+                val kept = if (card == null) s else s.copy(canBook = card.canBook, bookWith = card.bookWith)
+                if (failure != null) kept.copy(error = failure) else kept.copy(next = next, loaded = true, error = null)
+            }
         }
     }
 

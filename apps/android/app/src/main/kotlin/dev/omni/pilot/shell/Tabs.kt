@@ -388,8 +388,15 @@ fun NavController.bookSelf() {
 }
 
 /**
- * Leaves the booking form [entry] opened from outside the Appointments tab (Home) for the saved appointment [id], in that
- * tab: Back then goes to the calendar and on to Home (D414). The pages left open in the tab are popped, so the calendar is
+ * Whether the booking form [entry] on top was opened from Home's own page, by its New appointment or Book with card (S22,
+ * D530). A form opened from any other page (the calendar, a member page) goes back to that page when it is saved.
+ */
+private fun NavController.openedFromHome(entry: NavBackStackEntry): Boolean =
+    currentBackStackEntry?.id == entry.id && previousBackStackEntry?.destination?.route == Tab.Home.key
+
+/**
+ * Leaves the booking form [entry] opened from Home's own page for the saved appointment [id], in the Appointments tab:
+ * Back then goes to the calendar and on to Home (D414). The pages left open in the tab are popped, so the calendar is
  * right under the appointment. A second call for the same entry does nothing.
  */
 private fun NavController.showBooked(entry: NavBackStackEntry, id: String) {
@@ -613,7 +620,8 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
     // The side menu (S35): Back closes it first; Branch and Settings open from it like a bar tab (D283).
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val menuOpen = drawer.currentValue != DrawerValue.Closed || drawer.targetValue != DrawerValue.Closed
-    BackHandler(enabled = menuOpen) { shellScope.launch { drawer.close() } }
+    // Composed only while the menu is open, so it is the newest Back handler and runs before the NavHost's and any page's.
+    if (menuOpen) BackHandler { shellScope.launch { drawer.close() } }
     val openMenu: () -> Unit = { shellScope.launch { drawer.open() } }
     val chooseFromMenu: (Tab) -> Unit = { tab ->
         shellScope.launch { drawer.close() }
@@ -915,10 +923,10 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                         nav.popEntry(backStack)
                         shellScope.launch { calendar.select(day) }
                     }, onBooked = { appt ->
-                        // From Home, the saved appointment opens in Appointments (D414); from the calendar, Back to it, on that day.
+                        // From Home's card, the saved appointment opens in Appointments (D414); from any other page (the
+                        // calendar, a member page), Back to it. The calendar shows that day.
                         val day = JerusalemTime.localDate(appt.starts_at)
-                        val fromCalendar = nav.shownTab() == Tab.Appointments
-                        if (fromCalendar) nav.popEntry(backStack) else nav.showBooked(backStack, appt.id)
+                        if (nav.openedFromHome(backStack)) nav.showBooked(backStack, appt.id) else nav.popEntry(backStack)
                         shellScope.launch { calendar.select(day) }
                     }, onTour = { day ->
                         // Tour is another form: it takes this one's place (one Back leaves), on the same day.
@@ -1064,8 +1072,8 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                 val acting = services.retained("Home:acting:${ActingRole.member.wire}") { services.acting(ActingRole.member, me) }
                 val vm = backStack.retainedModel(services, "Home:selfBooking:${backStack.id}") { services.selfBooking(acting) }
                 SelfBookingScreen(vm, onDone = { nav.popEntry(backStack) }, onBooked = { appt ->
-                    // From Home, the saved appointment opens in Appointments (D414); from the calendar, Back to it.
-                    if (nav.shownTab() == Tab.Appointments) nav.popEntry(backStack) else nav.showBooked(backStack, appt.id)
+                    // From Home's card, the saved appointment opens in Appointments (D414); from the calendar, Back to it.
+                    if (nav.openedFromHome(backStack)) nav.showBooked(backStack, appt.id) else nav.popEntry(backStack)
                 })
             }
             composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->

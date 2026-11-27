@@ -8607,3 +8607,30 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s35-side-menu`; the commit that carries this text; the pull request is opened from this branch.
+
+## November 27, 2026 — Claude — Review round 1 of PR #217: Activity reloads re-read the loaded depth; a booking from a member page goes back to it; Back closes the menu first
+
+**Changed**
+- Phone app, under `apps/android/app/src/main/kotlin/dev/omni/pilot/`: `activity/ActivityModel.kt` (a plain reload re-reads the list as deep as it was loaded and replaces it, instead of merging page 1 with held rows); `shell/Tabs.kt` (`openedFromHome`: only a booking form or self-booking sitting right on Home's page shows the saved appointment in Appointments, any other opener gets Back; the menu's Back handler is composed only while the menu is open); `home/HomeViewModel.kt` (a role that books tours gets New appointment; the booking card is read beside the next appointment and a failed read keeps the card shown); `ui/AppIcons.kt` (a spacing slip).
+- Windows app: `apps/desktop/src/renderer/activity/ActivityPage.tsx` (`load(false)` re-reads the loaded depth by the same rule) and `activity/api.ts` (`fetchActivity` takes an optional limit, 30 by default).
+- Tests: phone `ActivityModelTest`, `HomeViewModelTest`, `SideMenuTest`, `TabStackNavigationTest`; Windows `activity.test.tsx`.
+- Docs: `DECISIONS.md`, the implementation note "New appointment (S22)", rulings 2 and 4 (tour rights; a form opened from another page goes back to it).
+
+**Decisions**
+- Review of PR #217 at head d3ba32c6 (`/code-review high`), 8 findings, all fixed; the triage is recorded on the PR. No new user decision.
+- Claude's rulings, to confirm: a plain Activity reload (phone: the tab shown, a pull down, after a decision; Windows: window focus, after an open or a decision) asks for as many rows as are held, from 30 to 100 per request, and pages on while the last row read is newer than the oldest held row, at most ceil(held / limit) + 1 requests; if any request fails nothing changes. This replaces the merge built in part B and in PR #216's round 3 on Windows, which could leave stale rows and a gap. A Windows focus now costs one request per 100 rows held. The New appointment card also shows for a role that books tours, with no type read.
+- Paired (D431): the Activity reload in both apps. Phone only, because Windows has no such path: the booking form's return (Windows books in a dialog), the menu's Back handler (Windows has no side menu), and Home's booking card read (the Windows desk button has no type gate).
+
+**Verification**
+- Fail-first: phone `HomeViewModelTest` 3 new tests (`the form still offers Tour`, `kept on a failed read` twice), `TabStackNavigationTest` "an appointment booked from a member page opened on Home returns to that member page" (`back on the member page, not the saved appointment`), `SideMenuTest` "Back closes the menu opened on another tab's root, and that tab stays on show" (with the old handler restored, it timed out waiting for the menu to close); by the worker's report, `ActivityModelTest` and `activity.test.tsx` gap, stale-row, request-size and failed-page tests (for example Windows `expected [ '30' ] to deeply equal [ '100', '100' ]`).
+- After the fixes: `pnpm typecheck` ok; `pnpm test:desktop` 2114 passed; `scripts/android-gate.sh` 3269 passed with drift, Kotlin models, strings and calendar vectors ok. The db, API and domain suites were not run again, because nothing under `apps/api`, `packages` or `supabase` changed (round 0 ran them on d3ba32c6).
+- Nothing was run in a live app or an emulator.
+
+**Open questions**
+- For the user to confirm: the rulings above, the earlier lists of this PR's first entry, and issue #213.
+
+**Next action**
+- Review the new head of PR #217, then merge it; then slice 2 continues with S18.
+
+**Commit or PR**
+- Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.

@@ -264,56 +264,171 @@ describe('chips and headings', () => {
     expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ filter: 'unread', cursor: 'curUnread' });
   });
 
-  it('a plain reload (the window gets the focus back) keeps the pages already loaded and the cursor of the last one', async () => {
-    const [n, a, b, c, d] = ['n', 'a', 'b', 'c', 'd'].map((id, i) => noticeItem(notice(id, `2026-11-10T0${9 - i}:00:00Z`)));
-    let first = 0;
-    const { host, call } = mount({
-      activity: (_b, _r, q) => {
-        if ((q as { cursor?: string }).cursor) return page([c!, d!], 'cur2');
-        first += 1;
-        return first === 1 ? page([a!, b!], 'cur1') : page([n!, a!, b!], 'cur1');
-      },
-    });
-    await flush();
-    await press(host, 'Load more');
-    await flush();
-    const ids = () => [...host.querySelectorAll('[data-notification]')].map((e) => e.getAttribute('data-notification'));
-    expect(ids()).toEqual(['a', 'b', 'c', 'd']);
+  // A server of notices numbered by `rows` (a bigger number is newer), paged by an offset cursor `c<offset>` like the API's.
+  const num = (i: number) => `n${String(i).padStart(3, '0')}`;
+  const numbered = (i: number) => noticeItem(notice(num(i), Temporal.Instant.from('2026-11-01T00:00:00Z').add({ minutes: i }).toString()));
+  const serve = (rows: () => number[]) => (_b: unknown, _r: unknown, q: unknown) => {
+    const { limit, cursor } = q as { limit: string; cursor?: string };
+    const from = cursor ? Number(cursor.slice(1)) : 0;
+    const all = [...rows()].sort((x, y) => y - x);
+    const size = Number(limit);
+    return page(all.slice(from, from + size).map(numbered), from + size < all.length ? `c${from + size}` : null);
+  };
+  const ids = (host: ParentNode) => [...host.querySelectorAll('[data-notification]')].map((e) => e.getAttribute('data-notification'));
+  const range = (from: number, to: number) => Array.from({ length: Math.abs(from - to) + 1 }, (_, k) => num(from > to ? from - k : from + k));
+  const limits = (call: ReturnType<typeof vi.fn>) => calls(call, 'activity').map((c) => (c[3] as { limit: string }).limit);
+  const refocus = async () => {
     await act(async () => {
       window.dispatchEvent(new Event('focus'));
     });
     await flush();
-    expect(ids()).toEqual(['n', 'a', 'b', 'c', 'd']);
+  };
+
+  it('a plain reload re-reads the loaded depth, so more than a page of new rows leave no gap, and Load more goes on after the rows read', async () => {
+    let server = Array.from({ length: 200 }, (_, k) => k + 1);
+    const { host, call } = mount({ activity: serve(() => server) });
+    await flush();
     await press(host, 'Load more');
     await flush();
-    expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ cursor: 'cur2' });
+    expect(ids(host)).toEqual(range(200, 141));
+    server = Array.from({ length: 235 }, (_, k) => k + 1);
+    await refocus();
+    // Held 60: limit 60; page 1 is 235..176 (newer than the old tail), page 2 is 175..116, which is not, so it stops there.
+    expect(ids(host)).toEqual(range(235, 116));
+    expect(limits(call)).toEqual(['30', '30', '60', '60']);
+    await press(host, 'Load more');
+    await flush();
+    expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ cursor: 'c120', limit: '30' });
+    expect(ids(host)).toEqual(range(235, 86));
   });
 
-  it('a plain reload orders rows in the same millisecond by their microseconds, as the server does', async () => {
-    // Page 1 ends with m at .000500. A held row at .000900 is newer and not on page 1 (it moved), so it goes; one at
-    // .000100 is older, so it stays, whatever their ids say.
-    const top = noticeItem(notice('top', '2026-11-10T09:00:00.000000Z'));
-    const m = noticeItem(notice('m', '2026-11-10T08:00:00.000500Z'));
-    const gone = noticeItem(notice('a', '2026-11-10T08:00:00.000900Z'));
-    const kept = noticeItem(notice('z', '2026-11-10T08:00:00.000100Z'));
-    let first = 0;
+  it('a plain reload drops a held row the server no longer lists', async () => {
+    let server = Array.from({ length: 100 }, (_, k) => k + 1);
+    const { host } = mount({ activity: serve(() => server) });
+    await flush();
+    await click(chip(host, 'unread'));
+    await flush();
+    await press(host, 'Load more');
+    await flush();
+    expect(ids(host)).toHaveLength(60);
+    expect(ids(host)).toContain('n050');
+    server = server.filter((n) => n !== 50);
+    await refocus();
+    expect(ids(host)).toEqual([...range(100, 51), ...range(49, 40)]);
+  });
+
+  it('a plain reload asks for the loaded depth, between 30 and 100, and pages on only while it is still above the oldest held row', async () => {
+    const small = mount({ activity: serve(() => Array.from({ length: 10 }, (_, k) => k + 1)) });
+    await flush();
+    await refocus();
+    expect(limits(small.call)).toEqual(['30', '30']);
+    cleanup();
+
+    const big = mount({ activity: serve(() => Array.from({ length: 300 }, (_, k) => k + 1)) });
+    await flush();
+    for (let k = 0; k < 4; k += 1) {
+      await press(big.host, 'Load more');
+      await flush();
+    }
+    expect(ids(big.host)).toHaveLength(150);
+    const before = calls(big.call, 'activity').length;
+    await refocus();
+    // 150 held: limit 100; page 1 ends above the oldest held row, page 2 ends below it.
+    expect(limits(big.call).slice(before)).toEqual(['100', '100']);
+    expect(ids(big.host)).toEqual(range(300, 101));
+    cleanup();
+
+    const same = mount({ activity: serve(() => Array.from({ length: 200 }, (_, k) => k + 1)) });
+    await flush();
+    await press(same.host, 'Load more');
+    await flush();
+    const mark = calls(same.call, 'activity').length;
+    await refocus();
+    // 60 held and nothing new: page 1 ends on the oldest held row, which is not newer than itself, so one request.
+    expect(limits(same.call).slice(mark)).toEqual(['60']);
+    expect(ids(same.host)).toHaveLength(60);
+  });
+
+  it('a plain reload that fails on a later page applies nothing and shows the failure', async () => {
+    let broken = false;
+    const base = serve(() => Array.from({ length: 200 }, (_, k) => k + 1));
     const { host } = mount({
-      activity: (_b, _r, q) => {
-        if ((q as { cursor?: string }).cursor) return page([gone, kept], 'cur2');
-        first += 1;
-        return first === 1 ? page([top, m], 'cur1') : page([top, m], 'cur1');
+      activity: (b, r, q) => {
+        if (broken) {
+          const { cursor } = q as { cursor?: string };
+          return cursor ? { ok: false, network: true } : page(Array.from({ length: 60 }, (_, k) => numbered(235 - k)), 'c60');
+        }
+        return base(b, r, q);
       },
     });
     await flush();
     await press(host, 'Load more');
     await flush();
-    const ids = () => [...host.querySelectorAll('[data-notification]')].map((e) => e.getAttribute('data-notification'));
-    expect(ids()).toEqual(['top', 'm', 'a', 'z']);
+    const held = ids(host);
+    broken = true;
+    await refocus();
+    expect(ids(host)).toEqual(held);
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('a plain reload whose answer lands after the chip changed is dropped', async () => {
+    let release: (v: unknown) => void = () => {};
+    let stall = false;
+    const { host } = mount({
+      activity: (_b, _r, q) => {
+        const { filter } = q as { filter: string };
+        if (filter === 'unread') return page([noticeItem(notice('u1', '2026-11-10T06:00:00Z'))]);
+        if (stall) return new Promise((r) => (release = r));
+        return page([noticeItem(notice('a', '2026-11-10T09:00:00Z')), noticeItem(notice('b', '2026-11-10T08:00:00Z'))]);
+      },
+    });
+    await flush();
+    stall = true;
     await act(async () => {
       window.dispatchEvent(new Event('focus'));
     });
+    await click(chip(host, 'unread'));
     await flush();
-    expect(ids()).toEqual(['top', 'm', 'z']);
+    release(page([noticeItem(notice('late', '2026-11-10T09:30:00Z'))]));
+    await flush();
+    expect(ids(host)).toEqual(['u1']);
+  });
+
+  it('a plain reload orders rows in the same millisecond by their microseconds, as the server does, to decide whether to page on', async () => {
+    // Held: top (.000900) and m (.000500), one page each. Page 1 of the reload ends on top, newer than m only in the
+    // microseconds, so the reload goes on to a second request.
+    const top = noticeItem(notice('top', '2026-11-10T08:00:00.000900Z'));
+    const m = noticeItem(notice('m', '2026-11-10T08:00:00.000500Z'));
+    const { host, call } = mount({ activity: (_b, _r, q) => ((q as { cursor?: string }).cursor ? page([m]) : page([top], 'cur1')) });
+    await flush();
+    await press(host, 'Load more');
+    await flush();
+    await refocus();
+    expect(ids(host)).toEqual(['top', 'm']);
+    expect(calls(call, 'activity')).toHaveLength(4);
+  });
+
+  it('a plain reload pages on when the last row has the oldest held row\'s time and a greater id, and stops on a smaller one', async () => {
+    const t = '2026-11-10T08:00:00.000002Z';
+    const [z, b, a] = ['z', 'b', 'a'].map((id) => noticeItem(notice(id, t)));
+    let reload = 0;
+    const { host, call } = mount({
+      activity: (_b, _r, q) => {
+        if ((q as { cursor?: string }).cursor) return page([b!]);
+        reload += 1;
+        // Read 1 is the first page, read 2 the reload that ends on z, read 3 the one that ends on a.
+        return reload === 3 ? page([a!], 'c9') : page([z!], 'cur1');
+      },
+    });
+    await flush();
+    await press(host, 'Load more');
+    await flush();
+    await refocus();
+    expect(ids(host)).toEqual(['z', 'b']);
+    expect(calls(call, 'activity')).toHaveLength(4);
+    await refocus();
+    expect(ids(host)).toEqual(['a']);
+    expect(calls(call, 'activity')).toHaveLength(5);
   });
 });
 

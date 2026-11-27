@@ -1081,6 +1081,6 @@ Consequences (Claude analysis, not user decisions): D118 + D119 put real member 
   4. Members get the same three tabs; their Activity shows only notices.
 - New appointment (S22; D530; 2026-11-27; plan `docs/superpowers/plans/2026-11-27-activity-and-side-menu.md`; the research is `docs/research/SLICE_2_UX_RESEARCH.md` section S22). Claude's rulings, to confirm:
   1. Staff's card says "New appointment" (תור חדש, the words of the Windows calendar's button). A member's card says "Book with {trainer}", because a member books only one kind.
-  2. Trainers and consultants get the card when they can book, by the same check as the calendar's plus, never by role name.
+  2. Trainers and consultants get the card when they can book, by the same check as the calendar's plus, never by role name. A role that books tours gets it too, because the form offers Tour even with no type to book (PR #217 review).
   3. The receptionist's one-tap tour is one pick away in the type list. If it is missed, a tour card or button comes back.
-  4. The form opens over Home and Back returns there. After a save, the app shows the new appointment in Appointments (D414).
+  4. The form opens over Home and Back returns there. After a save, the app shows the new appointment in Appointments (D414). The same form opened from another page, such as a member page, goes back to that page after a save (PR #217 review).

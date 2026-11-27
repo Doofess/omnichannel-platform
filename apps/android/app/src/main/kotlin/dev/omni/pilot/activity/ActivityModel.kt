@@ -27,6 +27,9 @@ import kotlinx.coroutines.sync.withLock
 
 const val ACTIVITY_PAGE_SIZE = 30
 
+/** The API's largest page, which a reload asks for when it re-reads a longer list. */
+const val ACTIVITY_MAX_PAGE_SIZE = 100
+
 /** The chips above the list; [wire] is the API's `filter` value. */
 enum class ActivityFilter(val wire: String) { All("all"), Unread("unread"), Requests("requests") }
 
@@ -73,8 +76,12 @@ class ActivityModel(
     /** The instant ages and day headings are counted against. */
     fun now(): Instant = clock()
 
-    /** Reads the newest page of the chosen filter and replaces the list. True when the rows arrived. */
-    suspend fun refresh(): Boolean = mutex.withLock { read(cursor = null, filter = _state.value.filter) }
+    /**
+     * Reads the chosen filter again from the newest row and replaces the list with what the server lists now, as deep as the list
+     * was loaded: the page limit is the rows held (30 to 100) and pages follow until one ends at or below the oldest held row.
+     * Nothing is applied when any page fails. True when the rows arrived.
+     */
+    suspend fun refresh(): Boolean = mutex.withLock { reread(_state.value.filter) }
 
     /** Appends the next older page, when there is one. */
     suspend fun loadMore() {
@@ -133,7 +140,7 @@ class ActivityModel(
         RequestChanges.events.collect { reload() }
     }
 
-    /** Reads the newest page and the count again: when the tab is shown, on a pull down, and after any decision. */
+    /** Reads the list again (as [refresh] does) and the count: when the tab is shown, on a pull down, and after any decision. */
     suspend fun reload(): Boolean {
         val fresh = refresh()
         count.refresh()
@@ -162,19 +169,57 @@ class ActivityModel(
         }
     }
 
+    /** Whether [a] is newer than [b] in the feed's order: by time at microsecond precision (the API sends `...:SS.ffffffZ`, which `Instant` keeps whole), then by id. */
+    private fun newer(a: ActivityItem, b: ActivityItem): Boolean {
+        val x = Instant.parse(a.at)
+        val y = Instant.parse(b.at)
+        return x > y || (x == y && a.id > b.id)
+    }
+
     /**
-     * The [held] rows older than the last of [first] (by time at microsecond precision, then by id, newest first) that [first]
-     * does not hold: they stay below page 1 on a reload. The API sends `...:SS.ffffffZ`, which `Instant` keeps whole.
+     * A plain reload: reads from the newest row with a page limit of the rows held (30 to 100), and goes on with the next page
+     * while the API has more and the last row read is newer than the oldest held row, for at most ceil(held / limit) + 1 requests.
+     * The rows read then replace the list, and the cursor is the last page's. If a request fails, nothing is applied. An answer for
+     * a filter that is no longer the chosen one is dropped. True when the rows arrived.
      */
-    private fun rowsBelow(first: List<ActivityItem>, held: List<ActivityItem>): List<ActivityItem> {
-        val last = first.lastOrNull() ?: return emptyList()
-        val lastAt = Instant.parse(last.at)
-        return held.filter { h ->
-            first.none { it.type == h.type && it.id == h.id } && Instant.parse(h.at).let { at -> at < lastAt || (at == lastAt && h.id < last.id) }
+    private suspend fun reread(filter: ActivityFilter): Boolean {
+        _state.update { it.copy(busy = true) }
+        try {
+            val held = _state.value.items
+            val oldest = held.lastOrNull()
+            val limit = held.size.coerceIn(ACTIVITY_PAGE_SIZE, ACTIVITY_MAX_PAGE_SIZE)
+            val cap = (held.size + limit - 1) / limit + 1
+            val rows = mutableListOf<ActivityItem>()
+            var cursor: String? = null
+            var requests = 0
+            var more: Boolean
+            var next: String?
+            while (true) {
+                val page = api.activity(acting.branchId, acting.role, ActivityQuery(filter = filter.wire, cursor = cursor, limit = limit))
+                if (_state.value.filter != filter) return false
+                requests++
+                rows += page.data
+                more = page.page?.has_more == true
+                next = page.page?.next_cursor
+                val last = rows.lastOrNull()
+                if (!more || next == null || requests >= cap || oldest == null || last == null || !newer(last, oldest)) break
+                cursor = next
+            }
+            val fresh = rows.map(::applyReads).distinctBy { it.type to it.id }
+            nextCursor = next
+            _state.update { s -> s.copy(items = fresh, hasMore = more, loaded = true, error = null) }
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(error = errorRef(e)) }
+            return false
+        } finally {
+            _state.update { it.copy(busy = false) }
         }
     }
 
-    /** Reads one page of [filter]; true when it arrived. An answer for a filter that is no longer the chosen one is dropped. */
+    /** Reads one page of [filter] after [cursor] (the newest page for none, which replaces the list); true when it arrived. An answer for a filter that is no longer the chosen one is dropped. */
     private suspend fun read(cursor: String?, filter: ActivityFilter): Boolean {
         _state.update { it.copy(busy = true) }
         try {
@@ -183,13 +228,10 @@ class ActivityModel(
             val more = page.page?.has_more == true
             val next = page.page?.next_cursor
             val fresh = page.data.map(::applyReads)
+            nextCursor = next
             if (cursor == null) {
-                // A reload keeps the older pages already loaded (as Windows does): page 1, then the held rows below its last row.
-                val older = if (more) rowsBelow(fresh, _state.value.items) else emptyList()
-                if (older.isEmpty()) nextCursor = next
-                _state.update { s -> s.copy(items = fresh + older, hasMore = if (older.isEmpty()) more else s.hasMore, loaded = true, error = null) }
+                _state.update { s -> s.copy(items = fresh, hasMore = more, loaded = true, error = null) }
             } else {
-                nextCursor = next
                 _state.update { s ->
                     s.copy(items = s.items + fresh.filter { n -> s.items.none { it.id == n.id } }, hasMore = more, loaded = true, error = null)
                 }

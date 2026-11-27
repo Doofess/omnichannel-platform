@@ -435,7 +435,7 @@ object AppIcons {
         )
     }
 
-    private val outlines =java.util.concurrent.ConcurrentHashMap<String, ImageVector>()
+    private val outlines = java.util.concurrent.ConcurrentHashMap<String, ImageVector>()
 
     /** The icon's outline alone, for an icon on its own filled accent disc, where the tone layer shows as a darker patch (D445). Built once per icon name from the icon's second path; refused unless the icon is exactly two paths. */
     fun outline(icon: ImageVector): ImageVector = outlines.getOrPut(icon.name) {

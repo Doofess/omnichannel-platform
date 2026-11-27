@@ -38,6 +38,8 @@ export interface ActivityPageProps {
   onOpenTarget?: (target: { kind: string; id: string }) => void;
 }
 
+const PAGE = 30;
+const MAX_PAGE = 100;
 const keyOf = (i: ActivityItem) => `${i.type}:${i.id}`;
 /**
  * An item's UTC instant as text that sorts as the server ranks it: the API sends microseconds (`...:SS.ffffffZ`), which
@@ -46,6 +48,12 @@ const keyOf = (i: ActivityItem) => `${i.type}:${i.id}`;
 const instantKey = (at: string) => {
   const m = /^([^.Z]*)(?:\.(\d+))?Z$/.exec(at);
   return m ? `${m[1]}.${(m[2] ?? '').padEnd(6, '0')}Z` : at;
+};
+/** Whether [a] is newer than [b] in the feed's order: by time at microsecond precision, then by id (the greater id is newer). */
+const isNewer = (a: ActivityItem, b: ActivityItem) => {
+  const x = instantKey(a.at);
+  const y = instantKey(b.at);
+  return x > y || (x === y && a.id > b.id);
 };
 
 /**
@@ -89,33 +97,37 @@ export function ActivityPage({ branchId, role, powers, ownStaffId, openId = null
   const itemsHeld = useRef<ActivityItem[]>([]);
   itemsHeld.current = items;
 
-  /** Reads page 1. A fresh list replaces what is held; a plain reload keeps the older pages already loaded. */
+  /**
+   * Reads the list. A fresh list (a new branch, role or chip) reads one page of 30 and replaces what is held. A plain reload
+   * re-reads the loaded depth from the top: the page limit is the rows held (30 to 100), and pages follow while the API has more
+   * and the last row read is newer than the oldest held row, for at most ceil(held / limit) + 1 requests. The rows read replace
+   * the list and the cursor is the last page's; if a request fails, nothing is applied and the list stays as it was.
+   */
   const load = useCallback(
     async (fresh: boolean) => {
       const mine = ++latest.current;
-      const r = await fetchActivity(branchId, role, filter);
-      if (mine !== latest.current) return;
+      const held = fresh ? [] : itemsHeld.current;
+      const oldest = held[held.length - 1];
+      const limit = Math.min(MAX_PAGE, Math.max(PAGE, held.length));
+      const cap = Math.ceil(held.length / limit) + 1;
+      const rows: ActivityItem[] = [];
+      let from: string | undefined;
+      let next: string | null = null;
+      let r: Awaited<ReturnType<typeof fetchActivity>>;
+      for (let n = 1; ; n += 1) {
+        r = await fetchActivity(branchId, role, filter, from, limit);
+        if (mine !== latest.current) return;
+        if (!r.ok) break;
+        rows.push(...r.data.data);
+        next = r.data.page.has_more ? r.data.page.next_cursor : null;
+        const tail = rows[rows.length - 1];
+        if (next === null || n >= cap || !oldest || !tail || !isNewer(tail, oldest)) break;
+        from = next;
+      }
       setFailure(failureOf(r));
       if (r.ok) {
-        const first = r.data.data;
-        const next = r.data.page.has_more ? r.data.page.next_cursor : null;
-        if (fresh || next === null) {
-          setItems(first);
-          setCursor(next);
-        } else {
-          const firstKeys = new Set(first.map(keyOf));
-          const last = first[first.length - 1];
-          const lastAt = instantKey(last?.at ?? '');
-          const lastId = last?.id ?? '';
-          // Held rows older than page 1's last row (by time, then id, newest first) that page 1 does not hold stay below it.
-          const older = itemsHeld.current.filter((i) => {
-            if (firstKeys.has(keyOf(i))) return false;
-            const at = instantKey(i.at);
-            return at < lastAt || (at === lastAt && i.id < lastId);
-          });
-          setItems([...first, ...older]);
-          if (older.length === 0) setCursor(next);
-        }
+        setItems([...new Map(rows.map((i) => [keyOf(i), i] as const)).values()]);
+        setCursor(next);
       }
       setLoaded(true);
     },
