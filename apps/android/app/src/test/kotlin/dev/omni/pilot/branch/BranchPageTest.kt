@@ -5,6 +5,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -18,6 +20,7 @@ import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.isolate
 import java.time.LocalDate
 import okhttp3.OkHttpClient
@@ -72,20 +75,46 @@ class BranchPageTest {
         assertTrue(shown(isolate("06:00–23:00")))
     }
 
-    @Test fun `the branch name follows the language and the phone buttons dial their tel link`() {
+    @Test fun `the branch name follows the language and customer service opens a WhatsApp chat, never a call`() {
         show(BranchState.Ready(BranchFixtures.info()))
         assertTrue(shown("סניף בדיקה"))
-        rule.onNodeWithTag("branch-call-customer-service").performScrollTo().performClick()
-        assertEquals(listOf("tel:+97239876543"), dialled)
+        rule.onNodeWithTag("branch-whatsapp-customer-service").performScrollTo().performClick()
+        assertEquals(listOf("https://wa.me/97239876543"), opened)
+        assertTrue(dialled.isEmpty())
+    }
+
+    @Test fun `the customer-service button is WhatsApp green with the number isolated and the branch button names the branch`() {
+        show(BranchState.Ready(BranchFixtures.info()))
+        rule.assertWhatsAppLogo("branch-whatsapp-customer-service")
+        val label = rule.onNodeWithTag("branch-whatsapp-customer-service").fetchSemanticsNode().config
+            .getOrNull(SemanticsProperties.Text)!!.joinToString("") { it.text }
+        assertEquals(hebrew("branch.customerService") + " " + isolate(formatPhone("+97239876543")), label)
+        val branch = rule.onNodeWithTag("branch-whatsapp").fetchSemanticsNode().config
+            .getOrNull(SemanticsProperties.Text)!!.joinToString("") { it.text }
+        assertEquals(hebrew("appointments.messageBranch"), branch)
+    }
+
+    @Test fun `no customer-service number shows no customer-service button`() {
+        val base = BranchFixtures.info()
+        show(BranchState.Ready(base.copy(phones = base.phones.copy(customer_service = null))))
+        assertFalse(exists("branch-whatsapp-customer-service"))
+    }
+
+    @Test fun `a customer-service link that is not https shows no button`() {
+        val base = BranchFixtures.info()
+        val cs = base.phones.customer_service!!
+        show(BranchState.Ready(base.copy(phones = base.phones.copy(customer_service = cs.copy(whatsapp_url = "http://wa.me/97239876543")))))
+        assertFalse(exists("branch-whatsapp-customer-service"))
     }
 
     @Test fun `the branch has a WhatsApp button first, then customer service, and no reception call button (D411)`() {
         show(BranchState.Ready(BranchFixtures.info()))
         assertTrue(exists("branch-whatsapp"))
         rule.assertWhatsAppLogo("branch-whatsapp")
-        assertTrue(exists("branch-call-customer-service"))
+        assertTrue(exists("branch-whatsapp-customer-service"))
+        assertFalse(exists("branch-call-customer-service"))
         assertFalse(exists("branch-call-reception"))
-        val tags = listOf("branch-whatsapp", "branch-call-customer-service", "branch-map-google", "branch-map-waze")
+        val tags = listOf("branch-whatsapp", "branch-whatsapp-customer-service", "branch-map-google", "branch-map-waze")
         val tops = tags.map { rule.onNodeWithTag(it).fetchSemanticsNode().positionInRoot.y }
         assertEquals(tops.sorted(), tops)
         assertEquals(tops.distinct(), tops)

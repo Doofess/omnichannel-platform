@@ -191,7 +191,6 @@ export const he: Record<StringKey, HeEntry> = {
   'branch.title': 'הסניף',
   'branch.choose.title': 'בחירת סניף',
   'branch.customerService': 'שירות לקוחות',
-  'branch.contactWhatsApp': 'שליחת הודעה בוואטסאפ',
   'branch.mapsGoogle': 'Google Maps',
   'branch.mapsWaze': 'Waze',
   'branch.mapsApple': 'Apple Maps',

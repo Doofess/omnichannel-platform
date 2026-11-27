@@ -385,6 +385,77 @@ describe('chips and headings', () => {
     expect(ids(host)).toEqual(range(235, 146));
   });
 
+  it('a reload that began before a Load more landed reads again as deep as the list then is', async () => {
+    const base = serve(() => Array.from({ length: 200 }, (_, k) => k + 1));
+    let releaseReload: (v: unknown) => void = () => {};
+    const reloadHeld = new Promise((r) => (releaseReload = r));
+    let stall = false;
+    const { host, call } = mount({
+      activity: (b, r, q) => {
+        const { cursor } = q as { cursor?: string };
+        if (stall && !cursor) {
+          stall = false;
+          return reloadHeld;
+        }
+        return base(b, r, q);
+      },
+    });
+    await flush();
+    expect(ids(host)).toEqual(range(200, 171));
+    stall = true;
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await press(host, 'Load more');
+    await flush();
+    expect(ids(host)).toEqual(range(200, 141));
+    releaseReload(base(null, null, { limit: '30' }));
+    await flush();
+    expect(ids(host)).toEqual(range(200, 141));
+    expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ limit: '60' });
+    expect((calls(call, 'activity').at(-1)![3] as { cursor?: string }).cursor).toBeUndefined();
+  });
+
+  it('a reload that lands right after a Load more, before the list is drawn again, still reads as deep as the list then is', async () => {
+    const base = serve(() => Array.from({ length: 200 }, (_, k) => k + 1));
+    let releaseReload: (v: unknown) => void = () => {};
+    const reloadHeld = new Promise((r) => (releaseReload = r));
+    let releaseMore: () => void = () => {};
+    let stall = false;
+    let holdMore = false;
+    const { host, call } = mount({
+      activity: (b, r, q) => {
+        const { cursor } = q as { cursor?: string };
+        if (stall && !cursor) {
+          stall = false;
+          return reloadHeld;
+        }
+        if (holdMore && cursor) {
+          holdMore = false;
+          return new Promise((res) => (releaseMore = () => res(base(b, r, q))));
+        }
+        return base(b, r, q);
+      },
+    });
+    await flush();
+    stall = true;
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    holdMore = true;
+    await press(host, 'Load more');
+    // Both answers land inside one act, so React draws nothing between them: the reload meets the Load more's page undrawn.
+    await act(async () => {
+      releaseMore();
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      releaseReload(base(null, null, { limit: '30' }));
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    });
+    await flush();
+    expect(ids(host)).toEqual(range(200, 141));
+    expect(calls(call, 'activity').at(-1)![3]).toMatchObject({ limit: '60' });
+  });
+
   it('a plain reload drops a held row the server no longer lists', async () => {
     let server = Array.from({ length: 100 }, (_, k) => k + 1);
     const { host } = mount({ activity: serve(() => server) });

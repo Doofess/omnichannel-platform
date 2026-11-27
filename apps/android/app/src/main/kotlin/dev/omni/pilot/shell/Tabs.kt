@@ -64,7 +64,10 @@ import dev.omni.pilot.appointments.member.SelfBookingScreen
 import dev.omni.pilot.appointments.staff.BookArgs
 import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
+import dev.omni.pilot.appointments.detail.openOrNote
 import dev.omni.pilot.branch.BranchEditActions
+import dev.omni.pilot.branch.BranchState
+import dev.omni.pilot.branch.isHttps
 import dev.omni.pilot.branch.BranchTabScreen
 import dev.omni.pilot.branch.StaffCardScreen
 import dev.omni.pilot.branch.branchEditOffered
@@ -623,6 +626,15 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
     // Composed only while the menu is open, so it is the newest Back handler and runs before the NavHost's and any page's.
     if (menuOpen) BackHandler { shellScope.launch { drawer.close() } }
     val openMenu: () -> Unit = { shellScope.launch { drawer.open() } }
+    // Customer service (a member's row only): the branch's https WhatsApp link; no row while it is missing or unread.
+    // Each open reads the branch again, so a changed number reaches the row; a failed read keeps the copy held (BranchModel.read).
+    var serviceUrl: String? = null
+    if (role == ActingRole.member) {
+        val branchModel = services.retained("Home:branch") { services.branch() }
+        LaunchedEffect(menuOpen) { if (menuOpen) branchModel.load() }
+        val branchState = branchModel.state.collectAsState().value
+        serviceUrl = (branchState as? BranchState.Ready)?.info?.phones?.customer_service?.whatsapp_url?.takeIf(::isHttps)
+    }
     val chooseFromMenu: (Tab) -> Unit = { tab ->
         shellScope.launch { drawer.close() }
         if (current != tab.key) nav.openTab(tab) else if (!LeaveGuard.active) nav.popToRoot(tab)
@@ -640,6 +652,7 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                 photo = { MenuPhoto(me, branchId, role, services, active = menuOpen) },
                 onBranch = { chooseFromMenu(Tab.Branch) },
                 onSettings = { chooseFromMenu(Tab.Settings) },
+                onCustomerService = serviceUrl?.let { u -> { shellScope.launch { drawer.close() }; services.external.openOrNote(u) } },
                 onClose = { shellScope.launch { drawer.close() } },
             )
         },

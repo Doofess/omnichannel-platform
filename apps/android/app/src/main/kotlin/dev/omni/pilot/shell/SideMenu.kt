@@ -1,6 +1,7 @@
 package dev.omni.pilot.shell
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.R
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.StaffCardPhoto
@@ -51,9 +53,10 @@ import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 /**
- * The side menu's sheet (S35, D528), tagged and readable while [open]: the round photo, the name and the acting-role line, then Branch and Settings. The sheet is
+ * The side menu's sheet (S35, D528), tagged and readable while [open]: the round photo, the name and the acting-role line, then Branch, Settings and, for a member whose branch
+ * has an https customer-service WhatsApp link ([onCustomerService] non-null), Customer service with the WhatsApp logo. The sheet is
  * tagged `shell-menu`; the header parts `shell-menu-photo`, `shell-menu-name` and `shell-menu-role`; the items
- * `shell-menu-branch` and `shell-menu-settings`; the round close button (spoken `shell.menu.close`) `shell-menu-close`.
+ * `shell-menu-branch`, `shell-menu-settings` and `shell-menu-customer-service`; the round close button (spoken `shell.menu.close`) `shell-menu-close`.
  */
 @Composable
 fun SideMenuSheet(
@@ -63,6 +66,7 @@ fun SideMenuSheet(
     photo: @Composable () -> Unit,
     onBranch: () -> Unit,
     onSettings: () -> Unit,
+    onCustomerService: (() -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val c = LocalOmniColors.current
@@ -89,20 +93,26 @@ fun SideMenuSheet(
                 Text(roleLine, color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("shell-menu-role"))
             }
         }
-        MenuItem(AppIcons.MapPin, str(K.TABS_BRANCH), "shell-menu-branch", onBranch)
-        MenuItem(AppIcons.GearSix, str(K.TABS_SETTINGS), "shell-menu-settings", onSettings)
+        MenuItem(str(K.TABS_BRANCH), "shell-menu-branch", onBranch) { Icon(AppIcons.MapPin, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp)) }
+        MenuItem(str(K.TABS_SETTINGS), "shell-menu-settings", onSettings) { Icon(AppIcons.GearSix, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp)) }
+        if (onCustomerService != null) {
+            // The official WhatsApp logo, never recoloured (D460).
+            MenuItem(str(K.BRANCH_CUSTOMER_SERVICE), "shell-menu-customer-service", onCustomerService) {
+                Image(painterResource(R.drawable.brand_whatsapp), contentDescription = null, modifier = Modifier.size(24.dp).testTag("button-logo"))
+            }
+        }
     }
 }
 
 @Composable
-private fun MenuItem(icon: ImageVector, text: String, tag: String, onClick: () -> Unit) {
+private fun MenuItem(text: String, tag: String, onClick: () -> Unit, leading: @Composable () -> Unit) {
     val c = LocalOmniColors.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp))
+        leading()
         Text(text, color = c.text, style = MaterialTheme.typography.bodyLarge)
     }
 }

@@ -37,7 +37,7 @@ class MemberAppointmentsViewModelTest {
         assertEquals("c1", query(fake.requestsTo("GET", list)[1].query)["cursor"])
         assertFalse(vm.state.value.list.hasMore)
         assertEquals(5, vm.state.value.member?.credit?.available)
-        assertEquals("Noa", vm.state.value.trainerName)
+        assertEquals("Noa", vm.state.value.member?.bookingTrainerName())
     }
 
     @Test fun `history switches the view`() = runBlocking {
@@ -75,7 +75,7 @@ class MemberAppointmentsViewModelTest {
             f.on("GET", "/public/branches/b1", Answer.ok(MemberFixtures.branch(url)))
             val vm = MemberAppointmentsViewModel(f.api, MemberFixtures.acting(f))
             vm.refresh()
-            assertNull(vm.state.value.trainerName)
+            assertNull(vm.state.value.member?.bookingTrainerName())
             assertEquals("link for $url", expected, vm.state.value.branchWhatsapp)
         }
     }

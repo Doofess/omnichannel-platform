@@ -8711,3 +8711,104 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s35-side-menu`, PR #217; the commit that carries this text.
+
+## November 27, 2026 — Claude — S18: customer service opens a WhatsApp chat; PR #217's deferred findings
+
+**Changed**
+- Contract and API: `packages/api-contract/src/profiles.ts` (`BranchPhone.whatsapp_url`), `apps/api/src/branch-info/load.ts` (built with `whatsappUrl()`), regenerated `packages/api-contract/openapi.json` and the Kotlin models `BranchInfoPhonesCustomerService.kt`, `BranchInfoPhonesWhatsapp.kt`.
+- Phone app: `branch/ContactButtons.kt` (customer service is a green `WhatsAppButton`, tag `branch-whatsapp-customer-service`; the branch button reads "Message the branch"), `shell/SideMenu.kt` and `shell/Tabs.kt` (a member's "Customer service" row with WhatsApp's logo, tag `shell-menu-customer-service`).
+- Windows app: `branch/ContactActions.tsx` (the customer-service row is a green `WhatsAppLink` with Copy beside it; the branch link reads "Message the branch").
+- Strings: `branch.contactWhatsApp` removed from both catalogs (no use left); the Kotlin lookup regenerated.
+- PR #217's round-5 findings, deferred here by the user's choice: phone `activity/ActivityModel.kt` (Load more compares type and id), `appointments/member/MemberAppointmentsViewModel.kt` (the unused `trainerName` removed), Windows `activity/ActivityPage.tsx` (a plain reload that began before a Load more applied reads again at the new depth).
+- Tests: API `branch-info.test.ts`; phone `ActivityModelTest`, `MemberAppointmentsViewModelTest`, `BranchPageTest`, `ContactButtonsTest`, `SideMenuTest` and the branch fixtures; Windows `activity.test.tsx`, `branch.test.tsx`, `keepPictures.test.tsx`.
+- Docs: `DECISIONS.md` (D531 and the note "Customer service (S18)"), `FRONTEND_PLAN.md`, `BRANCH_INFORMATION.md`, the slice-2 table, the plan `docs/superpowers/plans/2026-11-27-customer-service-whatsapp.md`, `STATUS.md`.
+
+**Decisions**
+- D531 from the user's answers of 2026-11-27 (AskUserQuestion): "WhatsApp chat only (Recommended)", "No, an empty chat (Recommended)", "Name the branch (Recommended)", "Yes, for members (Recommended)"; it revises D411's call button. Claude's rulings in the note "Customer service (S18)", to confirm.
+- PR #217 (merged 2026-11-27 as e0198c54 after five review rounds): the user chose "Merge now, fix in S18 (Recommended)" for round 5's three small findings.
+- Not paired (D431): the side-menu row, because Windows has no side menu; on Windows staff find customer service on the branch page.
+
+**Verification**
+- Fail-first: API `branch-info.test.ts` (1 of 26 failed: the phones had no `whatsapp_url`); phone `ActivityModelTest` "Load more keeps a request whose id equals a held notice's id" (`expected:<[(notice, x), (request, x)]> but was:<[(notice, x)]>`), `BranchPageTest` and `ContactButtonsTest` (4 of 26 failed), `SideMenuTest` (4 of 19 failed: the member row, and the three no-row cases that wait for the branch read); Windows `activity.test.tsx` "a reload that began before a Load more landed reads again as deep as the list then is" (30 rows instead of 60) and `branch.test.tsx` (2 of 13 failed: no green link, and a customer-service row with no https link). The test "a member who is also staff, acting as staff, has no Customer service row" failed against a mutation that offered the row to every role.
+- After the changes: `pnpm typecheck` ok; `pnpm test:hooks` 241 passed; `pnpm test` 1642 passed, 1 skipped; `pnpm test:desktop` 2119 passed; `pnpm test:api` 2274 passed, 21 skipped; `scripts/android-gate.sh` 3282 passed with drift, Kotlin models, strings and calendar vectors ok. `pnpm test:db` was not run: nothing under `supabase` changed.
+- Nothing was opened in a live app or an emulator, and no WhatsApp link was opened. The hand check waits for the end of slice 2.
+
+**Open questions**
+- The owner confirms once that the customer-service number +972 53-395-8019 has an active WhatsApp account.
+- For the user to confirm: Claude's rulings in the D531 note and the earlier slice-2 entries, and issue #213.
+
+**Next action**
+- Review and merge the S18 PR; then slice 2 continues with S19.
+
+**Commit or PR**
+- Branch `worktree-s18-service-link`; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 1 of PR #218: a Windows reload right after a Load more keeps its depth
+
+**Changed**
+- Windows app: `apps/desktop/src/renderer/activity/ActivityPage.tsx` (Load more sets the held rows at once, not at the next render, so a reload that lands before that render reads again at the new depth; `appendPage` shared with the state update).
+- Tests: Windows `activity.test.tsx` (both answers inside one act); phone `BranchPageTest` (a test name that claimed the http case, which the next test covers).
+
+**Decisions**
+- Review of PR #218 at head 2842b021 (`/code-review high`), 4 findings: 2 fixed, 2 not changed. Not changed: `whatsapp_url` stays required, because the API and both apps ship from one commit and no client is released; and the customer-service link stays a WhatsApp chat with no call, the user's answer for D531 (the real number is a mobile; the owner's one-time check is already recorded).
+- Before a debug app is pointed at staging, staging needs this API: an older staging API sends branch phones without `whatsapp_url`, and the new apps cannot read the branch page from it.
+
+**Verification**
+- Fail-first: `activity.test.tsx` "a reload that lands right after a Load more, before the list is drawn again, still reads as deep as the list then is" (`expected [ 'n200', 'n199', 'n198', …(27) ] to deeply equal [ 'n200', 'n199', 'n198', …(57) ]`).
+- After the fix: `pnpm typecheck` ok; `pnpm test:desktop` 2120 passed; `scripts/android-gate.sh` 3282 passed with drift, Kotlin models, strings and calendar vectors ok. The other suites were not run again (nothing outside these three files changed).
+
+**Open questions**
+- As in the S18 entry above.
+
+**Next action**
+- Review the new head of PR #218, then merge it; then slice 2 continues with S19.
+
+**Commit or PR**
+- Branch `worktree-s18-service-link`, PR #218; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 2 of PR #218: the side menu reads the branch once
+
+**Changed**
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt` (opening the side menu reads the branch only while no copy is held; a failed read is tried again at the next open, and the Branch tab still reads it on each visit).
+- Tests: phone `SideMenuTest` (one read for two opens; a failed read is tried again and the row then shows).
+- Docs: `docs/pilot/DATA_MODEL_AND_API.md` (the branch read's phones carry `whatsapp_url` beside `tel_url`, D531).
+
+**Decisions**
+- Review of PR #218 at head 8f2d6407 (`/code-review high`), 5 findings: 2 fixed, 3 not changed. Not changed: `whatsapp_url` stays required (as in round 1); the Windows customer-service row stays hidden without an https link, because the server builds an https link for every phone; `phones.whatsapp.whatsapp_url` stays beside the top-level `whatsapp_url`, because one phone shape serves both phones and both links come from the same function on the same column.
+- Not paired: the side-menu read is phone only; Windows has no side menu.
+
+**Verification**
+- Fail-first: `SideMenuTest` "once the branch is read, opening the menu again does not read it again" (`expected:<1> but was:<2>`).
+- After the fix: `SideMenuTest` 22 passed; `scripts/android-gate.sh` 3284 passed with drift, Kotlin models, strings and calendar vectors ok; `pnpm test:hooks` 241 passed. The other suites were not run again (no API, contract, Windows or database file changed).
+
+**Open questions**
+- As in the S18 entry above.
+
+**Next action**
+- Review the new head of PR #218 (round 3), then merge it; then slice 2 continues with S19.
+
+**Commit or PR**
+- Branch `worktree-s18-service-link`, PR #218; the commit that carries this text.
+
+## November 27, 2026 — Claude — Review round 3 of PR #218: the side menu reads the branch at each open again
+
+**Changed**
+- Phone app: `apps/android/app/src/main/kotlin/dev/omni/pilot/shell/Tabs.kt` (each side-menu open reads the branch again, as S18 first did, so a changed or removed customer-service number reaches the row; a failed re-read keeps the copy held). This undoes round 2's read-once change.
+- Tests: phone `SideMenuTest` (a changed number reaches the menu at the next open; a failed later read keeps the row; the failed-first-read retry test stays). Round 2's one-read test is gone.
+
+**Decisions**
+- Review of PR #218 at head 08160f4b (`/code-review high`), 4 findings: 1 fixed, 3 not changed. Round 3 still found a needed change (the menu kept a stale number, caused by round 2's fix), so the user was asked: "Read at each open, review again (Recommended)". Not changed: the Windows customer-service row and the required `whatsapp_url` (as in rounds 1-2), and the Windows Activity retry (one extra read per Load more that lands during a reload, never wrong rows: no await sits between the stale-read check and the retry).
+- Round 2's request-count finding now stands as not changed: one small public read per menu open.
+
+**Verification**
+- Fail-first: `SideMenuTest` "each open reads the branch again, so a changed customer-service number reaches the menu" and "a failed read at a later open keeps the row it already had" (ComposeTimeoutException waiting for the second read).
+- After the fix: `SideMenuTest` 23 passed; `scripts/android-gate.sh` 3285 passed with drift, Kotlin models, strings and calendar vectors ok. The other suites were not run again (no API, contract, Windows or database file changed).
+
+**Open questions**
+- As in the S18 entry above.
+
+**Next action**
+- Review the new head of PR #218 (round 4), then merge it; then slice 2 continues with S19.
+
+**Commit or PR**
+- Branch `worktree-s18-service-link`, PR #218; the commit that carries this text.

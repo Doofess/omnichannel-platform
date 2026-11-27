@@ -7,4 +7,5 @@ import kotlinx.serialization.Serializable
 data class BranchInfoPhonesCustomerService(
     val e164: String,
     val tel_url: String,
+    val whatsapp_url: String,
 )

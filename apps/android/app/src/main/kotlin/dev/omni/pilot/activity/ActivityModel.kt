@@ -222,7 +222,7 @@ class ActivityModel(
                 _state.update { s -> s.copy(items = fresh, hasMore = more, loaded = true, error = null) }
             } else {
                 _state.update { s ->
-                    s.copy(items = s.items + fresh.filter { n -> s.items.none { it.id == n.id } }, hasMore = more, loaded = true, error = null)
+                    s.copy(items = s.items + fresh.filter { n -> s.items.none { it.type == n.type && it.id == n.id } }, hasMore = more, loaded = true, error = null)
                 }
             }
             return true

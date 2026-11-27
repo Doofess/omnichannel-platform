@@ -7,18 +7,21 @@ import { CopyButton } from './CopyButton';
 function PhoneRow({ label, phone }: { label: string; phone: BranchPhone }) {
   return (
     <div className="ca-phone" data-testid={`phone-${phone.e164}`}>
-      <span>{label}</span>
-      <bdi dir="ltr" className="ca-number">
-        {formatPhone(phone.e164)}
-      </bdi>
+      <WhatsAppLink href={phone.whatsapp_url}>
+        {label}{' '}
+        <bdi dir="ltr" className="ca-number">
+          {formatPhone(phone.e164)}
+        </bdi>
+      </WhatsAppLink>
       <CopyButton text={phone.e164} />
     </div>
   );
 }
 
 /**
- * The map links (only with a verified pin), the two phone rows and the WhatsApp link (the phone's `ContactActions`).
- * Phones are text with Copy: a desktop PC has no dialler, so `tel:` is never opened. Links are plain anchors; main's
+ * The map links (only with a verified pin), the customer-service row and the branch's WhatsApp link (the phone's `ContactActions`).
+ * Customer service is a green WhatsApp chat link (an empty start, `https://` only) holding the label and the number, with Copy
+ * beside it: a desktop PC has no dialler, so `tel:` is never opened. Links are plain anchors; main's
  * window open handler decides what reaches the browser. Apple Maps is the iPhone's button and is left out.
  */
 export function ContactActions({ info }: { info: BranchInfo }) {
@@ -36,10 +39,10 @@ export function ContactActions({ info }: { info: BranchInfo }) {
           </a>
         </div>
       ) : null}
-      {customer_service ? <PhoneRow label={t('branch.customerService')} phone={customer_service} /> : null}
+      {customer_service?.whatsapp_url.startsWith('https://') ? <PhoneRow label={t('branch.customerService')} phone={customer_service} /> : null}
       {info.whatsapp_url ? (
         <div className="ca-row">
-          <WhatsAppLink href={info.whatsapp_url}>{t('branch.contactWhatsApp')}</WhatsAppLink>
+          <WhatsAppLink href={info.whatsapp_url}>{t('appointments.messageBranch')}</WhatsAppLink>
         </div>
       ) : null}
     </div>

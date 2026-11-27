@@ -190,8 +190,8 @@ describe('GET /public/branches/:branch_id', () => {
       map_links: null,
       version: 2,
       phones: {
-        customer_service: { e164: '+97235550101', tel_url: 'tel:+97235550101' },
-        whatsapp: { e164: '+972500000009', tel_url: 'tel:+972500000009' },
+        customer_service: { e164: '+97235550101', tel_url: 'tel:+97235550101', whatsapp_url: 'https://wa.me/97235550101' },
+        whatsapp: { e164: '+972500000009', tel_url: 'tel:+972500000009', whatsapp_url: 'https://wa.me/972500000009' },
       },
       whatsapp_url: 'https://wa.me/972500000009',
     });

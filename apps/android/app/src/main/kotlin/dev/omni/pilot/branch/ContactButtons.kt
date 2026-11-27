@@ -12,11 +12,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.BranchInfo
 import dev.omni.pilot.appointments.detail.ExternalLinks
-import dev.omni.pilot.appointments.detail.dialOrNote
 import dev.omni.pilot.appointments.detail.openOrNote
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
-import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.WhatsAppButton
@@ -39,10 +37,10 @@ data class MapMarks(@DrawableRes val google: Int? = null, @DrawableRes val waze:
 }
 
 /**
- * WhatsApp (the branch's own number, D411; a WhatsApp-green button with WhatsApp's logo, D460), the customer-service call (dialler, the number isolated), and Google Maps / Waze.
+ * WhatsApp (the branch's own number, D411, named "Message the branch"), customer service (a WhatsApp chat with an empty start, never a call; the number isolated), both WhatsApp-green buttons with WhatsApp's logo (D460), and Google Maps / Waze.
  * A button shows only when its data is there and, for links, is `https://`. A map app with a mark in [marks] is a round
  * button with that mark and no words, its name as the label, in one row with the other round one; a map app without a mark
- * keeps its word button. Tags `branch-whatsapp`, `branch-call-customer-service`, `branch-map-google`, `branch-map-waze`.
+ * keeps its word button. Tags `branch-whatsapp`, `branch-whatsapp-customer-service`, `branch-map-google`, `branch-map-waze`.
  */
 @Composable
 fun ContactButtons(info: BranchInfo, links: ExternalLinks, modifier: Modifier = Modifier, marks: MapMarks = MapMarks.Approved) {
@@ -52,15 +50,13 @@ fun ContactButtons(info: BranchInfo, links: ExternalLinks, modifier: Modifier = 
     )
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         info.whatsapp_url?.takeIf { isHttps(it) }?.let { url ->
-            WhatsAppButton(str(K.BRANCH_CONTACT_WHATS_APP), onClick = { links.openOrNote(url) }, modifier = Modifier.testTag("branch-whatsapp"))
+            WhatsAppButton(str(K.APPOINTMENTS_MESSAGE_BRANCH), onClick = { links.openOrNote(url) }, modifier = Modifier.testTag("branch-whatsapp"))
         }
-        info.phones.customer_service?.let { p ->
-            OmniButton(
+        info.phones.customer_service?.takeIf { isHttps(it.whatsapp_url) }?.let { p ->
+            WhatsAppButton(
                 "${str(K.BRANCH_CUSTOMER_SERVICE)} ${isolate(formatPhone(p.e164))}",
-                onClick = { links.dialOrNote(p.tel_url) },
-                variant = ButtonVariant.Secondary,
-                modifier = Modifier.testTag("branch-call-customer-service"),
-                icon = AppIcons.PhoneCall,
+                onClick = { links.openOrNote(p.whatsapp_url) },
+                modifier = Modifier.testTag("branch-whatsapp-customer-service"),
             )
         }
         maps.filter { it.mark == null }.forEach { m ->

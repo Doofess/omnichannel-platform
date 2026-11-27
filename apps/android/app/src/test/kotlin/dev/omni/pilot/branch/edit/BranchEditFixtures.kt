@@ -49,8 +49,8 @@ object BranchEditFixtures {
         address_en = addressEn,
         location = location,
         phones = BranchInfoPhones(
-            customer_service = service?.let { BranchInfoPhonesCustomerService(it, "tel:$it") },
-            whatsapp = whatsapp?.let { BranchInfoPhonesWhatsapp(it, "tel:$it") },
+            customer_service = service?.let { BranchInfoPhonesCustomerService(it, "tel:$it", "https://wa.me/${it.removePrefix("+")}") },
+            whatsapp = whatsapp?.let { BranchInfoPhonesWhatsapp(it, "tel:$it", "https://wa.me/${it.removePrefix("+")}") },
         ),
         gallery = gallery.map { BranchInfoGallery(it, "https://x.test/$it", "2026-11-04T10:00:00Z", BranchInfoGalleryContentType.IMAGE_JPEG, 10) },
     )
