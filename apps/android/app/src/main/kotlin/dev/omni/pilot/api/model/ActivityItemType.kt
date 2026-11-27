@@ -5,7 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class Type {
+enum class ActivityItemType {
     @SerialName("notice") notice,
     @SerialName("request") request,
 }

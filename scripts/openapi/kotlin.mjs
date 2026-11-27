@@ -76,6 +76,8 @@ export function generate(spec) {
     // Member and the register response (Member plus `restored`, D500) carry one admission state, and the app uses `AdmissionState`.
     ['Member|admission_state', 'AdmissionState'],
     ['RegisteredMember|admission_state', 'AdmissionState'],
+    // The Activity item's `type` (D529) would otherwise be a bare `Type`.
+    ['ActivityItem|type', 'ActivityItemType'],
   ]);
   const overridden = new Map();
   for (const o of occurrences) {

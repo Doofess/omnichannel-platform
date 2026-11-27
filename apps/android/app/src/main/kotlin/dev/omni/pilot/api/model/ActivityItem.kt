@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ActivityItem(
-    val type: Type,
+    val type: ActivityItemType,
     val id: String,
     val at: String,
     val attention: Boolean,
