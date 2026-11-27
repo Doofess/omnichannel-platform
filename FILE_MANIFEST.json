@@ -3507,6 +3507,11 @@
       "path": "docs/superpowers/plans/2026-11-27-appointment-detail-rework.md",
       "bytes": 18042,
       "sha256": "5746608de01844503b5b1d884119eb74215cffa47ff55055bf2f13537a916c90"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-27-full-grids-soft-buttons.md",
+      "bytes": 12978,
+      "sha256": "8f51b16ddd92ac88d1a1a912cddad5a55f43c5fb9293092eaaf2a8259561137b"
     }
   ]
 }
