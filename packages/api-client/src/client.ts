@@ -5,6 +5,7 @@ import {
   AdmissionResult,
   Appointment,
   AppointmentContact,
+  AppointmentSearchHit,
   AppointmentType,
   Availability,
   AuthConfiguration,
@@ -66,6 +67,7 @@ import {
   UploadResult,
   type AdmissionCheckBody,
   type AppointmentListQuery,
+  type AppointmentSearchQuery,
   type BookBody,
   type CancelTourBody,
   type CreateTourBody,
@@ -545,6 +547,9 @@ export function createApiClient(o: ApiClientOptions) {
     ): Promise<Availability> => one('GET', `/branches/${e(branchId)}/availability`, Availability, { role, query: qs(q) }),
     appointments: async (branchId: string, role: ActingRole, q?: AppointmentListQuery): Promise<OkList<Appointment>> =>
       (await call('GET', `/branches/${e(branchId)}/appointments`, OkList(Appointment), { role, query: qs(q) })) as OkList<Appointment>,
+    // S31 (D538, D539): one page of the search, upcoming hits first; the caller follows page.next_cursor for more.
+    searchAppointments: async (branchId: string, role: ActingRole, q: AppointmentSearchQuery): Promise<OkList<AppointmentSearchHit>> =>
+      (await call('GET', `/branches/${e(branchId)}/appointment-search`, OkList(AppointmentSearchHit), { role, query: qs(q) })) as OkList<AppointmentSearchHit>,
     calendar: (branchId: string, role: ActingRole, q: { from: string; to: string; provider_staff_id?: string }): Promise<Appointment[]> =>
       allPages(`/branches/${e(branchId)}/calendar`, Appointment, role, q),
     appointmentsInRange: (

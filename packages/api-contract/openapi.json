@@ -1854,6 +1854,91 @@
         }
       }
     },
+    "/branches/{branch_id}/appointment-search": {
+      "get": {
+        "operationId": "searchAppointments",
+        "summary": "Confirmed appointments and tours the caller may see that match a typed term, upcoming first",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AppointmentSearchHit"
+                      }
+                    },
+                    "page": {
+                      "$ref": "#/components/schemas/Page"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/branches/{branch_id}/calendar": {
       "get": {
         "operationId": "calendar",
@@ -8561,6 +8646,32 @@
         "required": [
           "destination",
           "whatsapp_url"
+        ]
+      },
+      "AppointmentSearchHit": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "appointment",
+              "tour"
+            ],
+            "x-open-enum": true
+          },
+          "upcoming": {
+            "type": "boolean"
+          },
+          "appointment": {
+            "$ref": "#/components/schemas/Appointment"
+          },
+          "tour": {
+            "$ref": "#/components/schemas/Tour"
+          }
+        },
+        "required": [
+          "kind",
+          "upcoming"
         ]
       },
       "AppointmentType": {

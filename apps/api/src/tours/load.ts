@@ -51,15 +51,20 @@ export type TourQuery = {
   where?: SQL[];
   /** The (starts_at, id) of the last row of the previous page. */
   after?: string[] | null;
+  /** The direction of the (starts_at, id) order; ascending when absent. */
+  order?: 'asc' | 'desc';
   limit: number;
 };
 
 /** Tours the actor can see (RLS), filtered, in (starts_at, id) order, keyset-paged. */
 export async function selectTours(tx: Tx, q: TourQuery): Promise<TourRow[]> {
   const where: SQL[] = [...(q.where ?? [])];
+  const desc = q.order === 'desc';
   if (q.after !== undefined && q.after !== null) {
-    where.push(sql`(t.starts_at, t.id) > (${q.after[0]!}::timestamptz, ${q.after[1]!}::uuid)`);
+    const cmp = desc ? sql`<` : sql`>`;
+    where.push(sql`(t.starts_at, t.id) ${cmp} (${q.after[0]!}::timestamptz, ${q.after[1]!}::uuid)`);
   }
+  const dir = desc ? sql`desc` : sql`asc`;
   const rows = await tx.execute<TourRow>(sql`
     select t.id::text as id, t.branch_id::text as branch_id, t.giver_staff_id::text as giver_staff_id,
       (select app.shown_name(sm.name_he, sm.name_en) from app.staff_members sm where sm.id = t.giver_staff_id) as giver_name,
@@ -78,7 +83,7 @@ export async function selectTours(tx: Tx, q: TourQuery): Promise<TourRow[]> {
       select (t.guest_erased_at is not null
               or t.ends_at <= ${q.asOf.toString()}::timestamptz - interval '90 days') as erased) e
     ${where.length === 0 ? sql`` : sql`where ${sql.join(where, sql` and `)}`}
-    order by t.starts_at asc, t.id asc
+    order by t.starts_at ${dir}, t.id ${dir}
     limit ${q.limit}`);
   return [...rows];
 }

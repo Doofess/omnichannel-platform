@@ -73,6 +73,7 @@ describe('generated OpenAPI document', () => {
   it('the appointment routes are in the document', () => {
     const expected: [string, string, string][] = [
       ['listAppointments', 'get', '/branches/{branch_id}/appointments'],
+      ['searchAppointments', 'get', '/branches/{branch_id}/appointment-search'],
       ['calendar', 'get', '/branches/{branch_id}/calendar'],
       ['getAppointment', 'get', '/branches/{branch_id}/appointments/{id}'],
       ['bookAppointment', 'post', '/branches/{branch_id}/appointments'],
