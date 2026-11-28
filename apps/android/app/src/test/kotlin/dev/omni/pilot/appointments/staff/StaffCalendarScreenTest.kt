@@ -49,6 +49,7 @@ import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.calendar.GRID_HOUR_DP
 import dev.omni.pilot.calendar.JerusalemTime
+import dev.omni.pilot.calendar.TITLE_DASH
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -456,7 +457,7 @@ class StaffCalendarScreenTest {
         rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026))
         runBlocking { vm.select(LocalDate.of(2026, 11, 30)); vm.setView(CalendarView.week) }
         rule.waitUntil(5_000) { exists("week-grid") }
-        rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026) + "–" + monthName(12, 2026))
+        rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026) + TITLE_DASH + monthName(12, 2026))
     }
 
     @Test fun `a swipe on the week grid moves the selected day seven days on and reads that week`() {

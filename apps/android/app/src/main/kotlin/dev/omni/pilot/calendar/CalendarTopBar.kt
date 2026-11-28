@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,14 +61,20 @@ private fun monthWithYear(d: LocalDate): String {
 }
 
 /**
- * The title of a calendar (D423): the month of the period on show. A week across two months gives both joined by an en
- * dash, each with its year when that is not this year; the List view shows the selected day's month.
+ * The en dash that joins a title's two months, with a zero-width space after it so a line may end there: the line breaker
+ * keeps "July–August" one word. A screen reader skips the zero-width space.
+ */
+internal const val TITLE_DASH = "\u2013\u200B"
+
+/**
+ * The title of a calendar (D423): the month of the period on show. A week across two months gives both joined by
+ * [TITLE_DASH], each with its year when that is not this year; the List view shows the selected day's month.
  */
 @Composable
 fun calendarTitle(view: CalendarView, selected: LocalDate): String {
     if (view == CalendarView.week) {
         val week = JerusalemTime.weekOf(selected)
-        if (week.first().monthValue != week.last().monthValue) return monthWithYear(week.first()) + "–" + monthWithYear(week.last())
+        if (week.first().monthValue != week.last().monthValue) return monthWithYear(week.first()) + TITLE_DASH + monthWithYear(week.last())
     }
     return monthWithYear(selected)
 }
@@ -99,13 +107,20 @@ fun CalendarTopBar(
     val openMenu = LocalOpenMenu.current
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (openMenu != null) MenuButton(openMenu)
-        // The icon gives way to a title that needs its room (a week across two months on a narrow phone). The title is
-        // measured in the room the icon would leave it before anything is drawn, so the icon never shows beside a title
-        // it would cut, and the answer follows the width, the text and the font size with nothing remembered.
+        // The icon gives way to a title that needs its room (a week across two months on a narrow phone, or the staff row
+        // with the side menu's button, Today and the two-button pill, S32), and then the title steps down from 28 sp to 20 sp
+        // on two lines, and last to 20 sp on three, until it reads whole: never cut, and no line ending inside a word. The
+        // title is measured before anything is drawn, so the icon never shows beside a title it would cut, and the answer
+        // follows the width, the text and the font size with nothing remembered.
         BoxWithConstraints(Modifier.weight(1f)) {
-            val left = constraints.maxWidth - iconRoom
-            val withIcon = left > 0 &&
-                !measurer.measure(title, titleStyle, TextOverflow.Ellipsis, maxLines = 2, constraints = Constraints(maxWidth = left)).hasVisualOverflow
+            val room = constraints.maxWidth
+            fun fits(style: TextStyle, width: Int, lines: Int) = width > 0 &&
+                measurer.measure(title, style, TextOverflow.Ellipsis, maxLines = lines, constraints = Constraints(maxWidth = width))
+                    .let { !it.hasVisualOverflow && !it.breaksWord(title) }
+            val withIcon = fits(titleStyle, room - iconRoom, 2)
+            val (style, lines) = if (withIcon) titleStyle to 2 else TITLE_STEPS
+                .map { s -> titleStyle.copy(fontSize = s.size.sp, lineHeight = titleStyle.lineHeight * (s.size / titleStyle.fontSize.value)) to s.lines }
+                .let { steps -> steps.firstOrNull { (st, n) -> fits(st, room, n) } ?: steps.last() }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (withIcon) {
                     TodayCalendarIcon(rememberTodayDay(), Modifier.testTag("title-icon"), tint = c.text, size = 28.dp)
@@ -114,8 +129,8 @@ fun CalendarTopBar(
                     Text(
                         title,
                         color = c.text,
-                        style = titleStyle,
-                        maxLines = 2,
+                        style = style,
+                        maxLines = lines,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth().semantics { heading() }.testTag("calendar-title"),
                     )
@@ -148,6 +163,19 @@ fun CalendarTopBar(
         CalendarViewPill(view, onView, people = people)
     }
 }
+
+/** A size of the title in sp and the lines it may take. */
+private class TitleStep(val size: Float, val lines: Int)
+
+/**
+ * The title's steps for a title that does not read whole, largest first: its own 28 sp (headline) down to 20 sp on two
+ * lines, then 20 sp on three as the last resort (a week across a year end on a narrow phone).
+ */
+private val TITLE_STEPS = listOf(28f, 26f, 24f, 22f, 20f).map { TitleStep(it, 2) } + TitleStep(20f, 3)
+
+/** Whether a line of this layout of [text] ends inside a word: the break has no space, dash or zero-width space on either side. */
+private fun TextLayoutResult.breaksWord(text: String): Boolean =
+    (0 until lineCount - 1).any { i -> val end = getLineEnd(i); end in 1 until text.length && text[end - 1] !in " \u2013-\u200B" && text[end] != ' ' }
 
 /** A calendar page of 26 dp in [color] with today's day of the month in it. */
 @Composable

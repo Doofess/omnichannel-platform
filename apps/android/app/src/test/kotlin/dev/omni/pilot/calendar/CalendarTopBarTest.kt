@@ -97,12 +97,12 @@ class CalendarTopBarTest {
         title().assertTextEquals(hebrew("calendar.month.3") + " " + isolate(y.toString()))
     }
 
-    @Test fun `a week across two months gives both months with an en dash`() {
+    @Test fun `a week across two months gives both months with an en dash and a line break after it`() {
         var d = LocalDate.of(today.year, 2, 1)
         while (JerusalemTime.weekOf(d).let { it.first().monthValue == it.last().monthValue || it.last().year != today.year }) d = d.plusDays(1)
         val week = JerusalemTime.weekOf(d)
         show(view = CalendarView.week, selected = d)
-        title().assertTextEquals(hebrew("calendar.month.${week.first().monthValue}") + "–" + hebrew("calendar.month.${week.last().monthValue}"))
+        title().assertTextEquals(hebrew("calendar.month.${week.first().monthValue}") + "\u2013\u200B" + hebrew("calendar.month.${week.last().monthValue}"))
     }
 
     @Test fun `a week across a year end names both years`() {
@@ -113,7 +113,7 @@ class CalendarTopBarTest {
         val week = JerusalemTime.weekOf(d)
         show(view = CalendarView.week, selected = d, lang = Lang.en)
         title().assertTextEquals(
-            english("calendar.month.12") + " " + isolate(week.first().year.toString()) + "–" + english("calendar.month.1") + " " + isolate(week.last().year.toString()),
+            english("calendar.month.12") + " " + isolate(week.first().year.toString()) + TITLE_DASH + english("calendar.month.1") + " " + isolate(week.last().year.toString()),
         )
     }
 

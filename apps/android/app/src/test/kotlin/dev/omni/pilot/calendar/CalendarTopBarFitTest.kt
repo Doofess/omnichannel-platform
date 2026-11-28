@@ -2,6 +2,8 @@ package dev.omni.pilot.calendar
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -12,9 +14,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.appointments.CalendarView
+import dev.omni.pilot.shell.LocalOpenMenu
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +57,49 @@ class CalendarTopBarFitTest {
         val y = JerusalemTime.today().year
         val d = LocalDate.of(y, 12, 1)
         return if (JerusalemTime.weekOf(d).first().monthValue == 11) d else LocalDate.of(y, 12, 31)
+    }
+
+    /** A staff member's people menu: the calendar on show is Dana's. */
+    private val people = PeopleMenu(listOf(PersonEntry("provider-p1", "Dana Levi", "Dana Levi", "trainer", false)), "provider-p1") {}
+
+    /** The title's text with where it is cut or where a line ends inside a word, or null when it reads whole. */
+    private fun brokenTitle(): String? {
+        val out = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithTag("calendar-title").fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+        val layout = out.single()
+        val text = layout.layoutInput.text.text
+        if (layout.hasVisualOverflow) return "$text: cut"
+        return (0 until layout.lineCount - 1).map { layout.getLineEnd(it) }
+            .firstOrNull { end -> end in 1 until text.length && text[end - 1] !in " \u2013-\u200B" && text[end] != ' ' }
+            ?.let { "$text: broken at $it" }
+    }
+
+    /**
+     * The staff calendar's top row on a 360 dp phone (328 dp between the paddings): the side menu's button, Today and the
+     * pill with its people button (S32). Every Month title of this year and every Week title from the 1st of each month.
+     */
+    private fun staffTitlesBroken(lang: Lang): List<String> {
+        val y = JerusalemTime.today().year
+        val shown = mutableStateOf(CalendarView.month to LocalDate.of(y, 1, 15))
+        rule.setOmni(lang) {
+            CompositionLocalProvider(LocalOpenMenu provides {}) {
+                Box(Modifier.width(328.dp)) { CalendarTopBar(shown.value.first, shown.value.second, onView = {}, onToday = {}, people = people) }
+            }
+        }
+        return (1..12).flatMap { m -> listOf(CalendarView.month to LocalDate.of(y, m, 15), CalendarView.week to LocalDate.of(y, m, 1)) }
+            .mapNotNull { s ->
+                shown.value = s
+                rule.waitForIdle()
+                brokenTitle()
+            }
+    }
+
+    @Test fun `on a 360 dp phone the staff top row never breaks a word of an English title`() {
+        assertEquals(emptyList<String>(), staffTitlesBroken(Lang.en))
+    }
+
+    @Test fun `on a 360 dp phone the staff top row never breaks a word of a Hebrew title`() {
+        assertEquals(emptyList<String>(), staffTitlesBroken(Lang.he))
     }
 
     @Test fun `a long two-month title is shown whole and the icon gives way`() {
