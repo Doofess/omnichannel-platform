@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 587818,
-      "sha256": "7584eb97eff4c863dafe18ef71e5e8fbcfacb44c70314b738e78de808112bed6"
+      "bytes": 590157,
+      "sha256": "2ce6916b789a4bb1b1ec22909c2ca8e0b81d77b0a900b2ec0d9d6cdf0daaddeb"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3532,6 +3532,11 @@
       "path": "docs/superpowers/plans/2026-11-28-people-menu.md",
       "bytes": 13525,
       "sha256": "f1fad62d09ffa897f9e9adbb5e2ac5148f302d04dd3725cf63578a4fe1180f79"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-28-appointment-search.md",
+      "bytes": 23789,
+      "sha256": "bc7f013c7116925a7359269be96bca92ebad4c77a6bb58d3cc7b68c95b8c4660"
     }
   ]
 }
