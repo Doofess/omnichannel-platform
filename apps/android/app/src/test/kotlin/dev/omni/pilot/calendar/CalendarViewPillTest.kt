@@ -10,6 +10,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -118,6 +121,28 @@ class CalendarViewPillTest {
         rule.mainClock.advanceTimeBy(300)
         val full = panelWidth()
         assertTrue("first $first full $full", first < full)
+    }
+
+    @Test fun `a second tap on the pill while the panel opens closes it and picks nothing`() {
+        show(motion = true)
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        firstPanelWidth()
+        rule.mainClock.advanceTimeByFrame()
+        // The pill's own spot: the panel's top-end 48 dp, the start of the panel in Hebrew.
+        rule.onNodeWithTag("calendar-view-panel").performTouchInput { click(Offset(24.dp.toPx(), 24.dp.toPx())) }
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(emptyList<CalendarView>(), picked)
+        rule.onAllNodesWithTag("calendar-view-panel").assertCountEquals(0)
+    }
+
+    @Test fun `with motion on a row works once the panel is open`() {
+        show(motion = true)
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("calendar-view-month").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(CalendarView.month), picked)
     }
 
     @Test fun `with motion off the panel is full size on the first frame`() {

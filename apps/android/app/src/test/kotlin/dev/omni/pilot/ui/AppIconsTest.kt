@@ -68,4 +68,9 @@ class AppIconsTest {
         assertTrue(AppIcons.CaretRight.autoMirror)
         assertFalse(AppIcons.House.autoMirror)
     }
+
+    @Test fun `the bulleted list mirrors in right-to-left and the calendar views do not`() {
+        assertTrue(AppIcons.ListBullets.autoMirror)
+        for (i in listOf(AppIcons.CalendarDot, AppIcons.CalendarWeek, AppIcons.CalendarDots)) assertFalse(i.name, i.autoMirror)
+    }
 }

@@ -8,6 +8,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +37,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -136,7 +139,9 @@ fun CalendarViewPill(
                 properties = PopupProperties(focusable = true),
             ) {
                 Box(Modifier.padding(PanelEdge)) {
-                    GrowingPanel(view, progress, onChoose = { open = false; onView(it) })
+                    // The rows answer only once the panel is fully open: before that the panel lies over the pill, and a
+                    // second tap there closes it instead of choosing the row under the finger.
+                    GrowingPanel(view, progress, ready = open && progress >= 1f, onChoose = { open = false; onView(it) }, onClose = { open = false })
                 }
             }
         }
@@ -161,10 +166,10 @@ private class TopEndOnAnchor(private val edge: Int) : PopupPositionProvider {
 /**
  * The container of the panel: its size runs from the pill's to the rows' full size with [progress], its corners from 24 to
  * 16 dp. The rows are always measured at full size; the pill's icon sits at the top-end and fades out in the first third,
- * the rows fade in over the last two thirds.
+ * the rows fade in over the last two thirds. Until [ready], a press anywhere on it calls [onClose] and the rows do not answer.
  */
 @Composable
-private fun GrowingPanel(view: CalendarView, progress: Float, onChoose: (CalendarView) -> Unit) {
+private fun GrowingPanel(view: CalendarView, progress: Float, ready: Boolean, onChoose: (CalendarView) -> Unit, onClose: () -> Unit) {
     val c = LocalOmniColors.current
     val shape = RoundedCornerShape(lerp(24.dp, 16.dp, progress))
     val iconAlpha = (1f - progress * 3f).coerceIn(0f, 1f)
@@ -173,14 +178,16 @@ private fun GrowingPanel(view: CalendarView, progress: Float, onChoose: (Calenda
         content = {
             Icon(view.icon(), contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp).alpha(iconAlpha))
             Column(Modifier.alpha(rowsAlpha).widthIn(min = 200.dp).width(IntrinsicSize.Max).padding(4.dp)) {
-                for (v in CalendarView.entries) PanelRow(v, v == view, onChoose)
+                for (v in CalendarView.entries) PanelRow(v, v == view, ready, onChoose)
             }
         },
         modifier = Modifier.testTag("calendar-view-panel")
             .shadow(3.dp, shape)
             .border(0.5.dp, c.border, shape)
             .background(c.surface, shape)
-            .clip(shape),
+            .clip(shape)
+            // A row that does not answer still takes the press, so the press is read whether or not it was taken.
+            .pointerInput(ready) { if (!ready) awaitEachGesture { awaitFirstDown(requireUnconsumed = false); onClose() } },
     ) { measurables, constraints ->
         val pill = PillSize.roundToPx()
         val icon = measurables[0].measure(Constraints())
@@ -196,7 +203,7 @@ private fun GrowingPanel(view: CalendarView, progress: Float, onChoose: (Calenda
 }
 
 @Composable
-private fun PanelRow(v: CalendarView, on: Boolean, onChoose: (CalendarView) -> Unit) {
+private fun PanelRow(v: CalendarView, on: Boolean, ready: Boolean, onChoose: (CalendarView) -> Unit) {
     val c = LocalOmniColors.current
     val tint = if (on) c.onAccentSoft else c.text
     Row(
@@ -205,7 +212,7 @@ private fun PanelRow(v: CalendarView, on: Boolean, onChoose: (CalendarView) -> U
             .then(if (on) Modifier.background(c.accentSoft) else Modifier)
             .semantics { selected = on }
             .testTag("calendar-view-${v.name}")
-            .clickable(role = Role.Button) { onChoose(v) }
+            .clickable(enabled = ready, role = Role.Button) { onChoose(v) }
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

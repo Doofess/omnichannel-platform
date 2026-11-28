@@ -4,7 +4,7 @@ import { ICONS, type IconName } from './icons';
 import './ui.css';
 
 /** The icons that point along the reading direction and so mirror in a right-to-left page: the phone app's `autoMirror` icons. */
-export const MIRRORS_IN_RTL: ReadonlySet<IconName> = new Set<IconName>(['caret-left', 'caret-right']);
+export const MIRRORS_IN_RTL: ReadonlySet<IconName> = new Set<IconName>(['caret-left', 'caret-right', 'list-bullets']);
 
 /**
  * `tone={false}` draws the outline alone, for an icon on its own filled accent disc, where the tone layer would show as a
