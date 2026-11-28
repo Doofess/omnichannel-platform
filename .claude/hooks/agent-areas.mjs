@@ -1,0 +1,69 @@
+// Which folders each domain agent may edit, and who owns the rest. Node built-ins only.
+import fs from 'node:fs';
+import path from 'node:path';
+import { absPath, toPosix, topLevel } from './lib.mjs';
+
+const EVERY_AREA = ['.superpowers/'];
+
+export const AREAS = {
+  android: ['apps/android/', 'packages/strings/', ...EVERY_AREA],
+  desktop: ['apps/desktop/', 'packages/strings/', 'packages/client-core/', ...EVERY_AREA],
+  backend: [
+    'apps/api/',
+    'supabase/',
+    'tests/integration/',
+    'packages/booking-domain/',
+    'packages/api-contract/',
+    'packages/api-client/',
+    'packages/member-import/',
+    'packages/branch-setup/',
+    ...EVERY_AREA,
+  ],
+};
+
+const OTHER_OWNER = 'worker or the main session';
+
+const inside = (rel, prefixes) => prefixes.some((p) => rel.startsWith(p));
+
+/** The first area whose prefixes match the repo-relative POSIX path, else `worker or the main session`. */
+export function ownerOf(rel) {
+  for (const [area, prefixes] of Object.entries(AREAS)) {
+    if (inside(rel, prefixes.filter((p) => !EVERY_AREA.includes(p)))) return area;
+  }
+  return OTHER_OWNER;
+}
+
+/** Nearest existing folder of `abs`, resolved through links, plus the part below it that does not exist yet. */
+function realFolderOf(abs) {
+  let dir = path.dirname(abs);
+  const rest = [path.basename(abs)];
+  for (let i = 0; i < 64; i += 1) {
+    try {
+      if (fs.statSync(dir).isDirectory()) return path.join(fs.realpathSync.native(dir), ...rest);
+    } catch {
+      /* keep walking up */
+    }
+    const up = path.dirname(dir);
+    if (up === dir) return abs;
+    rest.unshift(path.basename(dir));
+    dir = up;
+  }
+  return abs;
+}
+
+/**
+ * A deny reason when `area` may not edit `absFile`, else undefined. The file is judged against the git top level
+ * of the folder that holds it (a worktree under .claude/worktrees/ is its own top level), never against cwd.
+ * A file outside any repo (scratch under the OS temp dir) is allowed.
+ */
+export function scopeVerdict(area, absFile, cwd) {
+  const prefixes = AREAS[area];
+  if (!prefixes) return `Unknown agent area \`${area}\`: expected one of ${Object.keys(AREAS).join(', ')}.`;
+  const abs = realFolderOf(absPath(absFile, cwd));
+  const top = topLevel(path.dirname(abs));
+  if (!top) return undefined;
+  const rel = toPosix(path.relative(fs.realpathSync.native(top), abs));
+  if (!rel || rel.startsWith('../') || rel === '..' || path.isAbsolute(rel)) return undefined;
+  if (inside(rel, prefixes)) return undefined;
+  return `\`${area}\` agent may edit only ${prefixes.join(', ')}. ${rel} belongs to ${ownerOf(rel)}: report it back instead of editing it.`;
+}
