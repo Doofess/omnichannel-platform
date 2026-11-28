@@ -58,9 +58,9 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S28 | Branch edit photo: trash and pencil icons over the photo; a pop-up for change and crop with "Take picture" and a camera icon | built (D526): a trash and a pencil over the branch background photo on a faint fade in both apps; on the phone the pencil's window chooses, takes or crops the photo (the saved one too), on Windows it opens the file window; the emulator and Windows check is part of the hand check |
 | S29 | Branch edit Save stays at the bottom, with a save icon, same size | built (D525): a pinned Save bar above the tab bar on every edit page of the phone, a floppy-disk icon on Save in both apps |
 | S30 | Weekly view: day names and numbers in a grid | built with S09 (D517); Windows already had it; the hand check waits for the end of the file |
-| S31 | Appointment search in the views pill (Outlook iOS) | open |
-| S32 | "Group" icon in the pill: scrollable list of the staff the viewer may see | open |
-| S33 | Views menu: the pill turns into the menu; an icon per view | open |
+| S31 | Appointment search in the views pill (Outlook iOS) | decided (D538): member, staff and type, all dates with upcoming first, for staff and for members; to build after S32 |
+| S32 | "Group" icon in the pill: scrollable list of the staff the viewer may see | decided (D537): one person at a time, the name under the title; to build next |
+| S33 | Views menu: the pill turns into the menu; an icon per view | built (D536): the pill grows into a panel with Material 3's look (an icon per view, the view on show in a filled row) and shows the icon of the view on show; Windows gets the icons on its switch |
 | S34 | Notifications move into home; requests return to the bottom bar | built (D529): requests and notifications merge into one Activity tab (the user's answer) in both apps; Home has no bell and no requests section |
 | S35 | Hamburger side menu instead of the bottom bar | built (D528): a bar of three plus a side menu from the start edge with Branch and Settings, opened by a menu button on each tab root |
 | S36 | Branch page title: name and address, chain logo on the other side | open |
