@@ -1,8 +1,6 @@
 package dev.omni.pilot.shell
 
 import androidx.compose.ui.geometry.Offset
-import dev.omni.pilot.appointments.member.MemberFixtures
-import dev.omni.pilot.appointments.staff.StaffFixtures
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,6 +16,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.strings.K
