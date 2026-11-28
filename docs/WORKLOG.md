@@ -9133,6 +9133,11 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
   - Not changed, in issue #228: the clients do not apply the server's term rules; a re-read after a change drops loaded Load more pages (ruling 7); unindexed substring matching (one branch for the pilot, D408).
   - Not changed: the cursor's unsigned `as_of` only moves the caller's own upcoming and past boundary over rows its row security already lets it read, and goes into SQL as a bound parameter after the cursor's shape check.
 - `scripts/android-gate.sh` after round 1: exit 0, 3432 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+- Pre-merge review round 2 (`/code-review high` on `403526ac`): one important and four nits.
+  - Fixed (important): `refresh()` takes over a Load more on its way, whose own reset is then dropped, and cleared `loadingMore` only on success, so a failed or cancelled refresh left Load more busy for good; both of its failure branches now clear it. New test `a refresh that fails while Load more is on its way leaves Load more usable` failed first.
+  - Not changed, in issue #228: the client term rules again (with Windows counting UTF-16 units, added to the issue), the phone's missing progress, the unindexed matching.
+  - Not changed: the cursor shape accepts an empty past-part position that the server never issues; a hand-made one reads only the past part from its start, which the same caller reads anyway.
+- `scripts/android-gate.sh` after round 2: exit 0, 3433 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
 
 **Open questions**
 - The rulings in the DECISIONS note "Appointment search (S31; D538, D539)", above all ruling 4: until D380's read rules are built, a consultant finds only their own meetings and the ones they booked, and a trainer also finds their trainees' sessions with other providers, as in the list and the calendar.
