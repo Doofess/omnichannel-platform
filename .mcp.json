@@ -3,6 +3,10 @@
     "whatsapp_biz": {
       "type": "http",
       "url": "https://mcp.facebook.com/whatsapp_business_tools"
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
     }
   }
 }

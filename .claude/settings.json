@@ -1,14 +1,19 @@
 {
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "deny": [
       "Read(**/.env)",
       "Read(**/.env.local)",
       "Read(**/.env.*.local)",
       "Read(**/.env.staging)",
-      "Read(**/.env.production)"
+      "Read(**/.env.production)",
+      "Read(~/.claude/.credentials.json)"
     ]
   },
   "disableClaudeAiConnectors": true,
+  "env": {
+    "ENABLE_STOP_REVIEW": "0"
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -20,7 +25,8 @@
             "args": [
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-files.mjs"
             ],
-            "timeout": 10
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       },
@@ -33,7 +39,8 @@
             "args": [
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"
             ],
-            "timeout": 10
+            "timeout": 10,
+            "onFailure": "block"
           },
           {
             "type": "command",
@@ -54,6 +61,11 @@
             "if": "Bash(git -C * commit*)",
             "timeout": 60,
             "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "python -I -S ~/.claude/skills/pre-merge-review/gate.py check; exit 0",
+            "timeout": 30
           }
         ]
       },
@@ -66,7 +78,8 @@
             "args": [
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"
             ],
-            "timeout": 10
+            "timeout": 10,
+            "onFailure": "block"
           },
           {
             "type": "command",
@@ -87,6 +100,11 @@
             "if": "PowerShell(git -C * commit*)",
             "timeout": 60,
             "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "python -I -S ~/.claude/skills/pre-merge-review/gate.py check; exit 0",
+            "timeout": 30
           }
         ]
       }
@@ -115,23 +133,47 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.mjs"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
     ]
   },
   "enabledPlugins": {
-    "kotlin-lsp@claude-plugins-official": true,
-    "ts-native-lsp@omni-local": true,
-    "pg-lsp@omni-local": true,
-    "frontend-design@claude-plugins-official": true,
-    "context7@claude-plugins-official": true,
-    "security-guidance@claude-plugins-official": true,
-    "github@claude-plugins-official": false
+    "superpowers@skills-dir": true,
+    "omni-security-guidance@skills-dir": true,
+    "omni-kotlin-lsp@skills-dir": true,
+    "pg-lsp@skills-dir": true,
+    "typescript-native-lsp@skills-dir": true,
+    "kotlin-lsp@claude-plugins-official": false,
+    "security-guidance@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false,
+    "context7@claude-plugins-official": false,
+    "github@claude-plugins-official": false,
+    "design@synced": false,
+    "engineering@synced": false,
+    "humanizer@synced": false
   },
-  "extraKnownMarketplaces": {
-    "omni-local": {
-      "source": {
-        "source": "directory",
-        "path": "./.claude/marketplace"
-      }
-    }
-  }
+  "skillOverrides": {
+    "claude-api": "off",
+    "claude-approvals": "off",
+    "dataviz": "off",
+    "plugin-authoring": "off",
+    "run": "off"
+  },
+  "enabledMcpjsonServers": [
+    "whatsapp_biz",
+    "context7"
+  ]
 }
