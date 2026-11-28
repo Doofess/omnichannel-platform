@@ -14,6 +14,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasTestTag as tag
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
@@ -39,14 +43,24 @@ class CalendarViewPillTest {
     @get:Rule val rule = createComposeRule()
 
     private val picked = mutableListOf<CalendarView>()
+    private val pickedPeople = mutableListOf<String>()
+
+    private fun menu(n: Int = 3, chosen: String? = "provider-p1"): PeopleMenu = PeopleMenu(
+        entries = listOf(
+            PersonEntry("tours-mine", "My tours", "Tours, mine", "receptionist", true),
+            PersonEntry("tours-g2", "Tour \u00b7 Dana", "Tours, Dana", "receptionist", true),
+        ) + (1..n).map { PersonEntry("provider-p$it", "Person $it", "Spoken $it", if (it == 2) "consultant" else "trainer", false) },
+        chosen = chosen,
+        onPick = { pickedPeople += it },
+    )
 
     private var shown by mutableStateOf(CalendarView.week)
 
-    private fun show(view: CalendarView = CalendarView.week, lang: Lang = Lang.he, motion: Boolean = false) {
+    private fun show(view: CalendarView = CalendarView.week, lang: Lang = Lang.he, motion: Boolean = false, people: PeopleMenu? = null) {
         shown = view
         rule.setOmni(lang) {
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth().padding(16.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) {
-                CalendarViewPill(shown, onView = { picked += it }, motion = motion)
+                CalendarViewPill(shown, onView = { picked += it }, people = people, motion = motion)
             }
         }
     }
@@ -181,4 +195,99 @@ class CalendarViewPillTest {
     @Test fun `the panel's top-end corner sits on the pill's top-end corner in Hebrew`() = cornerCheck(Lang.he)
 
     @Test fun `the panel's top-end corner sits on the pill's top-end corner in English`() = cornerCheck(Lang.en)
+
+    private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionOnScreen.y
+
+    private fun openPeople() {
+        rule.onNodeWithTag("calendar-people").performClick()
+        rule.waitForIdle()
+    }
+
+    @Test fun `without people the pill is the view icon alone`() {
+        show()
+        rule.onAllNodesWithTag("calendar-people").assertCountEquals(0)
+    }
+
+    private fun orderCheck(lang: Lang) {
+        show(lang = lang, people = menu())
+        val p = rule.onNodeWithTag("calendar-people").fetchSemanticsNode().positionOnScreen.x
+        val v = rule.onNodeWithTag("calendar-view-menu").fetchSemanticsNode().positionOnScreen.x
+        if (lang == Lang.he) assertTrue("people $p view $v", p > v) else assertTrue("people $p view $v", p < v)
+    }
+
+    @Test fun `the people icon comes before the view icon in reading order in Hebrew`() = orderCheck(Lang.he)
+
+    @Test fun `the people icon comes before the view icon in reading order in English`() = orderCheck(Lang.en)
+
+    @Test fun `the people icon tells the chosen name as its state`() {
+        show(people = menu())
+        rule.onNodeWithTag("calendar-people").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Spoken 1"))
+    }
+
+    @Test fun `the people panel lists the tour entries first, then the providers in order, the chosen one selected`() {
+        show(people = menu())
+        openPeople()
+        val tops = listOf("tours-mine", "tours-g2", "provider-p1", "provider-p2", "provider-p3").map { top(it) }
+        assertTrue("rows go down in order: $tops", tops.zipWithNext().all { (a, b) -> a < b })
+        rule.onNodeWithTag("provider-p1").assertIsSelected()
+        for (t in listOf("tours-mine", "tours-g2", "provider-p2", "provider-p3")) rule.onNodeWithTag(t).assertIsNotSelected()
+    }
+
+    @Test fun `each person row shows its role icon`() {
+        show(people = menu())
+        openPeople()
+        for ((row, role) in listOf("tours-mine" to "receptionist", "provider-p1" to "trainer", "provider-p2" to "consultant")) {
+            rule.onNode(hasTestTag("role-icon-$role") and hasAnyAncestor(hasTestTag(row)), useUnmergedTree = true).assertExists()
+        }
+    }
+
+    @Test fun `choosing a person picks its tag and closes the panel`() {
+        show(people = menu())
+        openPeople()
+        rule.onNodeWithTag("provider-p3").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("provider-p3"), pickedPeople)
+        assertEquals(emptyList<CalendarView>(), picked)
+        rule.onAllNodesWithTag("calendar-people-panel").assertCountEquals(0)
+    }
+
+    @Test fun `a long people list scrolls in a panel at most 60 percent of the window tall and opens with the chosen row in view`() {
+        show(people = menu(30, chosen = "provider-p30"))
+        openPeople()
+        val h = with(rule.density) { rule.onNodeWithTag("calendar-people-panel").fetchSemanticsNode().size.height.toDp().value }
+        assertTrue("panel height $h dp", h <= 0.6f * 800f + 1f)
+        rule.onNodeWithTag("provider-p30").assertIsDisplayed()
+    }
+
+    @Test fun `with motion on a second tap while the people panel opens picks nothing`() {
+        show(motion = true, people = menu())
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("calendar-people").performClick()
+        repeat(10) {
+            rule.mainClock.advanceTimeByFrame()
+            if (rule.onAllNodesWithTag("calendar-people-panel").fetchSemanticsNodes().isNotEmpty()) return@repeat
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag("calendar-people-panel").performTouchInput { click(Offset(24.dp.toPx(), 24.dp.toPx())) }
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(emptyList<String>(), pickedPeople)
+        rule.onAllNodesWithTag("calendar-people-panel").assertCountEquals(0)
+    }
+
+    @Test fun `the closing panel keeps its own rows`() {
+        show(motion = true, people = menu())
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("calendar-view-week").performClick()
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag("calendar-people").performClick()
+        repeat(5) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.onAllNodes(hasTestTag("provider-p1") and hasAnyAncestor(hasTestTag("calendar-view-panel")), useUnmergedTree = true).assertCountEquals(0)
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.onNodeWithTag("calendar-people-panel").assertExists()
+    }
 }
