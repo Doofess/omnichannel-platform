@@ -1,33 +1,15 @@
 package dev.omni.pilot.appointments.staff
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.AppointmentType
 import dev.omni.pilot.api.model.AppointmentTypeKind
 import dev.omni.pilot.api.model.Provider
+import dev.omni.pilot.calendar.PeopleMenu
+import dev.omni.pilot.calendar.PersonEntry
 import dev.omni.pilot.staff.StaffPowers
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
-import dev.omni.pilot.ui.theme.LocalOmniColors
 
 internal fun Provider.hasProfile(kind: String, branchId: String? = null): Boolean =
     provider_profiles.any { it.enabled && it.kind.value == kind && (branchId == null || it.branch_id == branchId) }
@@ -90,67 +72,25 @@ private fun byProvider(providerKind: String) =
     if (providerKind == "consultant") AppointmentTypeKind.CONSULTANT_MEETING else AppointmentTypeKind.TRAINER_SESSION
 
 /**
- * A row of chips: first the tour entries (My tours, then the other receptionists, each with a diamond and the word "Tour"
- * in its accessible name), then one provider chip per choice. Nothing for a locked role or no choice at all.
- * Tags: `provider-picker`, `provider-<id>`, `tours-<key>` (`tours-mine` for My tours).
+ * The people menu of the staff calendar (S32, D537): the tour entries first (My tours, then the other receptionists), then
+ * one entry per provider choice, the one on show chosen. Null for a locked role or when there is no entry at all. A tour
+ * entry's spoken name carries the word "Tour"; its role icon is the receptionist's. Tags: `tours-<key>` (`tours-mine` for My
+ * tours), `provider-<id>`; picking a tag goes to [onTours] (the key) or [onProvider] (the id).
  */
 @Composable
-fun ProviderPicker(
-    providers: List<Provider>,
-    providerId: String?,
-    onChange: (String) -> Unit,
-    locked: Boolean,
-    modifier: Modifier = Modifier,
-    tourEntries: List<TourEntry> = emptyList(),
-    tourKey: String? = null,
-    onTours: (String) -> Unit = {},
-) {
-    if (locked || (providers.isEmpty() && tourEntries.isEmpty())) return
-    val c = LocalOmniColors.current
-    val label = str(K.APPOINTMENTS_PROVIDER_PICKER)
-    Row(
-        modifier.horizontalScroll(rememberScrollState()).semantics { contentDescription = label }.testTag("provider-picker"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        for (e in tourEntries) {
-            val on = e.key == tourKey
-            val name = if (e.key == MY_TOURS_KEY) str(K.TOURS_MINE) else e.name
-            val described = str(K.TOURS_LABEL) + ", " + name
-            Surface(
-                modifier = Modifier.defaultMinSize(minWidth = 72.dp, minHeight = 48.dp)
-                    .selectable(selected = on, role = Role.Button, onClick = { onTours(e.key) })
-                    .semantics { contentDescription = described }
-                    .testTag("tours-${e.key}"),
-                shape = RoundedCornerShape(24.dp),
-                color = if (on) c.accent else c.bg,
-                border = BorderStroke(2.dp, if (on) c.text else c.border),
-            ) {
-                Text(
-                    (if (on) "✓ " else "") + (if (e.key == MY_TOURS_KEY) name else str(K.TOURS_LABEL) + " · " + name),
-                    color = if (on) c.onAccent else c.text,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                )
-            }
-        }
-        for (p in providers) {
-            val on = tourKey == null && p.id == providerId
-            Surface(
-                modifier = Modifier.defaultMinSize(minWidth = 72.dp, minHeight = 48.dp)
-                    .selectable(selected = on, role = Role.Button, onClick = { onChange(p.id) })
-                    .testTag("provider-${p.id}"),
-                shape = RoundedCornerShape(24.dp),
-                color = if (on) c.accent else c.bg,
-                border = BorderStroke(2.dp, if (on) c.text else c.border),
-            ) {
-                Text(
-                    (if (on) "✓ " else "") + p.display_name,
-                    color = if (on) c.onAccent else c.text,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                )
-            }
-        }
+fun peopleMenu(state: StaffCalendarState, onProvider: (String) -> Unit, onTours: (String) -> Unit): PeopleMenu? {
+    if (state.locked) return null
+    val mine = str(K.TOURS_MINE)
+    val tour = str(K.TOURS_LABEL)
+    val entries = state.tourEntries.map { e ->
+        val name = if (e.key == MY_TOURS_KEY) mine else tour + " · " + e.name
+        PersonEntry("tours-${e.key}", name, tour + ", " + (if (e.key == MY_TOURS_KEY) mine else e.name), "receptionist", true)
+    } + state.providers.map { p ->
+        PersonEntry("provider-${p.id}", p.display_name, p.display_name, if (p.hasProfile("trainer")) "trainer" else "consultant", false)
+    }
+    if (entries.isEmpty()) return null
+    val chosen = state.tourKey?.let { "tours-$it" } ?: state.provider?.id?.let { "provider-$it" }
+    return PeopleMenu(entries, chosen) { tag ->
+        if (tag.startsWith("tours-")) onTours(tag.removePrefix("tours-")) else onProvider(tag.removePrefix("provider-"))
     }
 }

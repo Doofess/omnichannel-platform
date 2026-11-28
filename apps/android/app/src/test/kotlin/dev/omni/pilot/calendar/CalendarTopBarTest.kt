@@ -40,8 +40,33 @@ class CalendarTopBarTest {
         selected: LocalDate = today,
         withToday: Boolean = false,
         lang: Lang = Lang.he,
+        people: PeopleMenu? = null,
     ) = rule.setOmni(lang) {
-        CalendarTopBar(view, selected, onView = { picked += it }, onToday = if (withToday) ({ todays++ }) else null)
+        CalendarTopBar(view, selected, onView = { picked += it }, onToday = if (withToday) ({ todays++ }) else null, people = people)
+    }
+
+    private fun menu(chosen: String? = "provider-p1") = PeopleMenu(
+        listOf(PersonEntry("provider-p1", "Noa Levi", "Noa Levi", "trainer", false), PersonEntry("provider-p2", "Dana", "Dana", "consultant", false)),
+        chosen,
+        onPick = {},
+    )
+
+    @Test fun `the chosen person's name shows as a line under the title`() {
+        show(people = menu())
+        rule.onNodeWithTag("calendar-person").assertTextEquals("Noa Levi")
+        val t = rule.onNodeWithTag("calendar-title").fetchSemanticsNode()
+        val p = rule.onNodeWithTag("calendar-person").fetchSemanticsNode()
+        assertTrue("line top ${p.positionOnScreen.y} title bottom ${t.positionOnScreen.y + t.size.height}", p.positionOnScreen.y >= t.positionOnScreen.y + t.size.height - 1f)
+    }
+
+    @Test fun `without a people menu there is no name line`() {
+        show()
+        rule.onAllNodesWithTag("calendar-person").assertCountEquals(0)
+    }
+
+    @Test fun `a menu with no chosen entry has no name line`() {
+        show(people = menu(chosen = null))
+        rule.onAllNodesWithTag("calendar-person").assertCountEquals(0)
     }
 
     private fun title() = rule.onNodeWithTag("calendar-title")

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -86,6 +87,7 @@ fun CalendarTopBar(
     onView: (CalendarView) -> Unit,
     onToday: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    people: PeopleMenu? = null,
 ) {
     val c = LocalOmniColors.current
     val todayWord = str(K.APPOINTMENTS_TODAY)
@@ -108,14 +110,28 @@ fun CalendarTopBar(
                 if (withIcon) {
                     TodayCalendarIcon(rememberTodayDay(), Modifier.testTag("title-icon"), tint = c.text, size = 28.dp)
                 }
-                Text(
-                    title,
-                    color = c.text,
-                    style = titleStyle,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).semantics { heading() }.testTag("calendar-title"),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        color = c.text,
+                        style = titleStyle,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().semantics { heading() }.testTag("calendar-title"),
+                    )
+                    // The person on show (S32, D537): the people menu's chosen entry, muted, under the title.
+                    val person = people?.entries?.firstOrNull { it.tag == people.chosen }
+                    if (person != null) {
+                        Text(
+                            person.name,
+                            color = c.muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth().testTag("calendar-person"),
+                        )
+                    }
+                }
             }
         }
         if (onToday != null) {
@@ -129,7 +145,7 @@ fun CalendarTopBar(
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { TodayMark(c.onAccentSoft) }
             }
         }
-        CalendarViewPill(view, onView)
+        CalendarViewPill(view, onView, people = people)
     }
 }
 
