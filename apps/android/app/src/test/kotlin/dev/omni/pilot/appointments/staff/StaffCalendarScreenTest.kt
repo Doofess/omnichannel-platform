@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
@@ -368,5 +369,54 @@ class StaffCalendarScreenTest {
         rule.onAllNodes(onNext).assertCountEquals(0)
         rule.onAllNodes(onCurrent).assertCountEquals(1)
         rule.onNodeWithTag("week-pager").performTouchInput { up() }
+    }
+
+    // ---- D533: the grids fill the screen
+
+    private fun edges(tag: String) = rule.onNodeWithTag(tag).getBoundsInRoot().let { it.left.value to it.right.value }
+
+    private fun showGrids(view: CalendarView) {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(availabilityJson(emptyList(), emptyList())))
+        fake.on("GET", "/branches/b1/calendar", page(emptyList()))
+        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), prefs)
+        runBlocking {
+            vm.start()
+            vm.select(monday)
+            vm.setView(view)
+        }
+        rule.setOmni { StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> }) }
+    }
+
+    @Test fun `the week grid runs from edge to edge and ends at the bottom of the screen`() {
+        showGrids(CalendarView.week)
+        rule.waitUntil(5_000) { exists("week-grid") }
+        assertEquals(0f to 400f, edges("week-pager"))
+        assertEquals(800f, rule.onNodeWithTag("week-pager").getBoundsInRoot().bottom.value, 0.5f)
+    }
+
+    @Test fun `the month grid runs from edge to edge`() {
+        showGrids(CalendarView.month)
+        rule.waitUntil(5_000) { exists("month-grid") }
+        assertEquals(0f to 400f, edges("month-pager"))
+    }
+
+    @Test fun `the day timeline runs from edge to edge`() {
+        showGrids(CalendarView.day)
+        rule.waitUntil(5_000) { exists("day-timeline") }
+        assertEquals(0f to 400f, edges("day-pager"))
+    }
+
+    @Test fun `the Day view's week strip keeps the page margins`() {
+        showGrids(CalendarView.day)
+        rule.waitUntil(5_000) { exists("day-timeline") }
+        assertEquals(16f to 384f, edges("strip-pager"))
+    }
+
+    @Test fun `the top row keeps its 16 dp margins`() {
+        showGrids(CalendarView.week)
+        rule.waitUntil(5_000) { exists("week-grid") }
+        assertEquals(16f, rule.onNodeWithTag("calendar-view-menu").getBoundsInRoot().left.value, 0.5f)
     }
 }

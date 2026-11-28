@@ -10,6 +10,9 @@ export type ThemeColors = {
   border: string;
   accent: string;
   onAccent: string;
+  /** The soft tone every yellow button fills with (D533), under [onAccentSoft] text; marks keep [accent]. */
+  accentSoft: string;
+  onAccentSoft: string;
   danger: string;
   success: string;
   glassTint: string;
@@ -33,6 +36,8 @@ export const tokens: Record<ThemeName, ThemeColors> = {
     border: '#E3E3E0',
     accent: '#FFC800',
     onAccent: '#111111',
+    accentSoft: '#FFE48A',
+    onAccentSoft: '#111111',
     danger: '#B42318',
     success: '#067647',
     glassTint: 'rgba(255,255,255,0.72)',
@@ -52,6 +57,8 @@ export const tokens: Record<ThemeName, ThemeColors> = {
     border: '#3D3D3D',
     accent: '#FFC800',
     onAccent: '#111111',
+    accentSoft: '#4A3D00',
+    onAccentSoft: '#FFE48A',
     danger: '#FF7A8A',
     success: '#47CD89',
     glassTint: 'rgba(31,31,31,0.72)',
@@ -67,11 +74,12 @@ export const tokens: Record<ThemeName, ThemeColors> = {
 
 export type Brand = 'gymbro' | 'golds';
 
-// D452: the GymBro default look is today's greys with a black (dark mode: near-white) accent in place of yellow.
+// D452: the GymBro default look is today's greys with a black (dark mode: near-white) accent in place of yellow, and
+// grey soft-tone buttons (D533).
 export const brandTokens: Record<Brand, Record<ThemeName, ThemeColors>> = {
   golds: tokens,
   gymbro: {
-    light: { ...tokens.light, accent: '#111111', onAccent: '#FFFFFF' },
-    dark: { ...tokens.dark, accent: '#F5F5F5', onAccent: '#111111' },
+    light: { ...tokens.light, accent: '#111111', onAccent: '#FFFFFF', accentSoft: '#CCCCC8', onAccentSoft: '#111111' },
+    dark: { ...tokens.dark, accent: '#F5F5F5', onAccent: '#111111', accentSoft: '#575757', onAccentSoft: '#F5F5F5' },
   },
 };

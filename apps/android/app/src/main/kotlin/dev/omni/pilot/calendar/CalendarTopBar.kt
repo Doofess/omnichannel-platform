@@ -84,7 +84,7 @@ fun calendarTitle(view: CalendarView, selected: LocalDate): String {
  * The top row of the staff calendar and a member's appointments (D423, with the swipes of D422): the Appointments icon
  * (D437, decoration, tag `title-icon`; left out when the title would otherwise not fit its two lines) and the month on show as a
  * big bold title on the leading side (a heading for a screen reader, tag `calendar-title`), then, 8 dp apart at the other
- * end, the round 48 dp Today button when [onToday] is given (the accent fill with `onAccent` content, D418: a calendar mark
+ * end, the round 48 dp Today button when [onToday] is given (a button: the soft tone with `onAccentSoft` content, as the arrows, D418 and D533; a calendar mark
  * holding today's day of the month; tag `calendar-today`) and the round neutral view-menu button (a mark of six dots in a
  * rounded square; tag `calendar-view-menu`) that opens Day, Week, Month and List. The menu items keep the tags
  * `calendar-view-<view>` and mark the view on show with a check mark and `selected` semantics.
@@ -135,10 +135,10 @@ fun CalendarTopBar(
                 onClick = onToday,
                 modifier = Modifier.size(48.dp).semantics { contentDescription = todayWord }.testTag("calendar-today"),
                 shape = CircleShape,
-                color = c.accent,
-                contentColor = c.onAccent,
+                color = c.accentSoft,
+                contentColor = c.onAccentSoft,
             ) {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { TodayMark(c.onAccent) }
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { TodayMark(c.onAccentSoft) }
             }
         }
         Box {

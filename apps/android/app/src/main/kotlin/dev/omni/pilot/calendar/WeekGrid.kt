@@ -120,7 +120,7 @@ fun WeekGrid(
         if (hiddenBefore > 0) {
             Text(
                 str(K.APPOINTMENTS_HIDDEN_BEFORE, "n" to hiddenBefore),
-                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("week-hidden-before"),
+                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp).testTag("week-hidden-before"),
             )
         }
         // The heading is one table row of 0.5 dp bordered cells, the empty corner over the hour gutter and one cell over each day
@@ -166,7 +166,9 @@ fun WeekGrid(
                             style = TextStyle(textDirection = TextDirection.Ltr, textAlign = TextAlign.Center),
                             modifier = Modifier
                                 .offset(y = if (h == START_HOUR) 0.dp else ((h - START_HOUR) * pxPerHour).dp - 7.dp)
-                                .width(HOUR_COLUMN - 4.dp),
+                                // 4 dp from the screen edge, now that the grid runs to it (D533), inside the old 28 dp box.
+                                .padding(start = 4.dp)
+                                .width(HOUR_COLUMN - 8.dp),
                         )
                     }
                 }
@@ -220,7 +222,7 @@ fun WeekGrid(
         if (hiddenAfter > 0) {
             Text(
                 str(K.APPOINTMENTS_HIDDEN_AFTER, "n" to hiddenAfter),
-                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("week-hidden-after"),
+                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp).testTag("week-hidden-after"),
             )
         }
     }

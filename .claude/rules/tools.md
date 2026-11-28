@@ -2,7 +2,7 @@
 
 This project's plugins are switched on in `.claude/settings.json`; the user level holds only the workflow core. Use each one where it applies, and tell workers the same.
 
-- **frontend-design**: load its skill before any styling or layout change in `apps/desktop` (React DOM, CSS) or `apps/android` (Compose). It decides the look, within D143/D144 (white, black and yellow; yellow is never text on white).
+- **frontend-design**: load its skill before any styling or layout change in `apps/desktop` (React DOM, CSS) or `apps/android` (Compose). It decides the look, within D143/D144 (white, black and yellow; yellow is never text on white) and, on Android, D534 (today's Android flagship apps, not iOS patterns).
 - **context7**: before relying on a library API that may be newer than mid-2026 or whose signature you are not sure of (Jetpack Compose, Robolectric, OkHttp, Hono, Drizzle, Zod, electron-vite, Vitest, the Supabase CLI), query its docs (`resolve-library-id`, then `query-docs`) instead of guessing. Verify against the installed version in the lockfile or Gradle catalog.
 - **LSP**: `.kt` (kotlin-lsp), `.ts`/`.tsx`/`.mjs` (ts-native-lsp, the repo's TypeScript 7) and `.sql` (pg-lsp, against the local stack). Prefer goToDefinition, findReferences, hover and workspaceSymbol to grep for code navigation. Read the diagnostics reported after an edit. Avoid documentSymbol on very large files such as `packages/api-contract/src/openapi/manifest.ts`.
 - **security-guidance**: a passive hook on edits. When it warns, deal with the warning (injection, unsafe eval, secrets, unsafe deserialization) or say in the reply why it does not apply; never silently dismiss it.

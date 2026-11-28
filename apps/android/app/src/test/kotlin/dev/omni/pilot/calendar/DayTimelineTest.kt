@@ -75,6 +75,17 @@ class DayTimelineTest {
         rule.onNodeWithText(hebrew(K.APPOINTMENTS_HIDDEN_AFTER, "n" to 1)).assertExists()
     }
 
+    @Test fun `the hidden lines keep the page margin now that the timeline runs edge to edge`() {
+        val early = appointment("e1", startsAt = "2026-11-02T03:00:00Z", endsAt = "2026-11-02T03:30:00Z")
+        val late = appointment("l1", startsAt = "2026-11-02T21:30:00Z", endsAt = "2026-11-02T22:00:00Z")
+        rule.setOmni {
+            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, listOf(early, late), emptyList(), onAppointment = {}, onFree = null, viewer = ActingRole.manager) }
+        }
+        // Hebrew: each line starts at the right edge of the 400 dp screen.
+        assertEquals(384f, rule.onNodeWithTag("hidden-before").getBoundsInRoot().right.value, 0.5f)
+        assertEquals(384f, rule.onNodeWithTag("hidden-after").getBoundsInRoot().right.value, 0.5f)
+    }
+
     @Test fun `tapping free time calls onFree`() {
         val window = free("2026-11-02T08:00:00Z", "2026-11-02T09:00:00Z")
         var tapped: FreeWindow? = null

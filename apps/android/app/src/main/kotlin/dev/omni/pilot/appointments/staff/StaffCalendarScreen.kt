@@ -59,7 +59,9 @@ import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.contentBottomPadding
-import dev.omni.pilot.ui.glass.GlassFab
+import dev.omni.pilot.ui.AddFab
+import dev.omni.pilot.calendar.MonthLabel
+import androidx.compose.ui.unit.DpSize
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
 import java.time.LocalDate
@@ -117,8 +119,11 @@ fun StaffCalendarScreen(
 
     val underBar = LocalBottomInset.current > 0.dp
     val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
+    // The floating plus shows on a bookable tour calendar, or with a provider picked by someone who may book; the month
+    // keeps its corner clear only while it shows.
+    val addShown = if (state.tourKey != null) state.tourBookable else state.provider != null && state.canBook
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("staff-calendar")) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val today = JerusalemTime.today()
             val away = todayIsAway(state.view, state.selected, today)
             CalendarTopBar(
@@ -126,7 +131,7 @@ fun StaffCalendarScreen(
                 selected = state.selected,
                 onView = { v -> scope.launch { vm.setView(v) } },
                 onToday = if (away) ({ scope.launch { vm.select(today) } }) else null,
-                modifier = Modifier.padding(top = 24.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
             )
             ProviderPicker(
                 providers = state.providers,
@@ -136,33 +141,33 @@ fun StaffCalendarScreen(
                 tourEntries = state.tourEntries,
                 tourKey = state.tourKey,
                 onTours = { key -> scope.launch { vm.setTours(key) } },
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
             state.error?.let { ref ->
-                Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("calendar-error"))
+                Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.padding(horizontal = 16.dp).testTag("calendar-error"))
             }
             if (state.ready) {
-                val body = Modifier.weight(1f).padding(bottom = contentBottomPadding(8.dp))
+                // The lists keep the page's margins; the Day, Week and Month grids fill the width and end at the bar (D533).
+                val body = Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = contentBottomPadding(8.dp))
+                val grid = Modifier.weight(1f).padding(bottom = contentBottomPadding(0.dp))
                 when (state.view) {
-                    CalendarView.day -> DayBody(vm, state, scope, onOpen, onBook, body, onOpenTour)
-                    CalendarView.week -> WeekBody(vm, state, scope, onOpen, body, onOpenTour, onBook, onBookTour)
-                    CalendarView.month -> MonthBody(vm, state, scope, body)
+                    CalendarView.day -> DayBody(vm, state, scope, onOpen, onBook, grid, onOpenTour)
+                    CalendarView.week -> WeekBody(vm, state, scope, onOpen, grid, onOpenTour, onBook, onBookTour)
+                    CalendarView.month -> MonthBody(vm, state, scope, grid, addShown)
                     CalendarView.list -> if (state.tourKey != null) TourListBody(state, onOpenTour, body) else ListBody(vm, state, scope, onOpen, body)
                 }
             }
         }
-        val provider = state.provider
         // A success note is drawn over the bottom of the page for four seconds: the button rises above it.
         val noteHeight = with(LocalDensity.current) { Feedback.heightPx.collectAsState().value.toDp() }
-        if (state.tourKey != null) {
-            if (state.tourBookable) {
-                GlassFab(
-                    onClick = { onBookTour(state.selected, state.tourKey.takeIf { it != MY_TOURS_KEY }) },
-                    contentDescription = str(K.TOURS_NEW),
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-tour"),
-                )
-            }
-        } else if (provider != null && state.canBook) {
-            GlassFab(
+        if (addShown && state.tourKey != null) {
+            AddFab(
+                onClick = { onBookTour(state.selected, state.tourKey.takeIf { it != MY_TOURS_KEY }) },
+                contentDescription = str(K.TOURS_NEW),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-tour"),
+            )
+        } else if (addShown) {
+            AddFab(
                 onClick = { onBook(state.selected, null, null) },
                 contentDescription = str(K.APPOINTMENTS_ADD_BOOKING),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-booking"),
@@ -194,6 +199,8 @@ private fun DayBody(
             prevLabel = str(K.APPOINTMENTS_PREV_WEEK), nextLabel = str(K.APPOINTMENTS_NEXT_WEEK),
             onShow = { start -> scope.launch { vm.select(carryInto(selected, start, ChronoUnit.WEEKS)) } },
             testTag = "strip-pager",
+            // The strip of day cards keeps the page margins; only the timeline under it runs edge to edge (D533).
+            modifier = Modifier.padding(horizontal = 16.dp),
         ) { start -> WeekStrip(JerusalemTime.weekOf(start), selected, onSelect = { d -> scope.launch { vm.select(d) } }) }
         PeriodPager(
             period = selected, unit = ChronoUnit.DAYS, vertical = false,
@@ -264,7 +271,7 @@ private fun WeekBody(
 }
 
 @Composable
-private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, modifier: Modifier) {
+private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, modifier: Modifier, addShown: Boolean) {
     val selected = state.selected
     val first = selected.withDayOfMonth(1)
     PeriodPager(
@@ -278,6 +285,8 @@ private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, sco
             onDay = { d -> scope.launch { vm.openDay(d) } },
             modifier = Modifier.fillMaxSize(),
             tours = state.tours,
+            label = MonthLabel.FirstName,
+            endReserve = if (addShown) DpSize(72.dp, 72.dp) else DpSize.Zero,
         )
     }
 }

@@ -48,7 +48,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S18 | Customer-service number opens a WhatsApp chat | built (D531, plan `2026-11-27-customer-service-whatsapp.md`): a green WhatsApp button with the same words and number on both apps' branch page, the branch's own button says "Message the branch", and a member's side menu opens the same chat; the hand check waits for the end of the file |
 | S19 | Manager's appointment detail screen: rework; "session 7 of 48" instead of "from a package" | built (D532): the detail in grouped sections in both apps, the colour as a dot on the title row, staff see "אימון 7 מתוך 48 בחבילה" with the package's usage and expiry, numbered in booking order |
 | S20 | Research world-leading examples for every UX item; is Figma worth it | standing rule; Figma: not now (see the answer below) |
-| S21 | Weekly and monthly grids fill the screen down to the bottom, plus button over the grid; monthly view revamped | open |
+| S21 | Weekly and monthly grids fill the screen down to the bottom, plus button over the grid; monthly view revamped | built (D533) |
 | S22 | Home: "new tour" becomes "new appointment" | built (D530, part B of `2026-11-27-activity-and-side-menu.md`): one New appointment card on Home for everyone who can book ("Book with {trainer}" for a member), one desk button on Windows, Tour last in the type list; the hand check waits for the end of the file |
 | S23 | Booking screen's "החלפה" becomes a round yellow pencil | built with S01 (D496) |
 | S24 | Monthly view, other views, then Android back returns to the first view | open |
@@ -64,6 +64,8 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S34 | Notifications move into home; requests return to the bottom bar | built (D529): requests and notifications merge into one Activity tab (the user's answer) in both apps; Home has no bell and no requests section |
 | S35 | Hamburger side menu instead of the bottom bar | built (D528): a bar of three plus a side menu from the start edge with Branch and Settings, opened by a menu button on each tab root |
 | S36 | Branch page title: name and address, chain logo on the other side | open |
+| Q1 | D508: first and last name as separate fields, in both languages (user, 2026-11-24) | queued |
+| Q2 | Research: the style and design of today's Android flagship apps for the Kotlin app, with the user's reference pictures (D534; user's message, 2026-11-27) | queued, after Q1 |
 
 Figma (S20): not worth it now. Its MCP produces React and Tailwind rather than Compose, the look is already kept as tokens in code on both apps, and the Gold and GymBro themes live there. The free Starter plan with Google's Material 3 kit is enough for sketching a screen. Revisit when a designer joins.
 

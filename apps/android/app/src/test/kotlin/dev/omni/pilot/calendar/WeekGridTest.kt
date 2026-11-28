@@ -161,6 +161,26 @@ class WeekGridTest {
         assertTrue(bounds("week-hidden-before").bottom.value <= bounds("week-col-${ahead[2]}").top.value + 0.5f)
     }
 
+    @Test fun `the hidden lines keep the page margin now that the grid runs edge to edge`() {
+        val early = appointment("e1", startsAt = instant(ahead[2], 4), endsAt = instant(ahead[2], 5))
+        val late = appointment("l1", startsAt = instant(ahead[2], 23), endsAt = instant(ahead[3], 0))
+        showHebrew(ahead, listOf(early, late))
+        // Hebrew: each line starts at the right edge of the 400 dp screen.
+        assertEquals(384f, bounds("week-hidden-before").right.value, 0.5f)
+        assertEquals(384f, bounds("week-hidden-after").right.value, 0.5f)
+    }
+
+    @Test fun `an hour label keeps its old 28 dp box, 4 dp in from the screen edge`() {
+        show(ahead)
+        val label = rule.onNode(
+            androidx.compose.ui.test.hasText("07") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("week-hours")),
+            useUnmergedTree = true,
+        ).getBoundsInRoot()
+        // English: the gutter is on the left, from 0 to 32 dp.
+        assertEquals(4f, label.left.value, 0.5f)
+        assertEquals(28f, label.right.value, 0.5f)
+    }
+
     @Test fun `a heading cell still opens its day`() {
         val opened = mutableListOf<LocalDate>()
         showHebrew(ahead, onDay = { opened += it })

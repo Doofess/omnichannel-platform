@@ -101,7 +101,7 @@ fun DayTimeline(
         if (layout.hiddenBefore > 0) {
             Text(
                 str(K.APPOINTMENTS_HIDDEN_BEFORE, "n" to layout.hiddenBefore),
-                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hidden-before"),
+                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp).testTag("hidden-before"),
             )
         }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("day-timeline")) {
@@ -114,7 +114,8 @@ fun DayTimeline(
                         color = c.muted,
                         style = TextStyle(textDirection = TextDirection.Ltr, textAlign = TextAlign.Center),
                         fontSize = 12.sp,
-                        modifier = Modifier.offset(y = top - 9.dp).width(LABEL_WIDTH),
+                        // 4 dp from the screen edge, now that the grid runs to it (D533).
+                        modifier = Modifier.offset(y = top - 9.dp).padding(start = 4.dp).width(LABEL_WIDTH - 4.dp),
                     )
                 }
                 BoxWithConstraints(Modifier.padding(start = LABEL_WIDTH).fillMaxSize().testTag("day-track")) {
@@ -141,7 +142,7 @@ fun DayTimeline(
         if (layout.hiddenAfter > 0) {
             Text(
                 str(K.APPOINTMENTS_HIDDEN_AFTER, "n" to layout.hiddenAfter),
-                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("hidden-after"),
+                color = c.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp).testTag("hidden-after"),
             )
         }
     }

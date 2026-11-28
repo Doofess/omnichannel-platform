@@ -51,11 +51,18 @@ class TokensTest {
         }
     }
 
-    @Test fun `the GymBro tokens change only the accent pair`() {
+    @Test fun `the soft tone of the buttons mirrors client-core (D533)`() {
+        assertEquals(Color(0xFFFFE48A), Tokens.light.accentSoft); assertEquals(Color(0xFF111111), Tokens.light.onAccentSoft)
+        assertEquals(Color(0xFF4A3D00), Tokens.dark.accentSoft); assertEquals(Color(0xFFFFE48A), Tokens.dark.onAccentSoft)
+        assertEquals(Color(0xFFCCCCC8), Tokens.gymbroLight.accentSoft); assertEquals(Color(0xFF111111), Tokens.gymbroLight.onAccentSoft)
+        assertEquals(Color(0xFF575757), Tokens.gymbroDark.accentSoft); assertEquals(Color(0xFFF5F5F5), Tokens.gymbroDark.onAccentSoft)
+    }
+
+    @Test fun `the GymBro tokens change only the accent pair and the soft pair`() {
         assertEquals(Color(0xFF111111), Tokens.gymbroLight.accent); assertEquals(Color(0xFFFFFFFF), Tokens.gymbroLight.onAccent)
         assertEquals(Color(0xFFF5F5F5), Tokens.gymbroDark.accent); assertEquals(Color(0xFF111111), Tokens.gymbroDark.onAccent)
-        assertEquals(Tokens.light, Tokens.gymbroLight.copy(accent = Tokens.light.accent, onAccent = Tokens.light.onAccent))
-        assertEquals(Tokens.dark, Tokens.gymbroDark.copy(accent = Tokens.dark.accent, onAccent = Tokens.dark.onAccent))
+        assertEquals(Tokens.light, Tokens.gymbroLight.copy(accent = Tokens.light.accent, onAccent = Tokens.light.onAccent, accentSoft = Tokens.light.accentSoft, onAccentSoft = Tokens.light.onAccentSoft))
+        assertEquals(Tokens.dark, Tokens.gymbroDark.copy(accent = Tokens.dark.accent, onAccent = Tokens.dark.onAccent, accentSoft = Tokens.dark.accentSoft, onAccentSoft = Tokens.dark.onAccentSoft))
         assertEquals(Tokens.light, Tokens.colors(Brand.golds, false)); assertEquals(Tokens.dark, Tokens.colors(Brand.golds, true))
         assertEquals(Tokens.gymbroLight, Tokens.colors(Brand.gymbro, false)); assertEquals(Tokens.gymbroDark, Tokens.colors(Brand.gymbro, true))
     }

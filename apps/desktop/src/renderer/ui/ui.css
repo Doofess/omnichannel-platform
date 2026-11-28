@@ -23,8 +23,8 @@ svg[data-mirror='rtl']:dir(rtl) {
   transform: scale(0.97);
 }
 .btn-primary {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--accent-soft);
+  color: var(--on-accent-soft);
 }
 .btn-primary:focus-visible {
   outline-color: var(--text);
@@ -67,7 +67,7 @@ svg[data-mirror='rtl']:dir(rtl) {
     background: color-mix(in oklch, var(--danger), var(--text) 12%);
   }
   .btn-primary:hover:not(:disabled) {
-    background: color-mix(in oklch, var(--accent), black 10%);
+    background: color-mix(in oklch, var(--accent-soft), var(--on-accent-soft) 8%);
   }
   .btn-whatsapp:hover:not(:disabled) {
     background: color-mix(in oklch, var(--whatsapp-green), black 10%);
