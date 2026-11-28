@@ -372,6 +372,44 @@ class TabStackNavigationTest {
         assertTrue("the list that was opening is gone", !exists("members"))
     }
 
+    // D535: the calendar takes Back to its first view only once it has settled. During a page change Back belongs to the
+    // change: it leaves a page that is opening, and does nothing while the calendar comes back.
+    @Test fun `system Back while an appointment opens from the calendar leaves the appointment and keeps the view`() {
+        staff("manager")
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.waitUntil(5_000) { exists("calendar-view-list") }
+        rule.onNodeWithTag("calendar-view-list").performClick()
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        openAndBackAtOnce("appt-row-a1", backs = 1)
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        assertTrue("the appointment that was opening is gone", !exists("appointment-detail"))
+        assertTrue("the calendar still shows the list", exists("appt-row-a1"))
+    }
+
+    @Test fun `a second system Back while the calendar comes back from an appointment does nothing`() {
+        staff("manager")
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.waitUntil(5_000) { exists("calendar-view-list") }
+        rule.onNodeWithTag("calendar-view-list").performClick()
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        tap("appt-row-a1")
+        rule.waitUntil(5_000) { exists("appointment-detail") }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        repeat(3) { rule.mainClock.advanceTimeByFrame() } // a few frames into the return
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { exists("staff-calendar") && !exists("appointment-detail") }
+        assertTrue("the calendar still shows the list", exists("appt-row-a1"))
+    }
+
     @Test fun `system Back while another tab is still opening goes Home, as it does once the tab has settled`() {
         staff("manager")
         tab("appointments")

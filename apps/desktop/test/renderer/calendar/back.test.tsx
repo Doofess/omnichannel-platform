@@ -128,6 +128,31 @@ describe('Back to the first view (D535)', () => {
     expect(root(host).dataset.selectedDay).toBe('2026-10-19');
   });
 
+  it('Alt+Left still goes back while the provider picker has focus, but not from a text field', async () => {
+    serve([]);
+    remember('month');
+    const host = mount();
+    await flush();
+    await openDayFromMonth(host, '2026-10-20');
+    const picker = host.querySelector<HTMLSelectElement>('[data-testid="provider-filter"]')!;
+    picker.focus();
+    const fromPicker = altLeft();
+    await act(async () => void picker.dispatchEvent(fromPicker));
+    await flush();
+    expect(fromPicker.defaultPrevented).toBe(true);
+    expect(root(host).dataset.calView).toBe('month');
+    // A text field keeps Alt+Left for itself.
+    await openDayFromMonth(host, '2026-10-21');
+    const field = document.createElement('input');
+    host.appendChild(field);
+    field.focus();
+    const fromField = altLeft();
+    await act(async () => void field.dispatchEvent(fromField));
+    await flush();
+    expect(fromField.defaultPrevented).toBe(false);
+    expect(root(host).dataset.calView).toBe('day');
+  });
+
   it('on the first view Alt+Left and the mouse button are left alone', async () => {
     serve([]);
     remember('week');

@@ -1115,6 +1115,8 @@ Consequences (Claude analysis, not user decisions): D118 + D119 put real member 
 - Calendar Back (S24; D535; 2026-11-28; plan `docs/superpowers/plans/2026-11-28-calendar-back.md`; the research is `docs/research/SLICE_2_UX_RESEARCH.md` section S24). Claude's rulings, to confirm:
   1. Back keeps the day now selected, and the period follows it, not the day the first view showed.
   2. A day opened from the week or month is a step like a view chosen from the menu. Several changes still take one Back to return.
-  3. The first view is saved with the tab's state. After switching tabs and coming back, Back still returns to it once. After the system ends the app's process, Back simply leaves.
+  3. The first view is saved with the tab's state, so it outlasts a tab switch, a rotation and the system ending the app's process: Back returns to it while another view is on show. A day opened in the staff calendar is not saved, so after the process ends the staff calendar comes back on its remembered view.
   4. The side menu takes Back first, as will a later view menu or search (S31, S33).
-  5. On Windows, a calendar opened on an appointment starts on that day. Alt+Left after a view change returns to that day and keeps the remembered view as it was. Alt+Left is the same in Hebrew and English, as in Windows itself.
+  5. On Windows, a calendar opened on an appointment starts on the Day view of that appointment. Alt+Left after a view change returns to the Day view, on the day now selected (ruling 1), and keeps the remembered view as it was. Alt+Left is the same in Hebrew and English, as in Windows itself.
+  6. The phone calendar takes Back only once its page has settled. While pages change, Back belongs to the change (the rule in `shell/Tabs.kt`): it leaves a page that is opening, and a second Back while the calendar comes back does nothing.
+  7. On Windows, Alt+Left and the Back key work while the provider picker has focus, as focus stays there after a pick. A text field keeps them, and the plain arrows and T still belong to the picker.

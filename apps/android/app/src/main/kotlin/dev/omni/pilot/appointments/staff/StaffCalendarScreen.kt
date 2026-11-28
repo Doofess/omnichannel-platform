@@ -66,6 +66,9 @@ import dev.omni.pilot.ui.contentBottomPadding
 import dev.omni.pilot.ui.AddFab
 import dev.omni.pilot.calendar.MonthLabel
 import androidx.compose.ui.unit.DpSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
 import java.time.LocalDate
@@ -123,7 +126,9 @@ fun StaffCalendarScreen(
     // D535: the view on show when the screen first showed its loaded view; Back returns straight to it while another view shows.
     var firstView by rememberSaveable { mutableStateOf<CalendarView?>(null) }
     LaunchedEffect(state.ready) { if (state.ready && firstView == null) firstView = state.view }
-    BackHandler(enabled = firstView != null && state.view != firstView) {
+    // Only once the page has settled: while pages change, Back belongs to the change (shell/Tabs.kt).
+    val settled by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    BackHandler(enabled = settled == Lifecycle.State.RESUMED && firstView != null && state.view != firstView) {
         firstView?.let { first -> scope.launch { vm.setView(first) } }
     }
 

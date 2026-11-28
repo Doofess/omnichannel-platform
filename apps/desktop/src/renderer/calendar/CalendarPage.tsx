@@ -98,7 +98,7 @@ export function CalendarPage({
     remember(v);
   };
   // Back returns straight to the view the page opened on, on the day now selected (D535). A page opened on an
-  // appointment or tour started on its day, so Back shows that day again and leaves the remembered view as it is.
+  // appointment or tour started on the Day view, so Back shows the Day view again and leaves the remembered view as it is.
   const [first] = useState(() => ({ view, drilled }));
   const backToFirst = () => {
     if (view === first.view) return false;
@@ -161,12 +161,14 @@ export function CalendarPage({
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || inDialog(e.target)) return;
       const el = e.target;
-      if (el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      const typing = el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA'].includes(el.tagName));
+      // Back is taken from the provider picker too: focus stays on it after a pick.
       const altLeft = e.key === 'ArrowLeft' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
-      if (altLeft || e.key === 'BrowserBack') {
+      if (!typing && (altLeft || e.key === 'BrowserBack')) {
         if (backToFirst()) e.preventDefault();
         return;
       }
+      if (typing || (el instanceof HTMLElement && el.tagName === 'SELECT')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (view !== 'list' && e.key === forward) go(shift(day, 1));
       else if (view !== 'list' && e.key === back) go(shift(day, -1));

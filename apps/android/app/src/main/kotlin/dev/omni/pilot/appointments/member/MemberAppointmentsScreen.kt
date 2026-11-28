@@ -36,6 +36,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.AppointmentRow
 import dev.omni.pilot.appointments.CalendarView
@@ -114,7 +117,9 @@ fun MemberAppointmentsScreen(
     val loaded = stored is Stored.Value
     val viewNow by rememberUpdatedState(view)
     LaunchedEffect(loaded) { if (loaded && firstView == null) firstView = viewNow }
-    BackHandler(enabled = firstView != null && view != firstView) {
+    // Only once the page has settled: while pages change, Back belongs to the change (shell/Tabs.kt).
+    val settled by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    BackHandler(enabled = settled == Lifecycle.State.RESUMED && firstView != null && view != firstView) {
         firstView?.let { first ->
             drilled = null
             if (remembered != first) scope.launch { prefs.setCalendarView(ROLE, first) }
