@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import dev.omni.pilot.appointments.search.AppointmentSearchPage
+import dev.omni.pilot.appointments.search.AppointmentSearchViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -116,6 +118,8 @@ fun StaffCalendarScreen(
     modifier: Modifier = Modifier,
     onOpenTour: (String) -> Unit = {},
     onBookTour: (day: LocalDate, giver: String?) -> Unit = { _, _ -> },
+    /** The appointment search (S31): without it the pill has no search button. */
+    search: AppointmentSearchViewModel? = null,
 ) {
     val state by vm.state.collectAsState()
     val c = LocalOmniColors.current
@@ -131,6 +135,13 @@ fun StaffCalendarScreen(
     val settled by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     BackHandler(enabled = settled == Lifecycle.State.RESUMED && firstView != null && state.view != firstView) {
         firstView?.let { first -> scope.launch { vm.setView(first) } }
+    }
+
+    // S31: the search page over the calendar; its Back is composed after the one above, so it takes Back first and leaves the view as it was.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = searching && search != null) {
+        searching = false
+        search?.clear()
     }
 
     val underBar = LocalBottomInset.current > 0.dp
@@ -149,6 +160,7 @@ fun StaffCalendarScreen(
                 onToday = if (away) ({ scope.launch { vm.select(today) } }) else null,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 people = peopleMenu(state, vm::kindOf, { id -> scope.launch { vm.setProvider(id) } }, { key -> scope.launch { vm.setTours(key) } }),
+                onSearch = if (search != null) ({ searching = true }) else null,
             )
             state.error?.let { ref ->
                 Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.padding(horizontal = 16.dp).testTag("calendar-error"))
@@ -179,6 +191,12 @@ fun StaffCalendarScreen(
                 contentDescription = str(K.APPOINTMENTS_ADD_BOOKING),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-booking"),
             )
+        }
+        if (searching && search != null) {
+            AppointmentSearchPage(search, vm.role, onOpen = onOpen, onOpenTour = onOpenTour, onClose = {
+                searching = false
+                search.clear()
+            })
         }
     }
 }

@@ -220,4 +220,23 @@ class AppointmentEndpointsTest {
             "phones":{"customer_service":null,"whatsapp":null},"whatsapp_url":null,"background":null,"gallery":[],
             "hours":{"timezone":"Asia/Jerusalem","days":[]},"version":1}"""
     }
+
+    @Test fun `searchAppointments sends search, limit and cursor to appointment-search`() = runBlocking {
+        val hit = """{"kind":"appointment","upcoming":true,"appointment":${appointmentJson("a1")}}"""
+        fake.on("GET", "/branches/$branch/appointment-search", page(listOf(hit), "c2"))
+        val first = fake.api.searchAppointments(branch, ActingRole.manager, "da")
+        assertEquals("a1", first.data.single().appointment?.id)
+        assertEquals("c2", first.page?.next_cursor)
+        fake.api.searchAppointments(branch, ActingRole.manager, "dana b", cursor = "c2", limit = 5)
+        val calls = fake.requestsTo("GET", "/branches/$branch/appointment-search")
+        assertEquals("manager", calls[0].headers["x-acting-role"])
+        val q0 = calls[0].query.split('&').toSet()
+        assertTrue(q0.contains("search=da"))
+        assertTrue(q0.contains("limit=30"))
+        assertFalse(calls[0].query.contains("cursor"))
+        val q1 = calls[1].query.split('&').toSet()
+        assertTrue(q1.contains("cursor=c2"))
+        assertTrue(q1.contains("limit=5"))
+        assertTrue(java.net.URLDecoder.decode(calls[1].query, "UTF-8").contains("search=dana b"))
+    }
 }

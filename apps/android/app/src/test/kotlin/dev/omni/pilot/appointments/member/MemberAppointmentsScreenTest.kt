@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
@@ -81,14 +82,20 @@ class MemberAppointmentsScreenTest {
         rule.onNodeWithTag("calendar-view-$view").performClick()
     }
 
-    private fun show(trainer: Boolean = true, whatsapp: String? = null, opened: MutableList<String> = mutableListOf(), links: ExternalLinks = ExternalLinks { true }) {
+    private fun show(
+        trainer: Boolean = true,
+        whatsapp: String? = null,
+        opened: MutableList<String> = mutableListOf(),
+        links: ExternalLinks = ExternalLinks { true },
+        search: dev.omni.pilot.appointments.search.AppointmentSearchViewModel? = null,
+    ) {
         fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
         fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(trainer = trainer)))
         fake.on("GET", "/public/branches/b1", Answer.ok(MemberFixtures.branch(whatsapp)))
         val vm = MemberAppointmentsViewModel(fake.api, MemberFixtures.acting(fake))
         rule.setOmni {
             CompositionLocalProvider(LocalExternalLinks provides links) {
-                MemberAppointmentsScreen(vm, prefs, onOpen = { opened += it }, onBookSelf = { opened += "book-self" })
+                MemberAppointmentsScreen(vm, prefs, onOpen = { opened += it }, onBookSelf = { opened += "book-self" }, search = search)
             }
         }
     }
@@ -260,14 +267,14 @@ class MemberAppointmentsScreenTest {
 
     private var dispatcher: androidx.activity.OnBackPressedDispatcher? = null
 
-    private fun showWithBack() {
+    private fun showWithBack(search: dev.omni.pilot.appointments.search.AppointmentSearchViewModel? = null) {
         fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
         fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(trainer = true)))
         fake.on("GET", "/public/branches/b1", Answer.ok(MemberFixtures.branch(null)))
         val vm = MemberAppointmentsViewModel(fake.api, MemberFixtures.acting(fake))
         rule.setOmni {
             dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            MemberAppointmentsScreen(vm, prefs, onOpen = {}, onBookSelf = {})
+            MemberAppointmentsScreen(vm, prefs, onOpen = {}, onBookSelf = {}, search = search)
         }
     }
 
@@ -321,5 +328,50 @@ class MemberAppointmentsScreenTest {
         val b = rule.onNodeWithTag("strip-pager").getBoundsInRoot()
         assertEquals(16f, b.left.value, 0.5f)
         assertEquals(384f, b.right.value, 0.5f)
+    }
+
+    // ---- S31: a member's own appointment search (D538)
+
+    private fun searchModel(): dev.omni.pilot.appointments.search.AppointmentSearchViewModel {
+        fake.on(
+            "GET", dev.omni.pilot.appointments.search.SearchFixtures.PATH,
+            dev.omni.pilot.appointments.search.SearchFixtures.page(listOf(dev.omni.pilot.appointments.search.SearchFixtures.appointmentHit("s-a1"))),
+        )
+        return dev.omni.pilot.appointments.search.AppointmentSearchViewModel(fake.api, MemberFixtures.acting(fake), 0)
+    }
+
+    @Test fun `a member's appointments screen has the search icon and opens the same page`() {
+        val opened = mutableListOf<String>()
+        show(opened = opened, search = searchModel())
+        rule.waitUntil(5_000) { exists("calendar-search") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        rule.onNodeWithTag("search-field").performTextInput("da")
+        rule.waitUntil(5_000) { exists("appt-row-s-a1") }
+        rule.onNodeWithTag("appt-row-s-a1").performClick()
+        assertEquals(listOf("s-a1"), opened)
+    }
+
+    @Test fun `without a search model the member's pill has no search icon`() {
+        show()
+        rule.waitUntil(5_000) { exists("calendar-view-menu") }
+        assertTrue(!exists("calendar-search"))
+    }
+
+    @Test fun `Back closes a member's search first and leaves the view`() {
+        showWithBack(search = searchModel())
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        pick("month")
+        rule.waitUntil(5_000) { exists("month-grid") }
+        rule.waitUntil(5_000) { runBlocking { prefs.calendarView(ActingRole.member).first() } == CalendarView.month }
+        rule.waitForIdle()
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        back()
+        rule.waitUntil(5_000) { !exists("search-page") }
+        assertTrue("still on the month", exists("month-grid"))
+        rule.waitForIdle()
+        back()
+        rule.waitUntil(5_000) { runBlocking { prefs.calendarView(ActingRole.member).first() } == CalendarView.list }
     }
 }
