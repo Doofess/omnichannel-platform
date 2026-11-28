@@ -349,6 +349,22 @@ class StaffCalendarScreenTest {
         assertTrue(backIsTheTabs())
     }
 
+    @Test fun `Back with the view panel open closes it and leaves the view`() {
+        val vm = showCalendar(CalendarView.month)
+        rule.waitUntil(5_000) { exists("month-day-$monday") }
+        rule.onNodeWithTag("month-day-$monday").performClick()
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.day }
+        rule.waitForIdle()
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.waitUntil(5_000) { exists("calendar-view-panel") }
+        back()
+        rule.waitUntil(5_000) { !exists("calendar-view-panel") }
+        assertEquals(CalendarView.day, vm.state.value.view)
+        rule.waitForIdle()
+        back()
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.month }
+    }
+
     @Test fun `Back after several view changes returns straight to the first view and remembers it`() {
         val vm = showCalendar(CalendarView.month)
         rule.waitUntil(5_000) { exists("month-grid") }
