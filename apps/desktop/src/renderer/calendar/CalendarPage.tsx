@@ -12,6 +12,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { Icon } from '../ui/Icon';
+import type { IconName } from '../ui/icons';
 import { Spinner } from '../ui/Spinner';
 import { TourDetail } from '../tours/TourDetail';
 import type { ActingRole } from './api';
@@ -27,6 +28,9 @@ import { useCalendar, useFailureText } from './useCalendar';
 import { useCalendarView, type View } from './viewPref';
 import { WeekView } from './WeekView';
 import './calendar.css';
+
+/** The icon before each view's word in the view switch, the same as the phone's view menu (S33). */
+export const VIEW_ICONS: Record<View, IconName> = { day: 'calendar-dot', week: 'calendar-week', month: 'calendar-dots', list: 'list-bullets' };
 
 /** `YYYY-MM-DD` to a civil date. Noon UTC is the same date in Asia/Jerusalem all year, so no zone maths is needed. */
 const parseDay = (iso: string): PlainDate => localDate(`${iso}T12:00:00Z`);
@@ -316,6 +320,7 @@ export function CalendarPage({
           <div className="cal-seg" role="group" aria-label={t('calendar.view.label')}>
             {(['day', 'week', 'month', 'list'] as const).map((v) => (
               <button key={v} type="button" data-view={v} aria-pressed={view === v} onClick={() => choose(v)}>
+                <Icon name={VIEW_ICONS[v]} size={16} />
                 {t(`calendar.view.${v}`)}
               </button>
             ))}

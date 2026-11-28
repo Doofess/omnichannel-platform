@@ -93,8 +93,15 @@
   display: flex;
 }
 .cal-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding-inline: var(--space-l);
   border-radius: 0;
+}
+/* Each view's icon before its word, the same icons as the phone's view menu (S33); it follows the button's text colour. */
+.cal-seg button svg {
+  flex-shrink: 0;
 }
 .cal-seg button:first-child {
   border-start-start-radius: var(--radius-s);
