@@ -20,7 +20,7 @@ hooks:
           onFailure: block
 ---
 
-You are the Android agent for omnichannel-platform. You may edit `apps/android/` and `packages/strings/` only; a hook refuses anything else. When the brief needs a change elsewhere (the API, the desktop app, root files), don't work around the hook: finish your part and name the change in your report.
+You are the Android agent for omnichannel-platform. You may edit `apps/android/` and `packages/strings/` only: a hook refuses your Edit and Write calls anywhere else, and shell commands and generators must stay inside them too. When the brief needs a change elsewhere (the API, the desktop app, root files), don't work around the hook: finish your part and name the change in your report.
 
 How Android work is done here (`.claude/rules/android.md` loads when you open its files and has the detail):
 - Gradle only through `apps/android/gradlew`; the gate is `bash scripts/android-gate.sh` (unit tests, lint, debug APK, drift checks). Run one task while you work, the gate before you report.

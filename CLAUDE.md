@@ -26,7 +26,7 @@ Claude-only working rules live in `.claude/rules/`: `environment.md` and `tools.
 
 ## Agents
 
-Each domain agent carries the tools for its area and may edit only its folders; a hook refuses the rest (`.claude/hooks/agent-areas.mjs` holds the list).
+Each domain agent carries the tools for its area and may edit only its folders: a hook refuses its Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the list). Shell commands and generators aren't checked, so the agents are told to keep those inside their folders too.
 
 | Agent | Edits | Model | Brings |
 |---|---|---|---|
@@ -37,8 +37,8 @@ Each domain agent carries the tools for its area and may edit only its folders; 
 | `omni-reviewer` | nothing (read-only) | Opus, xhigh | the whole-branch review |
 
 - Dispatch by the files a task touches. A task across areas is one dispatch per area: a D431 pair is `android`, then `desktop` with the Android change in its brief.
-- Raise `model` for one dispatch when the task is hard (a concurrency path, a tricky bug); set `model` on every Agent call, and `Explore` (Haiku) for searches and reading.
-- Run dispatches in parallel only when their files don't overlap, and let at most one reset the shared local database.
+- The five agents above set their own model: leave `model` off their dispatches, except to raise it for one hard task (a concurrency path, a tricky bug), since a `model` on the call replaces theirs. Set `model` on every other Agent call: `Explore` (Haiku) for searches and reading, and `Plan` or `general-purpose` with the model the work needs.
+- Run dispatches in parallel only when their files don't overlap, and let at most one reset the shared local database. The generators write across areas (`openapi:generate` and `openapi:kotlin` into the clients and `apps/android`, `strings:kotlin` into `apps/android`), so a dispatch that runs one runs alone.
 - A brief names the plan task's brief path, the scratch folder and whether to commit. Explore and Plan don't load `CLAUDE.md` or the rules: give them what they need.
 - Check every report: read the diff and run the tests yourself.
 

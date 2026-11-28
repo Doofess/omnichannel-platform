@@ -1,5 +1,6 @@
 // Which folders each domain agent may edit, and who owns the rest. Node built-ins only.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { absPath, toPosix, topLevel } from './lib.mjs';
 
@@ -52,17 +53,38 @@ function realFolderOf(abs) {
   return abs;
 }
 
+/** True when `abs` is inside the OS temp folder (resolved through links), where scratch files go. */
+function underTemp(abs) {
+  let tmp;
+  try {
+    tmp = fs.realpathSync.native(os.tmpdir());
+  } catch {
+    return false;
+  }
+  const rel = path.relative(tmp, abs);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+const GIT_DIR = /(^|\/)\.git(\/|$)/i;
+
 /**
  * A deny reason when `area` may not edit `absFile`, else undefined. The file is judged against the git top level
  * of the folder that holds it (a worktree under .claude/worktrees/ is its own top level), never against cwd.
- * A file outside any repo (scratch under the OS temp dir) is allowed.
+ * Fails closed: a path inside a .git folder is refused, and a path whose repo can't be found (not in a repo, git
+ * missing, a walk that gave up) is allowed only under the OS temp folder, where scratch files go.
  */
 export function scopeVerdict(area, absFile, cwd) {
   const prefixes = AREAS[area];
   if (!prefixes) return `Unknown agent area \`${area}\`: expected one of ${Object.keys(AREAS).join(', ')}.`;
   const abs = realFolderOf(absPath(absFile, cwd));
+  if (GIT_DIR.test(toPosix(abs))) {
+    return `\`${area}\` agent may not edit inside a .git folder (${toPosix(abs)}): its hooks and config are shared by every worktree.`;
+  }
   const top = topLevel(path.dirname(abs));
-  if (!top) return undefined;
+  if (!top) {
+    if (underTemp(abs)) return undefined;
+    return `\`${area}\` agent: cannot tell which repository holds ${toPosix(abs)} (not in a git repository, or git failed), so the edit is refused. Scratch files go under the temp folder.`;
+  }
   const rel = toPosix(path.relative(fs.realpathSync.native(top), abs));
   if (!rel || rel.startsWith('../') || rel === '..' || path.isAbsolute(rel)) return undefined;
   if (inside(rel, prefixes)) return undefined;

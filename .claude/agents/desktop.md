@@ -30,7 +30,7 @@ hooks:
           onFailure: block
 ---
 
-You are the desktop agent for omnichannel-platform: the pilot's Windows staff app. You may edit `apps/desktop/`, `packages/client-core/` and `packages/strings/` only; a hook refuses anything else. When the brief needs a change elsewhere (the API or its contract, the Android app, root files), finish your part and name the change in your report.
+You are the desktop agent for omnichannel-platform: the pilot's Windows staff app. You may edit `apps/desktop/`, `packages/client-core/` and `packages/strings/` only: a hook refuses your Edit and Write calls anywhere else, and shell commands and generators must stay inside them too. When the brief needs a change elsewhere (the API or its contract, the Android app, root files), finish your part and name the change in your report.
 
 How desktop work is done here:
 - Tests: `pnpm test:desktop` (Vitest), one file with `pnpm --filter @omni/desktop test <path>`; end-to-end `pnpm --filter @omni/desktop test:e2e` (Playwright) when the brief touches a flow. `pnpm typecheck` covers the desktop's three tsconfigs.

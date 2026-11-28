@@ -12,8 +12,8 @@ after(cleanup);
 const SCRIPT = hook('agent-scope.mjs');
 
 /** Run agent-scope.mjs with `args` and the hook JSON on stdin. */
-function run(script, input, { args = [], cwd } = {}) {
-  const r = spawnSync(process.execPath, [script, ...args], { input: JSON.stringify(input), encoding: 'utf8', cwd, windowsHide: true });
+function run(script, input, { args = [], cwd, env } = {}) {
+  const r = spawnSync(process.execPath, [script, ...args], { input: JSON.stringify(input), encoding: 'utf8', cwd, env, windowsHide: true });
   let json = null;
   try {
     json = r.stdout.trim() ? JSON.parse(r.stdout) : null;
@@ -179,5 +179,25 @@ describe('agent-scope.mjs', () => {
     const repo = repoFor();
     const r = run(SCRIPT, { tool_name: 'Edit', tool_input: { file_path: path.join(repo, 'apps/android/x.kt') }, cwd: repo }, { cwd: repo });
     assert.equal(decisionOf(r), 'deny');
+  });
+});
+
+describe('fails closed when the repo is unknown (final review I-1)', () => {
+  it('denies an edit inside .git, whose hooks and config every worktree shares', () => {
+    const repo = repoFor();
+    const reason = scopeVerdict('android', path.join(repo, '.git', 'hooks', 'pre-commit'), repo);
+    assert.match(reason ?? '', /\.git/);
+  });
+
+  it('denies a path outside any repo that is not under the temp folder', () => {
+    const outside = path.join(path.parse(os.tmpdir()).root, `agent-scope-no-repo-${process.pid}`, 'x.txt');
+    assert.match(scopeVerdict('android', outside, os.tmpdir()) ?? '', /cannot tell which repository/);
+  });
+
+  it('the script denies when no repo can be found outside the temp folder (git missing or failing lands here too)', () => {
+    const outside = path.join(path.parse(os.tmpdir()).root, `agent-scope-no-repo-${process.pid}`, 'x.kt');
+    const r = run(SCRIPT, { tool_name: 'Write', tool_input: { file_path: outside }, cwd: os.tmpdir() }, { args: ['android'] });
+    assert.equal(decisionOf(r), 'deny');
+    assert.match(reasonOf(r), /cannot tell which repository/);
   });
 });
