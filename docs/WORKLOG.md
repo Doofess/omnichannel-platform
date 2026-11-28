@@ -8931,3 +8931,28 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s21-full-grids`; the commit that carries this text.
+
+## November 28, 2026 — Claude — Slice-2 UX research committed
+
+**Changed files**
+- `docs/research/SLICE_2_UX_RESEARCH.md` (new): the slice-2 UX research, copied byte for byte from the main checkout, where it was untracked (dated November 22, 2026). Review round 1 added a dated status note under its intro: most items have been built since, and the slice table and DECISIONS are the authority.
+- `docs/research/README.md`: the file is listed in the research index.
+- `docs/STATUS.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- The user chose to commit the file in its own docs-only PR (2026-11-28), after all three review rounds of PR #220 flagged the dangling citation.
+- The file is research and proposals, not approved requirements (AGENTS.md: research recommendations are not approved defaults). Its benchmarks are mostly iOS ones; D534 asks for an Android flagship check on the phone app.
+- Checked before committing: no secrets. Its phone numbers are synthetic test values, or the chain's customer-service number already in `docs/BRANCH_INFORMATION.md`.
+
+**Verification**
+- `cmp` of the two copies before the status note: byte-identical (278742 bytes, LF).
+- `docs/DECISIONS.md` cites the file in 13 notes, one per item group from S11 (D519) to S21 (D533): S11, S12, S13, S14/S27, S15/S29, S28, S16, S17/S34, S26/S35, S22, S18, S19 and S21.
+
+**Open questions**
+- None new.
+
+**Next action**
+- Slice 2 continues with S24, carrying two cleanups from PR #220's third review round: the unused imports in `AddFabTest.kt`, and renaming the shadowed `lines` in `MonthGrid.kt`.
+
+**Commit or PR**
+- Branch `docs-slice2-research`; the commit that carries this text.

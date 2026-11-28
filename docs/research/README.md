@@ -12,4 +12,5 @@ Further planning:
 - [Existing UI libraries and assets](UI_LIBRARIES_AND_ASSETS.md)
 - [Appointment colours](APPOINTMENT_COLOURS.md) (first-pilot research behind D210; recommendations are proposals)
 - [Israeli holidays on the calendar](ISRAELI_HOLIDAYS.md) (first-pilot research behind D212: data source licences, observance list with 2026-2027 dates, display patterns)
+- [Slice-2 UX research per item](SLICE_2_UX_RESEARCH.md) (the 2026-11-22 research behind the slice-2 items, cited by their DECISIONS notes from S11 (D519) on; recommendations are proposals, and the slice table in `../superpowers/plans/2026-11-22-changes-slice-2.md` holds each item's state)
 - [Branch map and member WhatsApp contact](../BRANCH_INFORMATION.md)
