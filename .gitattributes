@@ -11,3 +11,5 @@ apps/android/gradlew text eol=lf
 *.jar binary
 # The user's design files are kept byte for byte as delivered (D475).
 docs/assets/gymbro/** -text
+# Vendored Claude Code plugins and skills are kept byte for byte as upstream ships them (LF), so their bash scripts run.
+.claude/skills/** -text

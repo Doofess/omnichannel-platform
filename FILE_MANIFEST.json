@@ -5,8 +5,8 @@
   "files": [
     {
       "path": ".gitattributes",
-      "bytes": 380,
-      "sha256": "681badd81e45ec24e68e9c909b1d24548ecbb7b658ed19fa8c84e23433a8b936"
+      "bytes": 525,
+      "sha256": "76e3517c7d10551e304f050eb732c945620f0ed93fc7f5fbab2f4681a15c830f"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -15,8 +15,8 @@
     },
     {
       "path": ".gitignore",
-      "bytes": 532,
-      "sha256": "1962c582d0571daea2f0391f9ac10f488908842bc05b417f11c0e11c49f6ea84"
+      "bytes": 623,
+      "sha256": "7e0bd2d78d19f0dff558ff1b9b9e588082b60e5a440ee6248cabae48bb1d8ed5"
     },
     {
       "path": ".nvmrc",
