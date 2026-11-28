@@ -155,11 +155,11 @@ class AppointmentSearchViewModel(
                 }
             }
         } catch (e: CancellationException) {
-            // the read it took over dropped its own answer, so this one ends the loading
-            if (mine == gen.get()) _state.update { it.copy(loading = false) }
+            // a read it took over (a first page or Load more) dropped its own answer, so this one ends that read's busy state
+            if (mine == gen.get()) _state.update { it.copy(loading = false, loadingMore = false) }
             throw e
         } catch (e: Exception) {
-            if (mine == gen.get()) _state.update { it.copy(loading = false, error = errorRef(e)) }
+            if (mine == gen.get()) _state.update { it.copy(loading = false, loadingMore = false, error = errorRef(e)) }
         }
     }
 

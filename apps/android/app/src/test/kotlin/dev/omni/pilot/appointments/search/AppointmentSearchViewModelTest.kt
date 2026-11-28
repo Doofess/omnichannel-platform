@@ -7,6 +7,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.appointments.search.SearchFixtures.PATH
 import dev.omni.pilot.appointments.search.SearchFixtures.appointmentHit
 import dev.omni.pilot.appointments.search.SearchFixtures.page
+import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.appointments.member.awaitUntil
 import kotlinx.coroutines.Dispatchers
@@ -208,5 +209,28 @@ class AppointmentSearchViewModelTest {
         typing.join()
         assertEquals(listOf("a1"), ids(v))
         assertTrue("still loading after the refresh answered", !v.state.value.loading)
+    }
+
+    @Test fun `a refresh that fails while Load more is on its way leaves Load more usable`() = runBlocking {
+        var firstPages = 0
+        fake.on("GET", PATH) { r ->
+            when {
+                query(r.query)["cursor"] != null -> page(listOf(appointmentHit("a2")), null)
+                firstPages++ == 0 -> page(listOf(appointmentHit("a1")), "c2")
+                else -> Answer.NetworkFailure
+            }
+        }
+        val v = vm(0)
+        v.setQuery("da")
+        // Load more is held; the page comes back meanwhile and its refresh fails
+        val hold = fake.hold("GET", PATH, once = true)
+        val more = launch(Dispatchers.Default) { v.loadMore() }
+        awaitUntil { hold.isReached }
+        v.refresh()
+        hold.release()
+        more.join()
+        val s = v.state.value
+        assertEquals("c2", s.nextCursor)
+        assertTrue("Load more still busy after the failed refresh", !s.loadingMore)
     }
 }
