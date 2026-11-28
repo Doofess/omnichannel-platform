@@ -1,5 +1,6 @@
 package dev.omni.pilot.appointments.member
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,9 +26,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import dev.omni.pilot.appointments.detail.LocalExternalLinks
 import dev.omni.pilot.appointments.detail.openOrNote
 import androidx.compose.ui.platform.testTag
@@ -106,6 +111,20 @@ fun MemberAppointmentsScreen(
     val selected = LocalDate.parse(selectedIso)
     val select = { d: LocalDate -> selectedIso = d.toString() }
     val drill = { d: LocalDate -> select(d); drilled = CalendarView.day }
+    // D535: the view on show once the stored view has loaded; Back returns straight to it while another view shows, through
+    // the view menu's own path so the remembered view becomes the one returned to.
+    var firstView by rememberSaveable { mutableStateOf<CalendarView?>(null) }
+    val loaded = stored is Stored.Value
+    val viewNow by rememberUpdatedState(view)
+    LaunchedEffect(loaded) { if (loaded && firstView == null) firstView = viewNow }
+    // Only once the page has settled: while pages change, Back belongs to the change (shell/Tabs.kt).
+    val settled by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    BackHandler(enabled = settled == Lifecycle.State.RESUMED && firstView != null && view != firstView) {
+        firstView?.let { first ->
+            drilled = null
+            if (remembered != first) scope.launch { prefs.setCalendarView(ROLE, first) }
+        }
+    }
 
     val underBar = LocalBottomInset.current > 0.dp
     val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing

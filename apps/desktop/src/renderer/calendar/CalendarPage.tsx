@@ -97,6 +97,15 @@ export function CalendarPage({
     setDrilled(false);
     remember(v);
   };
+  // Back returns straight to the view the page opened on, on the day now selected (D535). A page opened on an
+  // appointment or tour started on the Day view, so Back shows the Day view again and leaves the remembered view as it is.
+  const [first] = useState(() => ({ view, drilled }));
+  const backToFirst = () => {
+    if (view === first.view) return false;
+    if (first.drilled) setDrilled(true);
+    else choose(first.view);
+    return true;
+  };
   const [day, setDay] = useState<PlainDate>(() => (openAppointment ? localDate(openAppointment.starts_at) : openTour ? localDate(openTour.starts_at) : initialDay ? parseDay(initialDay) : todayLocal()));
   const [providerId, setProviderId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(openAppointment?.id ?? null);
@@ -141,16 +150,26 @@ export function CalendarPage({
     setOpenTourId(null);
   };
 
-  // ← / → move a day or week, mirrored in right-to-left; T jumps to today; Esc closes the details.
+  // ← / → move a day or week, mirrored in right-to-left; T jumps to today; Esc closes the details. Alt+Left, the
+  // keyboard's Back key and the mouse's Back button go back to the first view (D535); Alt+Left is Back in either
+  // direction, as in Windows itself.
   const forward = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
   const back = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
   useEffect(() => {
+    // A dialog that is open, or one the event comes from, owns its keys and clicks.
+    const inDialog = (el: EventTarget | null) => Boolean(booking || moving || newTour) || (el instanceof HTMLElement && el.closest('dialog') !== null);
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (booking || moving || newTour) return; // a dialog is open: the keys belong to it
+      if (e.defaultPrevented || inDialog(e.target)) return;
       const el = e.target;
-      if (el instanceof HTMLElement && el.closest('dialog')) return; // a dialog of the details pane owns its keys
-      if (el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      const typing = el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA'].includes(el.tagName));
+      // Back is taken from the provider picker too: focus stays on it after a pick.
+      const altLeft = e.key === 'ArrowLeft' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+      if (!typing && (altLeft || e.key === 'BrowserBack')) {
+        if (backToFirst()) e.preventDefault();
+        return;
+      }
+      if (typing || (el instanceof HTMLElement && el.tagName === 'SELECT')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (view !== 'list' && e.key === forward) go(shift(day, 1));
       else if (view !== 'list' && e.key === back) go(shift(day, -1));
       else if (view !== 'list' && (e.key === 't' || e.key === 'T' || e.code === 'KeyT')) go(todayLocal());
@@ -161,9 +180,18 @@ export function CalendarPage({
       else return;
       e.preventDefault();
     };
+    // The mouse's Back button (the first side button) is button 3.
+    const onMouse = (e: MouseEvent) => {
+      if (e.button !== 3 || e.defaultPrevented || inDialog(e.target)) return;
+      if (backToFirst()) e.preventDefault();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }); // re-bound each render: the handler closes over the current day, view and open appointment
+    window.addEventListener('mouseup', onMouse);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mouseup', onMouse);
+    };
+  }); // re-bound each render: the handlers close over the current day, view and open appointment
 
   if (!staffRole) return null;
   const open = appts?.find((a) => a.id === openId) ?? (booked?.id === openId ? booked : null);

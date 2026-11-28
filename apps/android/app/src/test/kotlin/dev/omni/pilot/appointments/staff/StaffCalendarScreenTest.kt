@@ -1,5 +1,10 @@
 package dev.omni.pilot.appointments.staff
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
@@ -48,6 +53,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -283,8 +289,100 @@ class StaffCalendarScreenTest {
             vm.select(day)
             vm.setView(view)
         }
-        rule.setOmni { StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> }) }
+        rule.setOmni {
+            dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> })
+        }
         return vm
+    }
+
+    private var dispatcher: OnBackPressedDispatcher? = null
+
+    private fun back() = rule.runOnIdle { dispatcher!!.onBackPressed() }
+
+    private fun backIsTheTabs() = rule.runOnIdle { !dispatcher!!.hasEnabledCallbacks() }
+
+    // ---- D535: Back returns to the first view
+
+    @Test fun `a calendar given another role's model starts that role's own first view`() {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(availabilityJson(emptyList(), emptyList())))
+        fake.on("GET", "/branches/b1/calendar", page(listOf(MemberFixtures.appointment("a1"))))
+        val manager = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), prefs)
+        val consultant = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.consultant, MemberFixtures.meStaff(ActingRole.consultant)), prefs)
+        runBlocking {
+            prefs.setCalendarView(ActingRole.consultant, CalendarView.week)
+            manager.start()
+            manager.setView(CalendarView.month)
+            consultant.start()
+        }
+        var vm by mutableStateOf(manager)
+        rule.setOmni {
+            dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> })
+        }
+        rule.waitUntil(5_000) { exists("month-grid") }
+        // The same place in the shell now shows the consultant's calendar (a role that changed while it was on show).
+        rule.runOnIdle { vm = consultant }
+        rule.waitUntil(5_000) { exists("week-grid") }
+        assertTrue("on the consultant's first view Back is the tab's", backIsTheTabs())
+        assertEquals(CalendarView.week, runBlocking { prefs.calendarView(ActingRole.consultant).first() })
+        // And Back works for the consultant's own calendar.
+        runBlocking { consultant.openDay(monday) }
+        rule.waitUntil(5_000) { consultant.state.value.view == CalendarView.day }
+        back()
+        rule.waitUntil(5_000) { consultant.state.value.view == CalendarView.week }
+        assertTrue(backIsTheTabs())
+    }
+
+    @Test fun `Back from a day opened in the month returns to the month and the next Back is the tab's`() {
+        val vm = showCalendar(CalendarView.month)
+        rule.waitUntil(5_000) { exists("month-day-$monday") }
+        rule.onNodeWithTag("month-day-$monday").performClick()
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.day }
+        rule.waitForIdle()
+        back()
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.month }
+        assertEquals(monday, vm.state.value.selected)
+        rule.waitForIdle()
+        assertTrue(backIsTheTabs())
+    }
+
+    @Test fun `Back after several view changes returns straight to the first view and remembers it`() {
+        val vm = showCalendar(CalendarView.month)
+        rule.waitUntil(5_000) { exists("month-grid") }
+        runBlocking {
+            vm.setView(CalendarView.week)
+            vm.setView(CalendarView.list)
+            vm.openDay(monday)
+        }
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.day }
+        rule.waitForIdle()
+        back()
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.month }
+        rule.waitUntil(5_000) { runBlocking { prefs.calendarView(ActingRole.manager).first() } == CalendarView.month }
+    }
+
+    @Test fun `Back keeps the day moved to in the Day view`() {
+        val vm = showCalendar(CalendarView.week)
+        rule.waitUntil(5_000) { exists("week-grid") }
+        runBlocking {
+            vm.openDay(monday)
+            vm.select(monday.plusDays(1))
+        }
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.day }
+        rule.waitForIdle()
+        back()
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.week }
+        assertEquals(monday.plusDays(1), vm.state.value.selected)
+    }
+
+    @Test fun `on the first view Back is left to the tab`() {
+        showCalendar(CalendarView.week)
+        rule.waitUntil(5_000) { exists("week-grid") }
+        rule.waitForIdle()
+        assertTrue(backIsTheTabs())
     }
 
     @Test fun `no view has the Appointments heading, a switch or a period header`() {

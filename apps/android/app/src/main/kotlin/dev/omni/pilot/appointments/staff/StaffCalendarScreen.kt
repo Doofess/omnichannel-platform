@@ -1,5 +1,6 @@
 package dev.omni.pilot.appointments.staff
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,8 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -31,6 +35,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import dev.omni.pilot.api.model.FreeWindow
 import dev.omni.pilot.appointments.AppointmentRow
 import dev.omni.pilot.appointments.CalendarView
@@ -116,6 +123,15 @@ fun StaffCalendarScreen(
     val scope = rememberCoroutineScope()
     LaunchedEffect(vm) { vm.start() }
     LaunchedEffect(vm) { vm.watch() }
+    // D535: the view on show when the screen first showed its loaded view; Back returns straight to it while another view shows.
+    // Per model: the same place in the shell given another role's calendar starts that role's own first view.
+    var firstView by rememberSaveable(vm) { mutableStateOf<CalendarView?>(null) }
+    LaunchedEffect(vm, state.ready) { if (state.ready && firstView == null) firstView = state.view }
+    // Only once the page has settled: while pages change, Back belongs to the change (shell/Tabs.kt).
+    val settled by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    BackHandler(enabled = settled == Lifecycle.State.RESUMED && firstView != null && state.view != firstView) {
+        firstView?.let { first -> scope.launch { vm.setView(first) } }
+    }
 
     val underBar = LocalBottomInset.current > 0.dp
     val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing

@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 575201,
-      "sha256": "332bab149e7c185fa6838bd4429e3f587da448f19a4a0d6e3498985a78c84fd7"
+      "bytes": 578132,
+      "sha256": "36808b802bca01e703c39e316f08548cc33759e3a58f40085341ec3b5b457d10"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 122167,
-      "sha256": "acd81e9385732f4306641f666a4aa2c361837b0ba370c0d4f50c870d40c3684d"
+      "bytes": 122896,
+      "sha256": "201b279b130780d32bc44102ae3c84100ac293bb6ec6074dcdab6c5a896cc274"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 127031,
-      "sha256": "a8b216084fccb135fef6c9d4f545cd075d58443410d1fe9dfa8c75a39811a905"
+      "bytes": 127240,
+      "sha256": "a9a9a27bd37ad3d4564f18f55dd6e8a980ce0d938398a3eb1e65973d1292ab7e"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1247390,
-      "sha256": "87c5c035d721580b53f582aabc50faf97e66ee502788c54d7bdc3ac086536c34"
+      "bytes": 1252620,
+      "sha256": "b3be104d69307619b7ad6ef8a862880ca8be7d05ed53e4b23dc928a220812a16"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 24117,
-      "sha256": "8dc2941c95590fc5388ee26099219d3cf7af7fe4ec5babfe9f1ba1690ebb3c2d"
+      "bytes": 24125,
+      "sha256": "02ff99bb55eeb0c88aacb615708fd311301b96b524d7cfad290fd9835c695f96"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
@@ -3517,6 +3517,11 @@
       "path": "docs/research/SLICE_2_UX_RESEARCH.md",
       "bytes": 279279,
       "sha256": "f8186e8942ffe9bf12d02748b7247e524535cdcf5067bfc99b8a4d8c187d6e92"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-28-calendar-back.md",
+      "bytes": 9927,
+      "sha256": "2be5a31b0ecdb450803657fdc3ef8980078a6da3ff995ffb515ebc282ea1c851"
     }
   ]
 }

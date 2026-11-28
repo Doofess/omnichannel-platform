@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.strings.K
@@ -234,6 +236,26 @@ class SideMenuTest {
         rule.systemBack()
         rule.waitUntil(5_000) { !exists("shell-menu") }
         assertTrue("still on Home", exists("home") && exists("tab-home"))
+    }
+
+    @Test fun `Back with the menu open on a staff calendar away from its first view closes the menu and leaves the view`() {
+        shell("he", meJson(admission = "admitted", staff = listOf("manager")))
+        val fake = env!!.fake
+        fake.on("GET", "/branches/b1/providers", MemberFixtures.page(listOf(StaffFixtures.providerJson("s1", "trainer"))))
+        fake.on("GET", "/branches/b1/appointment-types", MemberFixtures.page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(StaffFixtures.availabilityJson(emptyList(), emptyList())))
+        fake.on("GET", "/branches/b1/calendar", MemberFixtures.page(emptyList()))
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("calendar-view-menu") }
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.onNodeWithTag("calendar-view-month").performClick()
+        rule.waitUntil(5_000) { exists("month-grid") }
+        rule.waitForIdle()
+        openMenu()
+        rule.systemBack()
+        rule.waitUntil(5_000) { !exists("shell-menu") }
+        rule.waitForIdle()
+        assertTrue("the month is still on show", exists("month-grid"))
     }
 
     @Test fun `Back closes the menu opened on another tab's root, and that tab stays on show`() {

@@ -35,6 +35,7 @@ import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.Tour
 import dev.omni.pilot.appointments.staff.ToursFixtures
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.AppointmentFixtures.appointment
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
@@ -221,7 +222,7 @@ class MonthGridTest {
     }
 
     @Test fun `in English the 1st reads day and month`() {
-        rule.setOmni(dev.omni.pilot.strings.Lang.en) { MonthGrid(2026, 9, emptyList(), selected, onDay = {}) }
+        rule.setOmni(Lang.en) { MonthGrid(2026, 9, emptyList(), selected, onDay = {}) }
         rule.onNode(hasText("1 Oct") and hasAnyAncestor(hasTestTag("month-day-2026-10-01")), useUnmergedTree = true).assertExists()
     }
 
@@ -308,7 +309,7 @@ class MonthGridTest {
     @Config(sdk = [35], qualifiers = "w360dp-h900dp")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun `every 1st-of-month label fits its cell on a 360 dp phone`() {
-        rule.setOmni(dev.omni.pilot.strings.Lang.he) {
+        rule.setOmni(Lang.he) {
             androidx.compose.foundation.layout.Column {
                 for (m in 1..12) {
                     androidx.compose.foundation.layout.Box(

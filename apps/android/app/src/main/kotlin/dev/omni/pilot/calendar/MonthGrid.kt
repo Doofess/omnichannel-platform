@@ -186,7 +186,7 @@ fun MonthGrid(
                 Row(Modifier.fillMaxWidth().height(weekHeight).testTag("month-week-$w")) {
                     week.forEachIndexed { col, d ->
                         val underButton = w == weeks.lastIndex && endReserve.width > 0.dp && cellWidth * (6 - col) < endReserve.width
-                        val lines = if (underButton) reserved else lines
+                        val cellLines = if (underButton) reserved else lines
                         val inMonth = d.year == year && d.monthValue == month
                         val items = if (inMonth) byDay[d].orEmpty() else emptyList()
                         val isSelected = d == selected && inMonth
@@ -211,7 +211,7 @@ fun MonthGrid(
                             // No line fits (the end cell of a short last week, under the floating button): the count sits beside the day
                             // number, on its start side, away from the button, instead of being drawn under it; side by side, a two-digit count
                             // never runs into the number.
-                            val countByNumber = items.isNotEmpty() && lines == 0
+                            val countByNumber = items.isNotEmpty() && cellLines == 0
                             if (countByNumber) {
                                 Row(
                                     Modifier.fillMaxWidth().height(number),
@@ -225,8 +225,8 @@ fun MonthGrid(
                                 MonthDayNumber(d, isToday, inMonth)
                             }
                             if (items.isNotEmpty() && !countByNumber) {
-                                val overflow = items.size > lines
-                                val shown = if (overflow) (lines - 1).coerceAtLeast(0) else items.size
+                                val overflow = items.size > cellLines
+                                val shown = if (overflow) (cellLines - 1).coerceAtLeast(0) else items.size
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
                                     for (item in items.take(shown)) MonthChip(item, chipHeight, label)
                                     if (overflow) {
