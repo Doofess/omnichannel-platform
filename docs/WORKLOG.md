@@ -9165,13 +9165,13 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - Not product decisions; no DECISIONS rows.
 
 **Verification**
-- `pnpm test:hooks`: 291 pass, 0 fail. `pnpm typecheck` passes. `pnpm test`: 1643 pass; the one titles test that fails only in the full run fails on `main` too.
+- At `06eba555`: `pnpm test:hooks` 299 tests, 298 pass, 1 skipped (the file-link test needs symlinks, which this PC can't create without Developer Mode); `pnpm typecheck` passes; `pnpm test:desktop` 2184 pass; `pnpm test` 1643 pass, and the one titles test that fails only in the full run fails on `main` too. CI could not run: GitHub refuses to start jobs until the account's Actions billing is fixed.
 - TypeScript probe with a client that only takes pushed diagnostics: ts-native-lsp pushed nothing, typescript-native-lsp exactly the deliberate error. kotlin-lsp answers `initialize` (ILS-271.2085.0); pg-lsp pushes a syntax error with the stack down.
 - Headless sessions from the worktree: the five plugins load, only Context7 and whatsapp_biz in the main session, the five agents listed, the bundled and claude.ai skills off, the SessionStart note, the gate refusing `gh pr merge 999999`, guard-bash refusing `taskkill /IM`. Each domain agent reported its tool list and preloaded skills, and its scope hook refused a Write in another area.
-- Live check: the desktop agent's own Chrome DevTools MCP drove the staff app (research note). Final whole-branch review (Opus, xhigh): one important finding fixed, two doc findings fixed, six minors deferred (ledger).
+- Live check: the desktop agent's own Chrome DevTools MCP drove the staff app (research note). Final whole-branch review (Opus, xhigh): one important finding fixed, two doc findings fixed. Pre-merge review: `/code-review high` over five rounds (GitHub refuses this PR's diff, so each ran against the worktree); every finding fixed or answered in the PR's review comment.
 
 **Open questions**
-- Deferred minors: kotlin-lsp installer hardening (pinned hash, fetch timeout, incomplete-install loop, temp sweep, the `C:\Windows` fallback), `git status --no-optional-locks` in the SessionStart note, two VENDOR.md inaccuracies.
+- Deferred: kotlin-lsp installer hardening (a SHA-256 pinned in code, fetch timeouts, sweeping `.install-*` leftovers, `PROCESSOR_ARCHITEW6432`); the gate passing silently when `python` itself can't start; the scope hook allowing the same area in another checkout of the repo; typescript-native-lsp/VENDOR.md still describing Marshell's probe.
 - claude-setup: Claude Code's LSP plugin recommendation installed `typescript-lsp` at user level by itself on the laptop (uninstalled); `lspRecommendationDisabled` in `~/.claude.json` would stop it.
 - Before sign-in the staff app is English and LTR; whether that screen should default to Hebrew is a product question.
 
@@ -9179,4 +9179,4 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - After the merge: the main checkout's `.claude/settings.local.json` gets the two sync keys, the user checks `/plugin`, `/mcp` and `/agents` in a new session, and the desktop follows the handoff note.
 
 **Commit or PR**
-- Branch `claude-tooling`; code through `d0cc15f1`, and the commit that carries this text.
+- Branch `claude-tooling`, PR #229; code through `06eba555`, and the commit that carries this text.
