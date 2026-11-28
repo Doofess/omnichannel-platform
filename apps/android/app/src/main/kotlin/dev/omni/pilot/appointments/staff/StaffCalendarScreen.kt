@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -150,47 +151,51 @@ fun StaffCalendarScreen(
     // keeps its corner clear only while it shows.
     val addShown = if (state.tourKey != null) state.tourBookable else state.provider != null && state.canBook
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("staff-calendar")) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val today = JerusalemTime.today()
-            val away = todayIsAway(state.view, state.selected, today)
-            CalendarTopBar(
-                view = state.view,
-                selected = state.selected,
-                onView = { v -> scope.launch { vm.setView(v) } },
-                onToday = if (away) ({ scope.launch { vm.select(today) } }) else null,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                people = peopleMenu(state, vm::kindOf, { id -> scope.launch { vm.setProvider(id) } }, { key -> scope.launch { vm.setTours(key) } }),
-                onSearch = if (search != null) ({ searching = true }) else null,
-            )
-            state.error?.let { ref ->
-                Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.padding(horizontal = 16.dp).testTag("calendar-error"))
-            }
-            if (state.ready) {
-                // The lists keep the page's margins; the Day, Week and Month grids fill the width and end at the bar (D533).
-                val body = Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = contentBottomPadding(8.dp))
-                val grid = Modifier.weight(1f).padding(bottom = contentBottomPadding(0.dp))
-                when (state.view) {
-                    CalendarView.day -> DayBody(vm, state, scope, onOpen, onBook, grid, onOpenTour)
-                    CalendarView.week -> WeekBody(vm, state, scope, onOpen, grid, onOpenTour, onBook, onBookTour)
-                    CalendarView.month -> MonthBody(vm, state, scope, grid, addShown)
-                    CalendarView.list -> if (state.tourKey != null) TourListBody(state, onOpenTour, body) else ListBody(vm, state, scope, onOpen, body)
+        // S31: while the search page is over it, a screen reader sees the page only; the calendar stays composed, so its view,
+        // day and scroll are as they were when the search closes.
+        Box(Modifier.fillMaxSize().then(if (searching) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val today = JerusalemTime.today()
+                val away = todayIsAway(state.view, state.selected, today)
+                CalendarTopBar(
+                    view = state.view,
+                    selected = state.selected,
+                    onView = { v -> scope.launch { vm.setView(v) } },
+                    onToday = if (away) ({ scope.launch { vm.select(today) } }) else null,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    people = peopleMenu(state, vm::kindOf, { id -> scope.launch { vm.setProvider(id) } }, { key -> scope.launch { vm.setTours(key) } }),
+                    onSearch = if (search != null) ({ searching = true }) else null,
+                )
+                state.error?.let { ref ->
+                    Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.padding(horizontal = 16.dp).testTag("calendar-error"))
+                }
+                if (state.ready) {
+                    // The lists keep the page's margins; the Day, Week and Month grids fill the width and end at the bar (D533).
+                    val body = Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = contentBottomPadding(8.dp))
+                    val grid = Modifier.weight(1f).padding(bottom = contentBottomPadding(0.dp))
+                    when (state.view) {
+                        CalendarView.day -> DayBody(vm, state, scope, onOpen, onBook, grid, onOpenTour)
+                        CalendarView.week -> WeekBody(vm, state, scope, onOpen, grid, onOpenTour, onBook, onBookTour)
+                        CalendarView.month -> MonthBody(vm, state, scope, grid, addShown)
+                        CalendarView.list -> if (state.tourKey != null) TourListBody(state, onOpenTour, body) else ListBody(vm, state, scope, onOpen, body)
+                    }
                 }
             }
-        }
-        // A success note is drawn over the bottom of the page for four seconds: the button rises above it.
-        val noteHeight = with(LocalDensity.current) { Feedback.heightPx.collectAsState().value.toDp() }
-        if (addShown && state.tourKey != null) {
-            AddFab(
-                onClick = { onBookTour(state.selected, state.tourKey.takeIf { it != MY_TOURS_KEY }) },
-                contentDescription = str(K.TOURS_NEW),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-tour"),
-            )
-        } else if (addShown) {
-            AddFab(
-                onClick = { onBook(state.selected, null, null) },
-                contentDescription = str(K.APPOINTMENTS_ADD_BOOKING),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-booking"),
-            )
+            // A success note is drawn over the bottom of the page for four seconds: the button rises above it.
+            val noteHeight = with(LocalDensity.current) { Feedback.heightPx.collectAsState().value.toDp() }
+            if (addShown && state.tourKey != null) {
+                AddFab(
+                    onClick = { onBookTour(state.selected, state.tourKey.takeIf { it != MY_TOURS_KEY }) },
+                    contentDescription = str(K.TOURS_NEW),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-tour"),
+                )
+            } else if (addShown) {
+                AddFab(
+                    onClick = { onBook(state.selected, null, null) },
+                    contentDescription = str(K.APPOINTMENTS_ADD_BOOKING),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-booking"),
+                )
+            }
         }
         if (searching && search != null) {
             AppointmentSearchPage(search, vm.role, onOpen = onOpen, onOpenTour = onOpenTour, onClose = {

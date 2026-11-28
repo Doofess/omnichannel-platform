@@ -7,6 +7,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
@@ -38,10 +44,57 @@ class AppointmentSearchPageTest {
     private fun vm() =
         AppointmentSearchViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), debounceMs = 0)
 
-    private fun show(v: AppointmentSearchViewModel, opened: MutableList<String> = mutableListOf(), closed: MutableList<Boolean> = mutableListOf()) {
+    private fun show(
+        v: AppointmentSearchViewModel,
+        opened: MutableList<String> = mutableListOf(),
+        closed: MutableList<Boolean> = mutableListOf(),
+        bar: androidx.compose.ui.unit.Dp = 0.dp,
+    ) {
         rule.setOmni {
-            AppointmentSearchPage(v, ActingRole.manager, onOpen = { opened += "a:$it" }, onOpenTour = { opened += "t:$it" }, onClose = { closed += true })
+            androidx.compose.runtime.CompositionLocalProvider(dev.omni.pilot.ui.LocalBottomInset provides bar) {
+                AppointmentSearchPage(v, ActingRole.manager, onOpen = { opened += "a:$it" }, onOpenTour = { opened += "t:$it" }, onClose = { closed += true })
+            }
         }
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h600dp")
+    fun `the last results and Load more end above the floating bottom bar`() {
+        fake.on(
+            "GET", PATH,
+            page(List(14) { appointmentHit("r$it", true, "2026-11-02T07:00:00Z", "2026-11-02T08:00:00Z") }, "c2"),
+        )
+        val v = vm()
+        runBlocking { v.setQuery("da") }
+        show(v, bar = 80.dp)
+        rule.waitUntil(5_000) { exists("appt-row-r0") }
+        rule.onNodeWithTag("search-results").performScrollToNode(hasTestTag("search-load-more"))
+        // The scroll above stops when Load more shows at the edge; swipe on to the very end of the list.
+        repeat(3) { rule.onNodeWithTag("search-results").performTouchInput { swipeUp() } }
+        rule.waitForIdle()
+        val rootBottom = rule.onRoot().getBoundsInRoot().bottom
+        val loadMoreBottom = rule.onNodeWithTag("search-load-more").getBoundsInRoot().bottom
+        assertTrue("Load more ends at $loadMoreBottom, the bar starts at ${rootBottom - 80.dp}", loadMoreBottom <= rootBottom - 80.dp)
+    }
+
+    @Test fun `a recreated page with a typed term shows its results`() {
+        fake.on("GET", PATH, page(listOf(appointmentHit("a1"))))
+        val first = vm()
+        val current = androidx.compose.runtime.mutableStateOf(first)
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        tester.setContent {
+            dev.omni.pilot.ui.theme.OmniTheme(dev.omni.pilot.ui.theme.ThemePreference.light, androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                AppointmentSearchPage(current.value, ActingRole.manager, onOpen = {}, onOpenTour = {}, onClose = {})
+            }
+        }
+        rule.onNodeWithTag("search-field").performTextInput("da")
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        // The activity is recreated: the field's text comes back, but the model is a new one that has answered nothing.
+        val fresh = vm()
+        current.value = fresh
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        assertEquals("da", fresh.state.value.query)
+        assertTrue(fresh.state.value.searched)
     }
 
     @Test fun `the field is focused when the page opens`() {

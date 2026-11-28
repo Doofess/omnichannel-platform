@@ -152,4 +152,45 @@ class AppointmentSearchViewModelTest {
         v.refresh()
         assertTrue(asked().isEmpty())
     }
+
+    @Test fun `resume with a term the model has not answered searches it at once`() = runTest {
+        fake.on("GET", PATH, page(listOf(appointmentHit("a1"))))
+        val v = vm(300)
+        v.resume("da")
+        assertEquals("no pause", 0L, currentTime)
+        assertEquals(listOf("da"), asked().map { it["search"] })
+        assertEquals(listOf<String?>("a1"), ids(v))
+        assertEquals("da", v.state.value.query)
+        assertTrue(v.state.value.searched)
+        assertTrue(!v.state.value.loading)
+    }
+
+    @Test fun `resume with the answered term only refreshes`() = runBlocking {
+        fake.on("GET", PATH, page(listOf(appointmentHit("a1")), "c2"), page(listOf(appointmentHit("a2")), "c3"))
+        val v = vm(0)
+        v.setQuery("da")
+        val hold = fake.hold("GET", PATH, once = true)
+        val job = launch(Dispatchers.Default) { v.resume("da ") }
+        awaitUntil { hold.isReached }
+        // A refresh keeps what shows (and the typed text) until the new first page lands; a new search would drop the cursor first.
+        assertEquals("c2", v.state.value.nextCursor)
+        assertEquals("da", v.state.value.query)
+        hold.release()
+        job.join()
+        assertEquals(listOf<String?>("a2"), ids(v))
+        assertEquals("c3", v.state.value.nextCursor)
+    }
+
+    @Test fun `a request cancelled with its scope does not leave the page loading`() = runBlocking {
+        fake.on("GET", PATH, page(listOf(appointmentHit("a1"))))
+        val hold = fake.hold("GET", PATH, once = true)
+        val v = vm(0)
+        val job = launch(Dispatchers.Default) { v.resume("da") }
+        awaitUntil { hold.isReached }
+        assertTrue(v.state.value.loading)
+        job.cancel()
+        hold.release()
+        job.join()
+        assertTrue(!v.state.value.loading)
+    }
 }

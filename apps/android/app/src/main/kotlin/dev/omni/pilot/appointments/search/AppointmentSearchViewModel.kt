@@ -64,6 +64,11 @@ class AppointmentSearchViewModel(
         _state.update { it.copy(query = text, nextCursor = null, loadingMore = false) }
         if (debounceMs > 0) delay(debounceMs)
         if (mine != gen.get()) return
+        fetch(mine, term)
+    }
+
+    /** Reads the first page of [term] as generation [mine]; an answer, or a failure, of an older generation is dropped. */
+    private suspend fun fetch(mine: Int, term: String) {
         _state.update { it.copy(loading = true) }
         try {
             val page = api.searchAppointments(acting.branchId, role, term)
@@ -77,10 +82,27 @@ class AppointmentSearchViewModel(
                 }
             }
         } catch (e: CancellationException) {
+            // A request cancelled with the page's scope must not leave the page loading.
+            if (mine == gen.get()) _state.update { it.copy(loading = false) }
             throw e
         } catch (e: Exception) {
             if (mine == gen.get()) _state.update { it.copy(loading = false, error = errorRef(e)) }
         }
+    }
+
+    /**
+     * What the page does when it comes into composition with [text] in its field (a return from a result, or a page recreated
+     * by a rotation or a restart): a term this model has not answered is searched at once, with no pause; the answered one is
+     * only read again ([refresh]). A text too short to send leaves the model as it is.
+     */
+    suspend fun resume(text: String) {
+        val term = text.trim()
+        val s = _state.value
+        if (!sendable(term)) return refresh()
+        if (s.searched && s.query.trim() == term) return refresh()
+        val mine = gen.incrementAndGet()
+        _state.update { it.copy(query = text, nextCursor = null, loadingMore = false) }
+        fetch(mine, term)
     }
 
     /** Appends the next page for the same term; dropped when a newer term started meanwhile. */

@@ -10,6 +10,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
@@ -728,5 +730,71 @@ class StaffCalendarScreenTest {
         openSearchWithText(search)
         back()
         assertOpensEmpty(search)
+    }
+
+    // ---- S31 fix pass: the page over the calendar
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h2600dp")
+    fun `a tap on the search page's edge does not reach the calendar`() {
+        val booked = mutableListOf<Booked>()
+        val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
+        show(
+            ActingRole.manager, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), booked,
+            day = day, view = CalendarView.week, search = searchModel(),
+        )
+        rule.waitUntil(5_000) { exists("week-body-$day") && exists("calendar-search") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        val d = density
+        // Taps down both edges, where the page's own padding is blank: in the Week view any of them would book.
+        rule.onRoot().performTouchInput {
+            var y = 20f
+            while (y < height) {
+                click(Offset(8f * d, y))
+                click(Offset(width - 8f * d, y))
+                y += 120f * d
+            }
+        }
+        rule.waitForIdle()
+        assertTrue("no booking opened under the search", booked.isEmpty())
+    }
+
+    @Test fun `the calendar under the search page is hidden from accessibility`() {
+        showCalendar(CalendarView.month, search = searchModel())
+        rule.waitUntil(5_000) { exists("calendar-view-menu") && exists("month-grid") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        rule.waitForIdle()
+        assertTrue("the view menu is hidden", !exists("calendar-view-menu"))
+        assertTrue("the month grid is hidden", !exists("month-grid"))
+        back()
+        rule.waitUntil(5_000) { exists("calendar-view-menu") && exists("month-grid") }
+    }
+
+    @Test fun `coming back from a result leaves the keyboard down`() {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(availabilityJson(emptyList(), emptyList())))
+        fake.on("GET", "/branches/b1/calendar", page(emptyList()))
+        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), prefs)
+        runBlocking { vm.start() }
+        val search = searchModel()
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        tester.setContent {
+            dev.omni.pilot.ui.theme.OmniTheme(dev.omni.pilot.ui.theme.ThemePreference.light, androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> }, search = search)
+            }
+        }
+        rule.waitUntil(5_000) { exists("calendar-search") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("search-field").assertIsFocused()
+        rule.onNodeWithTag("search-field").performTextInput("da")
+        rule.waitUntil(5_000) { exists("appt-row-s-a1") }
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { exists("appt-row-s-a1") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("search-field").assertIsNotFocused()
     }
 }

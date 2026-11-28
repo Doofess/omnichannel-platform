@@ -374,4 +374,15 @@ class MemberAppointmentsScreenTest {
         back()
         rule.waitUntil(5_000) { runBlocking { prefs.calendarView(ActingRole.member).first() } == CalendarView.list }
     }
+
+    @Test fun `the member's calendar under the search page is hidden from accessibility`() {
+        showWithBack(search = searchModel())
+        rule.waitUntil(5_000) { exists("calendar-view-menu") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        rule.waitForIdle()
+        assertTrue("the view menu is hidden", !exists("calendar-view-menu"))
+        back()
+        rule.waitUntil(5_000) { exists("calendar-view-menu") }
+    }
 }

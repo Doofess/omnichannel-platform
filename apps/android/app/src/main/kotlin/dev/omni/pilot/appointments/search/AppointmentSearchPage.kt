@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -48,6 +49,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniIconButton
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.contentBottomPadding
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -116,14 +118,27 @@ fun AppointmentSearchPage(
     var typed by rememberSaveable { mutableStateOf(vm.state.value.query) }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    // The field takes focus and the keyboard only when the page opens: the flag survives a trip to a result, so coming back
+    // leaves the keyboard down over the results; closing the page drops it, so the next open focuses again.
+    var focused by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        focus.requestFocus()
-        keyboard?.show()
+        if (!focused) {
+            focus.requestFocus()
+            keyboard?.show()
+            focused = true
+        }
     }
-    // Back from a result: what was cancelled or moved meanwhile leaves the results (D539 lists confirmed ones only).
-    LaunchedEffect(vm) { vm.refresh() }
+    // Coming back (or recreated by a rotation or a restart): a typed term the model has not answered is searched at once,
+    // otherwise what was cancelled or moved meanwhile leaves the results (D539 lists confirmed ones only).
+    LaunchedEffect(vm) { vm.resume(typed) }
     val items = remember(state.hits) { lines(state.hits) }
-    Column(modifier.fillMaxSize().background(c.bg).testTag("search-page"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // The page takes every touch: a tap where nothing on it answers must not reach the calendar still composed under it.
+    Column(
+        modifier.fillMaxSize().background(c.bg)
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+            .testTag("search-page"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -161,7 +176,7 @@ fun AppointmentSearchPage(
         LazyColumn(
             Modifier.weight(1f).padding(horizontal = 16.dp).testTag("search-results"),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            contentPadding = PaddingValues(bottom = contentBottomPadding(16.dp)),
         ) {
             if (state.searched && state.hits.isEmpty() && state.error == null) {
                 item(key = "empty") { MutedText(str(K.APPOINTMENTS_SEARCH_EMPTY), Modifier.testTag("search-empty")) }
