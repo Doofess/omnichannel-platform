@@ -138,7 +138,15 @@ fun CalendarViewPill(
                 onDismissRequest = { open = false },
                 properties = PopupProperties(focusable = true),
             ) {
-                Box(Modifier.padding(PanelEdge)) {
+                // The window keeps room around the panel for its shadow; a press in that room is outside the panel.
+                Box(
+                    Modifier.pointerInput(edgePx) {
+                        awaitEachGesture {
+                            val p = awaitFirstDown(requireUnconsumed = false).position
+                            if (p.x < edgePx || p.y < edgePx || p.x > size.width - edgePx || p.y > size.height - edgePx) open = false
+                        }
+                    }.padding(PanelEdge),
+                ) {
                     // The rows answer only once the panel is fully open: before that the panel lies over the pill, and a
                     // second tap there closes it instead of choosing the row under the finger.
                     GrowingPanel(view, progress, ready = open && progress >= 1f, onChoose = { open = false; onView(it) }, onClose = { open = false })

@@ -136,6 +136,17 @@ class CalendarViewPillTest {
         rule.onAllNodesWithTag("calendar-view-panel").assertCountEquals(0)
     }
 
+    @Test fun `a tap just outside the panel, in its shadow's room, closes it`() {
+        show()
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.waitForIdle()
+        // 4 dp past the panel's bottom edge: inside the popup window (it keeps 8 dp of room for the shadow), outside the panel.
+        rule.onNodeWithTag("calendar-view-panel").performTouchInput { click(Offset(width / 2f, height + 4.dp.toPx())) }
+        rule.waitForIdle()
+        assertEquals(emptyList<CalendarView>(), picked)
+        rule.onAllNodesWithTag("calendar-view-panel").assertCountEquals(0)
+    }
+
     @Test fun `with motion on a row works once the panel is open`() {
         show(motion = true)
         rule.onNodeWithTag("calendar-view-menu").performClick()
