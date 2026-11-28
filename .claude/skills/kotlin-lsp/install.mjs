@@ -43,7 +43,7 @@ async function download(url, file) {
 
 function tarCommand() {
   // Windows' own bsdtar reads zip; a GNU tar earlier on PATH (Git Bash) does not.
-  const sys = path.join(process.env.SystemRoot || 'C:\Windows', 'System32', 'tar.exe');
+  const sys = path.join(process.env.SystemRoot || 'C:/Windows', 'System32', 'tar.exe');
   return fs.existsSync(sys) ? sys : 'tar';
 }
 

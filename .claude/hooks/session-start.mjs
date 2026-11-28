@@ -87,8 +87,8 @@ async function kotlinWarning() {
   try {
     if (!process.env.LOCALAPPDATA) return null;
     const skillModule = new URL('../skills/kotlin-lsp/kotlin-lsp.mjs', import.meta.url);
-    const { installDir, KOTLIN_LSP_VERSION } = await import(skillModule.href);
-    if (existsSync(installDir())) return null;
+    const { installDir, serverCommand, KOTLIN_LSP_VERSION } = await import(skillModule.href);
+    if (existsSync(serverCommand(installDir()).command)) return null;
     return `kotlin-lsp ${KOTLIN_LSP_VERSION} is not installed, so Kotlin diagnostics are off: run pnpm setup:kotlin-lsp.`;
   } catch {
     return null;
@@ -104,7 +104,7 @@ async function main() {
 
   const branch = (gitOut(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']) ?? '').trim();
   if (!branch) return;
-  const status = gitOut(cwd, ['status', '--porcelain']) ?? '';
+  const status = gitOut(cwd, ['--no-optional-locks', 'status', '--porcelain']) ?? '';
   const count = status.split(/\r?\n/).filter((l) => l.trim() !== '').length;
   const out = [`Branch ${branch}, ${count} uncommitted files.`];
   for (const warning of [localSettingsWarning(root), await kotlinWarning()]) if (warning) out.push(warning);

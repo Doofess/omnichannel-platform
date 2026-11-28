@@ -10,10 +10,14 @@ after(cleanup);
 const SCRIPT = hook('session-start.mjs');
 const KOTLIN_VERSION = '271.2085.0';
 
-/** A LOCALAPPDATA folder; `installed` creates the kotlin-lsp install folder the hook looks for. */
+/** A LOCALAPPDATA folder; `installed` creates the kotlin-lsp install with its server binary, `'folder'` the folder alone. */
 function localAppData({ installed = true } = {}) {
   const dir = tmpDir('ss-lad-');
-  if (installed) fs.mkdirSync(path.join(dir, 'omni', 'kotlin-lsp', KOTLIN_VERSION), { recursive: true });
+  if (installed) {
+    const bin = path.join(dir, 'omni', 'kotlin-lsp', KOTLIN_VERSION, 'bin');
+    fs.mkdirSync(bin, { recursive: true });
+    if (installed !== 'folder') fs.writeFileSync(path.join(bin, 'intellij-server.exe'), '');
+  }
   return dir;
 }
 
@@ -194,7 +198,12 @@ describe('session-start: kotlin-lsp install warning', () => {
     assert.match(ctx, /pnpm setup:kotlin-lsp/);
   });
 
-  it('is quiet when the install folder exists', () => {
+  it('warns when the install folder exists without the server binary (an interrupted install)', () => {
+    const dir = repo();
+    assert.match(ctxOf(dir, { lad: localAppData({ installed: 'folder' }) }), /kotlin-lsp 271\.2085\.0 is not installed/);
+  });
+
+  it('is quiet when the server binary is installed', () => {
     const dir = repo();
     assert.doesNotMatch(ctxOf(dir), /kotlin-lsp/);
   });
