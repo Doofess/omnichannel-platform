@@ -725,8 +725,8 @@
     },
     {
       "path": "docs/research/README.md",
-      "bytes": 1230,
-      "sha256": "16511f75cb0dd49b0aac8f1968a749227dd3d77b6c530219ffc2fbecef93612f"
+      "bytes": 1506,
+      "sha256": "cb6f7678b87259a75a0446af8dfbcac40140396d5b6b179eb6bb93abaddeac0e"
     },
     {
       "path": "docs/research/TRAINING_PROGRAMS.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 126945,
-      "sha256": "ccc7ab26bdc6c5f2de655d5418c8e96c1c46bc5e9c519a478ae97745f3130ad5"
+      "bytes": 127031,
+      "sha256": "a8b216084fccb135fef6c9d4f545cd075d58443410d1fe9dfa8c75a39811a905"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1246967,
-      "sha256": "a634c84cc6e87b406e7066bf345f8fb45464ee793db005d3e4393213da92c75c"
+      "bytes": 1247300,
+      "sha256": "e34e9000803fbd4a8a4266f1e308f2c7219c8f790da4cd05b42072258a787056"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3515,8 +3515,8 @@
     },
     {
       "path": "docs/research/SLICE_2_UX_RESEARCH.md",
-      "bytes": 278742,
-      "sha256": "8c5d61ef897a1c79bcf8a6d0c4a779df572ff0d218ddab981fcd7a485a90aa13"
+      "bytes": 279300,
+      "sha256": "ccd93e16295872614de409216cd81fcc012e0a523f771916792bb4b23dd08a67"
     }
   ]
 }

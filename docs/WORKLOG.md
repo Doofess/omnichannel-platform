@@ -8935,7 +8935,8 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 ## November 28, 2026 — Claude — Slice-2 UX research committed
 
 **Changed files**
-- `docs/research/SLICE_2_UX_RESEARCH.md` (new): the slice-2 UX research, copied byte for byte from the main checkout, where it was untracked (dated November 22, 2026).
+- `docs/research/SLICE_2_UX_RESEARCH.md` (new): the slice-2 UX research, copied byte for byte from the main checkout, where it was untracked (dated November 22, 2026). Review round 1 added a dated status note under its intro: most items have been built since, and the slice table and DECISIONS are the authority.
+- `docs/research/README.md`: the file is listed in the research index.
 - `docs/STATUS.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
 
 **Source and status**
@@ -8944,7 +8945,8 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - Checked before committing: no secrets. Its phone numbers are synthetic test values, or the chain's customer-service number already in `docs/BRANCH_INFORMATION.md`.
 
 **Verification**
-- `cmp` of the two copies: byte-identical (278742 bytes, LF).
+- `cmp` of the two copies before the status note: byte-identical (278742 bytes, LF).
+- `docs/DECISIONS.md` cites the file 13 times: the notes from S11 to S21, and one older note.
 
 **Open questions**
 - None new.
