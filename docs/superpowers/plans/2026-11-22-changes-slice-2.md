@@ -51,7 +51,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S21 | Weekly and monthly grids fill the screen down to the bottom, plus button over the grid; monthly view revamped | built (D533) |
 | S22 | Home: "new tour" becomes "new appointment" | built (D530, part B of `2026-11-27-activity-and-side-menu.md`): one New appointment card on Home for everyone who can book ("Book with {trainer}" for a member), one desk button on Windows, Tour last in the type list; the hand check waits for the end of the file |
 | S23 | Booking screen's "החלפה" becomes a round yellow pencil | built with S01 (D496) |
-| S24 | Monthly view, other views, then Android back returns to the first view | open |
+| S24 | Monthly view, other views, then Android back returns to the first view | built (D535) |
 | S25 | Branch page edit button as a round yellow icon in the corner | held: on 2026-11-22 the user said of the branch page "in this page specifcally leave it as it is"; confirm at S25 |
 | S26 | Bottom bar: appointments in the middle | built (D528): the bar is Home, Appointments, Activity |
 | S27 | Request cards: hourglass icon instead of "open" | built with S14 (D523): an hourglass and "Today", "Yesterday" or "{n} days" |
