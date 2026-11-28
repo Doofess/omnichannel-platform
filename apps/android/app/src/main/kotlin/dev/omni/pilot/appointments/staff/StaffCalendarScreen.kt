@@ -124,8 +124,9 @@ fun StaffCalendarScreen(
     LaunchedEffect(vm) { vm.start() }
     LaunchedEffect(vm) { vm.watch() }
     // D535: the view on show when the screen first showed its loaded view; Back returns straight to it while another view shows.
-    var firstView by rememberSaveable { mutableStateOf<CalendarView?>(null) }
-    LaunchedEffect(state.ready) { if (state.ready && firstView == null) firstView = state.view }
+    // Per model: the same place in the shell given another role's calendar starts that role's own first view.
+    var firstView by rememberSaveable(vm) { mutableStateOf<CalendarView?>(null) }
+    LaunchedEffect(vm, state.ready) { if (state.ready && firstView == null) firstView = state.view }
     // Only once the page has settled: while pages change, Back belongs to the change (shell/Tabs.kt).
     val settled by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     BackHandler(enabled = settled == Lifecycle.State.RESUMED && firstView != null && state.view != firstView) {

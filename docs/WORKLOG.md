@@ -8962,7 +8962,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 **Changed files**
 - `apps/android/.../appointments/staff/StaffCalendarScreen.kt`, `.../member/MemberAppointmentsScreen.kt`: the screen keeps the view it first showed after loading (`rememberSaveable`). While another view is on show and the page has settled (RESUMED), a `BackHandler` returns to it through the view menu's own path: `vm.setView` for staff; for members, clearing the opened day and remembering the view again. The member screen reads its first view through `rememberUpdatedState`, as the effect alone caught a stale value.
 - `apps/desktop/src/renderer/calendar/CalendarPage.tsx`: Alt+Left (without Ctrl, Shift or Meta, in Hebrew too), the `BrowserBack` key and mouse button 3 return to the view the page opened on. A page opened on an appointment or tour returns to the Day view. Back is taken from the provider picker too, as focus stays there after a pick. Nothing happens inside a dialog or a text field, and the event is left alone on the first view.
-- Tests: `StaffCalendarScreenTest` (4 new), `MemberAppointmentsScreenTest` (2 new), `SideMenuTest` (1 new: Back with the menu open closes the menu and leaves the view), `TabStackNavigationTest` (2 new: Back while an appointment opens from the calendar leaves it; a second Back while the calendar comes back does nothing), `apps/desktop/test/renderer/calendar/back.test.tsx` (new, 9).
+- Tests: `StaffCalendarScreenTest` (5 new), `MemberAppointmentsScreenTest` (2 new), `SideMenuTest` (1 new: Back with the menu open closes the menu and leaves the view), `TabStackNavigationTest` (2 new: Back while an appointment opens from the calendar leaves it; a second Back while the calendar comes back does nothing), `apps/desktop/test/renderer/calendar/back.test.tsx` (new, 9).
 - Cleanups carried from PR #220's third review round: `AddFabTest.kt` unused imports, `MonthGrid.kt` `lines` → `cellLines`, `MonthGridTest.kt` imports `Lang`.
 - `docs/DECISIONS.md` (the D535 row and the note "Calendar Back (S24; D535)"), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the slice table (S24 built), the plan `docs/superpowers/plans/2026-11-28-calendar-back.md`, `FILE_MANIFEST.json`.
 
@@ -8974,7 +8974,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 **Verification**
 - Watched fail before the change: the five Android tests that need Back (a `ComposeTimeoutException`: the view stayed), and the five Windows tests that need it (the event not taken). The guard tests passed before and after, as they should.
 - Windows mutations, each caught by the tests: no Shift check, the mouse ignoring dialogs, always preventing the event, a page opened on an appointment remembering "day", and any mouse button counting as Back (this one needed a new check).
-- `StaffCalendarScreenTest` 27, `MemberAppointmentsScreenTest` 17, `SideMenuTest` 24, `TabStackNavigationTest` 47, `MonthGridTest` 34, `AddFabTest` 3: all passed.
+- `StaffCalendarScreenTest` 28, `MemberAppointmentsScreenTest` 17, `SideMenuTest` 24, `TabStackNavigationTest` 47, `MonthGridTest` 34, `AddFabTest` 3: all passed.
 - Whole-branch review (Opus, fresh context), 8 findings:
   - Fixed: the WORKLOG entry (this one).
   - Not reproduced: "Back while a page opens changes the calendar". A test shows the page-change handler already takes that Back; it fails when no Back is pressed, so it does reach the opening page.
@@ -8982,6 +8982,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
   - Fixed: Alt+Left while the provider picker has focus (the new test failed first).
   - Fixed: the wording of rulings 3 and 5 and of the FRONTEND_PLAN bullet.
   - Deferred minors: after a rotation with the side menu open, Back changes the view before closing the menu (the NavHost's own handler has the same order); the member screen shows the remembered view for a moment when Back writes another one (as the view menu does); a few test gaps.
+- Pre-merge review round 1 (PR #222), 5 findings. Fixed: the staff calendar's first view is kept per model, so the same place in the shell given another role's calendar starts that role's own first view (the new test failed first). Not changed: the other four, with the reasons on the PR.
 - The first full gate run had one failure in `StaffCardScreenTest` ("multithreaded access to SnapshotStateObserver"), a file this branch does not touch. It passed 18/18 three times alone, and the rerun of the gate passed.
 - `scripts/android-gate.sh`: exit 0, 3343 tests passed, with drift, Kotlin models, strings and calendar vectors ok. `pnpm test:desktop`: 125 files, 2152 tests passed. The desktop web type check is clean.
 
