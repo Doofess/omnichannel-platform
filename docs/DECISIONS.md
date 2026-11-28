@@ -1131,3 +1131,5 @@ Consequences (Claude analysis, not user decisions): D118 + D119 put real member 
   5. Material 3's own newer menu parts are experimental in the app's Material 3 version (1.4.0), so the panel is the app's own code.
   6. The Today button stays a separate round button before the pill, shown only when today is off screen (D418).
   7. Windows: the icons are 16 px before the words in the switch; the growing panel is not paired, because the Windows calendar has no menu (D433).
+  8. While the panel grows (250 ms), a press anywhere on it closes it and the rows do not answer, so a quick second tap on the pill never picks the Day row under the finger (whole-branch review). Once the panel is open, the pill's spot is under the Day row, as in the Outlook reference.
+  9. The List icon mirrors in Hebrew, its bullets on the right, in both apps (whole-branch review); the three calendar icons do not.
