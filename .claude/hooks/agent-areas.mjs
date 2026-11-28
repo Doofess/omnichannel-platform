@@ -35,8 +35,25 @@ export function ownerOf(rel) {
   return OTHER_OWNER;
 }
 
-/** Nearest existing folder of `abs`, resolved through links, plus the part below it that does not exist yet. */
+/**
+ * `abs` resolved through links: the file itself when it exists (a file link is judged by its target), otherwise its
+ * nearest existing folder resolved through links plus the part below it that does not exist yet.
+ */
 function realFolderOf(abs) {
+  let exists = false;
+  try {
+    fs.lstatSync(abs);
+    exists = true;
+  } catch {
+    /* not there yet: walk up to the nearest existing folder */
+  }
+  if (exists) {
+    try {
+      return fs.realpathSync.native(abs);
+    } catch {
+      return null; // a dangling link: a write through it lands somewhere unknown
+    }
+  }
   let dir = path.dirname(abs);
   const rest = [path.basename(abs)];
   for (let i = 0; i < 64; i += 1) {
@@ -77,6 +94,7 @@ export function scopeVerdict(area, absFile, cwd) {
   const prefixes = AREAS[area];
   if (!prefixes) return `Unknown agent area \`${area}\`: expected one of ${Object.keys(AREAS).join(', ')}.`;
   const abs = realFolderOf(absPath(absFile, cwd));
+  if (!abs) return `\`${area}\` agent: ${toPosix(absFile)} is a link whose target can't be resolved, so the edit is refused.`;
   if (GIT_DIR.test(toPosix(abs))) {
     return `\`${area}\` agent may not edit inside a .git folder (${toPosix(abs)}): its hooks and config are shared by every worktree.`;
   }

@@ -2,6 +2,7 @@
 // (.superpowers/sdd/<plan>/progress.md) are active, and which local setup is missing. Node built-ins and ./lib.mjs.
 // Fails open: any error exits 0 with at most the lines gathered so far. The note is capped at 15 lines.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { git, readInput } from './lib.mjs';
 
@@ -95,6 +96,17 @@ async function kotlinWarning() {
   }
 }
 
+// The gate hook in .claude/settings.json runs claude-setup's gate.py and ends in `exit 0`, so without the file every
+// merge goes through ungated; say so.
+function gateWarning() {
+  try {
+    if (existsSync(path.join(os.homedir(), '.claude', 'skills', 'pre-merge-review', 'gate.py'))) return null;
+    return "The pre-merge gate (~/.claude/skills/pre-merge-review/gate.py) is missing, so merges are not gated here: run claude-setup's install.ps1.";
+  } catch {
+    return null;
+  }
+}
+
 async function main() {
   const input = readInput();
   if (!input || typeof input.cwd !== 'string' || input.cwd === '') return;
@@ -107,7 +119,7 @@ async function main() {
   const status = gitOut(cwd, ['--no-optional-locks', 'status', '--porcelain']) ?? '';
   const count = status.split(/\r?\n/).filter((l) => l.trim() !== '').length;
   const out = [`Branch ${branch}, ${count} uncommitted files.`];
-  for (const warning of [localSettingsWarning(root), await kotlinWarning()]) if (warning) out.push(warning);
+  for (const warning of [localSettingsWarning(root), await kotlinWarning(), gateWarning()]) if (warning) out.push(warning);
 
   // The main checkout is the parent of the common git dir.
   let mainCheckout = null;

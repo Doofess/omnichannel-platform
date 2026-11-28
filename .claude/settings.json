@@ -175,7 +175,6 @@
     "run": "off"
   },
   "enabledMcpjsonServers": [
-    "whatsapp_biz",
     "context7"
   ]
 }

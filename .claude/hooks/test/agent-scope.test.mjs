@@ -189,6 +189,18 @@ describe('fails closed when the repo is unknown (final review I-1)', () => {
     assert.match(reason ?? '', /\.git/);
   });
 
+  it('judges a file link by its target, not by its own path (pre-merge review round 3)', (t) => {
+    const repo = repoFor();
+    const link = path.join(repo, 'apps/android/link.tsx');
+    try {
+      fs.symlinkSync(path.join(repo, 'apps/desktop/src/x.tsx'), link, 'file');
+    } catch {
+      t.skip('this PC cannot create file symlinks (Windows without Developer Mode)');
+      return;
+    }
+    assert.match(scopeVerdict('android', link, repo) ?? '', /belongs to desktop/);
+  });
+
   it('denies a path outside any repo that is not under the temp folder', () => {
     const outside = path.join(path.parse(os.tmpdir()).root, `agent-scope-no-repo-${process.pid}`, 'x.txt');
     assert.match(scopeVerdict('android', outside, os.tmpdir()) ?? '', /cannot tell which repository/);

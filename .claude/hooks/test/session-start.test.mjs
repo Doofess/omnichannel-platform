@@ -31,8 +31,15 @@ function ledger(dir, name, body) {
 }
 
 /** Run the hook in `cwd`; returns the stdout string (empty when the hook prints nothing). */
-function ctxOf(cwd, { env = {}, lad = localAppData() } = {}) {
-  const r = run(SCRIPT, { cwd, hook_event_name: 'SessionStart' }, { env: { LOCALAPPDATA: lad, ...env } });
+/** A home folder; `gate` puts claude-setup's pre-merge gate where the hook looks for it. */
+function homeDir({ gate = true } = {}) {
+  const dir = tmpDir('ss-home-');
+  if (gate) write(dir, '.claude/skills/pre-merge-review/gate.py', '# gate\n');
+  return dir;
+}
+
+function ctxOf(cwd, { env = {}, lad = localAppData(), home = homeDir() } = {}) {
+  const r = run(SCRIPT, { cwd, hook_event_name: 'SessionStart' }, { env: { LOCALAPPDATA: lad, USERPROFILE: home, HOME: home, ...env } });
   assert.equal(r.status, 0, r.stderr);
   if (!r.stdout.trim()) return '';
   assert.equal(r.json.hookSpecificOutput.hookEventName, 'SessionStart');
@@ -206,6 +213,18 @@ describe('session-start: kotlin-lsp install warning', () => {
   it('is quiet when the server binary is installed', () => {
     const dir = repo();
     assert.doesNotMatch(ctxOf(dir), /kotlin-lsp/);
+  });
+});
+
+describe('session-start: pre-merge gate warning', () => {
+  it('warns when claude-setup\'s gate.py is missing, since the gate hook then lets every merge through', () => {
+    const ctx = ctxOf(repo(), { home: homeDir({ gate: false }) });
+    assert.match(ctx, /pre-merge gate/);
+    assert.match(ctx, /install\.ps1/);
+  });
+
+  it('is quiet about the gate when gate.py is there', () => {
+    assert.doesNotMatch(ctxOf(repo()), /pre-merge gate/);
   });
 });
 

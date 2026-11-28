@@ -27,7 +27,7 @@ The scripts' only non-Node import, `vscode-languageserver-protocol`, is type-onl
 
 ## Known limits
 
-- **Content mappers are on** (the plugin's `content_mappers` option defaults to true). A project setting can't turn it off, because plugin options live in user or managed settings. It's inert with TypeScript 7.0.2, and none of this repo's `tsconfig*.json` files declares content mappers. From TypeScript 7.1, a `contentMappers` entry in a tsconfig would make the server run the command it names in every session, so review any tsconfig change that adds one.
+- **Content mappers are on** (the plugin's `content_mappers` option defaults to true). A project setting can't turn it off, because plugin options live in user or managed settings. It's inert with TypeScript 7.0.2, and none of this repo's `tsconfig*.json` files declares content mappers. From TypeScript 7.1, a `contentMappers` entry in a tsconfig would make the server run the command it names in every session, so review any tsconfig change that adds one; `.claude/hooks/test/tsconfig-guard.test.mjs` fails while a tracked tsconfig declares one.
 - **Idle shutdown:** the server stops after 10 minutes without requests, and starts again on the next one.
 
 The upstream marketplace file, tests, docs, CI and npm files are not copied.
