@@ -17,6 +17,7 @@ export const AREAS = {
     'packages/api-client/',
     'packages/member-import/',
     'packages/branch-setup/',
+    'packages/strings/',
     ...EVERY_AREA,
   ],
 };

@@ -80,6 +80,11 @@ describe('scopeVerdict', () => {
     assert.equal(scopeVerdict('backend', path.join(repo, 'supabase/migrations/x.sql'), repo), undefined);
   });
 
+  it('allows backend packages/strings/src/errors.ts (a new error code needs its text, migrations.md)', () => {
+    const repo = repoFor();
+    assert.equal(scopeVerdict('backend', path.join(repo, 'packages/strings/src/errors.ts'), repo), undefined);
+  });
+
   it('allows .superpowers/** for every area', () => {
     const repo = repoFor();
     for (const area of Object.keys(AREAS)) {
