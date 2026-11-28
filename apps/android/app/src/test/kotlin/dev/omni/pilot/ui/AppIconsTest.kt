@@ -18,11 +18,12 @@ class AppIconsTest {
         AppIcons.DownloadSimple, AppIcons.Moon, AppIcons.DeviceMobile, AppIcons.Desktop, AppIcons.GenderMale, AppIcons.GenderFemale,
         AppIcons.Barbell, AppIcons.ClipboardText, AppIcons.Waiter, AppIcons.Briefcase, AppIcons.ShieldCheck, AppIcons.Medal,
         AppIcons.GlobeHemisphereEast, AppIcons.Crown, AppIcons.List,
+        AppIcons.CalendarDot, AppIcons.CalendarWeek, AppIcons.CalendarDots, AppIcons.ListBullets,
     )
 
-    @Test fun `all 48 icons build on a 256 grid at 24 dp`() {
-        assertEquals(48, all.size)
-        assertEquals(48, all.map { it.name }.toSet().size)
+    @Test fun `all 52 icons build on a 256 grid at 24 dp`() {
+        assertEquals(52, all.size)
+        assertEquals(52, all.map { it.name }.toSet().size)
         for (i in all) {
             assertEquals(i.name, 256f, i.viewportWidth, 0f)
             assertEquals(i.name, 256f, i.viewportHeight, 0f)
