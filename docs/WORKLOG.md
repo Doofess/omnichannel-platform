@@ -9037,7 +9037,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Changed files**
 - `apps/android/.../calendar/CalendarViewPill.kt`: given a people menu (`PeopleMenu` of `PersonEntry`), the pill becomes a 48 dp-tall capsule of two 48 dp buttons, the people icon (`AppIcons.Users`) before the view icon in reading order. The people icon grows into a panel the way the view icon does (D536): a list at most 60% of the window tall that scrolls, 200 to 300 dp wide, opening with the chosen row in view; the tour entries first, then the providers, each row with its role icon and the chosen one filled in the soft tone in bold. One panel is open at a time, and a panel that closes keeps its own rows while it shrinks; a people menu that goes away (the role or branch changed) closes its panel.
-- `apps/android/.../calendar/CalendarTopBar.kt`: passes the people menu to the pill and shows the chosen entry's name as one muted line under the title (`calendar-person`). The title fits a 360 dp phone: it gives up its icon, then steps down from 28 sp to 20 sp on two lines and last takes three lines at 20 sp, never cut and never broken inside a word. A two-month title has a zero-width space after its en dash (`TITLE_DASH`) so a line may end there; its content description has a plain en dash for a screen reader.
+- `apps/android/.../calendar/CalendarTopBar.kt`: passes the people menu to the pill and shows the chosen entry's name as one muted line under the title (`calendar-person`). The title fits a 360 dp phone: it gives up its icon, then steps down from 28 sp to 20 sp on two lines and last takes three lines at 20 sp; at the default text size it is never cut or broken inside a word (narrower phones and larger fonts: issue #225). A two-month title has a zero-width space after its en dash (`TITLE_DASH`) so a line may end there; its content description has a plain en dash for a screen reader.
 - `apps/android/.../appointments/staff/ProviderPicker.kt`: the chip row is gone; `peopleMenu` builds the menu from the calendar's state (tags `provider-<id>` and `tours-<key>`), and a locked trainer gets none. A provider's role icon is the kind of calendar the acting role reads for them (`StaffCalendarViewModel.kindOf`, from `providerKindFor`). `StaffCalendarScreen.kt`: the chips under the top row are gone and the top bar gets the menu.
 - Tests: `CalendarViewPillTest` (13 new), `CalendarTopBarTest` (3 new; the en dash test also checks the zero-width space), `CalendarTopBarFitTest` (2 new: every Month and Week title of the year on a 360 dp staff row, in English and in Hebrew), `StaffCalendarScreenTest` (4 new; the two-month title uses `TITLE_DASH`), `StaffCalendarToursTest` (1 new).
 - `docs/DECISIONS.md` (D537 built, the note "People menu (S32; D537)" with rulings 1 to 8), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the slice table (S32 built), the plan `docs/superpowers/plans/2026-11-28-people-menu.md`, `FILE_MANIFEST.json`.
@@ -9069,10 +9069,17 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
   - Not changed: the title is not measured again on each recomposition in practice. `rememberTextMeasurer()` keeps 8 layouts (Compose UI 1.12.1, `DefaultCacheSize`) and the fit search measures at most 7 inputs, so a repeat is a cache hit.
   - Not changed: picking by the tag's prefix, as in round 1.
 - `scripts/android-gate.sh` after round 2: exit 0, 3381 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+- Pre-merge review round 3 (`/code-review high` on `5d92ec6d`): five nits.
+  - Needed a decision: when no step fits, the last one is shown anyway. A probe (Robolectric, native graphics, not committed) found that on a 360 dp phone at 1.15x and 1.3x system font Hebrew fits but English "September–October" (and at 1.3x "November–December") breaks just before the dash, and on a 320 dp phone the staff row leaves the title about 72 dp, so month names break inside the word in both languages. The user chose "Merge, track in an issue (Recommended)" in AskUserQuestion: the wording in the KDoc, ruling 8 and this entry now says "at the default text size", and issue #225 holds the measurements and the options.
+  - Not changed: measuring on each recomposition (the layout cache, as in round 2; the pill's animation recomposes only the pill).
+  - Not changed: `calendarTitle` returns the zero-width space. Its only caller is `CalendarTopBar`, and its KDoc names `TITLE_DASH`.
+  - Not changed: the long-list test's 800 dp is the test class's own screen (`qualifiers = "w400dp-h800dp"`), and removing the height cap fails it.
+  - Not changed: the people menu coming back mid-close cannot happen, for the same reason as round 2 (`initialise()` sets the menu's inputs once per view model).
 
 **Open questions**
 - The rulings in the DECISIONS note "People menu (S32; D537)".
 - The emulator look is part of the one hand check at the end of slice 2.
+- Issue #225: the title on phones narrower than 360 dp and with larger system fonts, to settle with the UI/UX bundle (D374).
 
 **Next action**
 - Pre-merge review of the S32 pull request, then merge.

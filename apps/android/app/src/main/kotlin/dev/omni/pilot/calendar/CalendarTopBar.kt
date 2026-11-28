@@ -88,7 +88,8 @@ fun calendarTitle(view: CalendarView, selected: LocalDate): String {
  * `calendar-view-menu`) showing the icon of the view on show; it grows into a panel of Day, Week, Month and List whose rows keep
  * the tags `calendar-view-<view>` and mark the view on show with the soft tone and `selected` semantics. With [people] the pill
  * gets its people segment (S32, D537) and the chosen entry's name shows as one muted line under the title (tag `calendar-person`).
- * The title gives up its icon and then steps down in size (28 to 20 sp, last three lines) so it is never cut or broken inside a word.
+ * The title gives up its icon and then steps down in size (28 to 20 sp, last three lines) so that, on a 360 dp phone at the
+ * default text size, it is never cut or broken inside a word; narrower phones and larger fonts are issue #225.
  */
 @Composable
 fun CalendarTopBar(
@@ -111,7 +112,8 @@ fun CalendarTopBar(
         if (openMenu != null) MenuButton(openMenu)
         // The icon gives way to a title that needs its room (a week across two months on a narrow phone, or the staff row
         // with the side menu's button, Today and the two-button pill, S32), and then the title steps down from 28 sp to 20 sp
-        // on two lines, and last to 20 sp on three, until it reads whole: never cut, and no line ending inside a word. The
+        // on two lines, and last to 20 sp on three, until it reads whole: not cut, and no line ending inside a word. When no
+        // step reads whole (a phone narrower than 360 dp or a larger font, issue #225) the last step is shown anyway. The
         // title is measured before anything is drawn, so the icon never shows beside a title it would cut, and the answer
         // follows the width, the text and the font size with nothing remembered.
         BoxWithConstraints(Modifier.weight(1f)) {
