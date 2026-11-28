@@ -8,6 +8,7 @@ import dev.omni.pilot.api.model.Provider
 import dev.omni.pilot.calendar.PeopleMenu
 import dev.omni.pilot.calendar.PersonEntry
 import dev.omni.pilot.staff.StaffPowers
+import dev.omni.pilot.staff.roleLabel
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 
@@ -75,7 +76,8 @@ private fun byProvider(providerKind: String) =
  * The people menu of the staff calendar (S32, D537): the tour entries first (My tours, then the other receptionists), then
  * one entry per provider choice, the one on show chosen. Null for a locked role or when there is no entry at all. A tour
  * entry's spoken name carries the word "Tour"; its role icon is the receptionist's. A provider's role icon is [kindOf], the kind of
- * calendar the acting role reads for them (the VM's `kindOf`). Tags: `tours-<key>` (`tours-mine` for My
+ * calendar the acting role reads for them (the VM's `kindOf`), and its spoken name adds that role's word ("Dana, Trainer";
+ * the slash form in Hebrew, as everywhere a role names another person), so the icon is not the only sign of it. Tags: `tours-<key>` (`tours-mine` for My
  * tours), `provider-<id>`; picking a tag goes to [onTours] (the key) or [onProvider] (the id).
  */
 @Composable
@@ -87,7 +89,8 @@ fun peopleMenu(state: StaffCalendarState, kindOf: (Provider) -> String, onProvid
         val name = if (e.key == MY_TOURS_KEY) mine else tour + " · " + e.name
         PersonEntry("tours-${e.key}", name, tour + ", " + (if (e.key == MY_TOURS_KEY) mine else e.name), "receptionist", true)
     } + state.providers.map { p ->
-        PersonEntry("provider-${p.id}", p.display_name, p.display_name, kindOf(p), false)
+        val kind = kindOf(p)
+        PersonEntry("provider-${p.id}", p.display_name, p.display_name + ", " + roleLabel(kind), kind, false)
     }
     if (entries.isEmpty()) return null
     val chosen = state.tourKey?.let { "tours-$it" } ?: state.provider?.id?.let { "provider-$it" }

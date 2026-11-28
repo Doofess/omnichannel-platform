@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
@@ -209,7 +210,7 @@ class StaffCalendarScreenTest {
         assertTrue("no consultant meeting type: no free time is asked for", fake.requestsTo("GET", "/branches/b1/availability").isEmpty())
     }
 
-    @Test fun `a receptionist's people menu shows the consultant icon for a provider with both profiles`() {
+    @Test fun `a receptionist's people menu shows and says the consultant role for a provider with both profiles`() {
         val both = """{"id":"b1x","display_name":"Both","provider_profiles":[{"id":"p-b1x-t","branch_id":"b1","kind":"trainer","enabled":true},{"id":"p-b1x-c","branch_id":"b1","kind":"consultant","enabled":true}]}"""
         show(ActingRole.receptionist, listOf(both), listOf(typeJson("t1", "consultant_meeting")), mutableListOf())
         rule.waitUntil(5_000) { exists("calendar-people") }
@@ -218,6 +219,8 @@ class StaffCalendarScreenTest {
         rule.waitUntil(5_000) { exists("provider-b1x") }
         rule.onNode(hasTestTag("role-icon-consultant") and hasAnyAncestor(hasTestTag("provider-b1x")), useUnmergedTree = true).assertExists()
         rule.onAllNodes(hasTestTag("role-icon-trainer") and hasAnyAncestor(hasTestTag("provider-b1x")), useUnmergedTree = true).assertCountEquals(0)
+        // The icon is not the only sign of the role: a screen reader hears it after the name.
+        rule.onNodeWithTag("provider-b1x").assertContentDescriptionEquals("Both, " + hebrew("account.role.consultant"))
     }
 
     @Test fun `a trainer's calendar has no people icon and no name line`() {
