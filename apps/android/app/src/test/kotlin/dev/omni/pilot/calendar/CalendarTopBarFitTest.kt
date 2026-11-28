@@ -102,6 +102,42 @@ class CalendarTopBarFitTest {
         assertEquals(emptyList<String>(), staffTitlesBroken(Lang.he))
     }
 
+    /** Every Month title and every Week title (from the 1st and the 15th of each month, and each year end) of 2026 and 2027 reads whole at 360 dp. */
+    private fun titlesBroken(lang: Lang, threeButtons: Boolean): List<String> {
+        val shown = mutableStateOf(CalendarView.month to LocalDate.of(2026, 1, 15))
+        rule.setOmni(lang) {
+            CompositionLocalProvider(LocalOpenMenu provides {}) {
+                Box(Modifier.width(328.dp)) {
+                    CalendarTopBar(shown.value.first, shown.value.second, onView = {}, onToday = {}, people = if (threeButtons) people else null, onSearch = {})
+                }
+            }
+        }
+        val days = listOf(2026, 2027).flatMap { y -> (1..12).flatMap { m -> listOf(LocalDate.of(y, m, 1), LocalDate.of(y, m, 15)) } } +
+            listOf(LocalDate.of(2026, 12, 30), LocalDate.of(2027, 12, 31), LocalDate.of(2027, 1, 1))
+        return days.flatMap { d -> listOf(CalendarView.month to d, CalendarView.week to d) }
+            .mapNotNull { s ->
+                shown.value = s
+                rule.waitForIdle()
+                brokenTitle()
+            }
+    }
+
+    @Test fun `beside a two-button pill every 2026 and 2027 title reads whole at 360 dp in English`() {
+        assertEquals(emptyList<String>(), titlesBroken(Lang.en, threeButtons = false))
+    }
+
+    @Test fun `beside a two-button pill every 2026 and 2027 title reads whole at 360 dp in Hebrew`() {
+        assertEquals(emptyList<String>(), titlesBroken(Lang.he, threeButtons = false))
+    }
+
+    @Test fun `on the full-width line of the three-button layout every 2026 and 2027 title reads whole at 360 dp in English`() {
+        assertEquals(emptyList<String>(), titlesBroken(Lang.en, threeButtons = true))
+    }
+
+    @Test fun `on the full-width line of the three-button layout every 2026 and 2027 title reads whole at 360 dp in Hebrew`() {
+        assertEquals(emptyList<String>(), titlesBroken(Lang.he, threeButtons = true))
+    }
+
     @Test fun `a long two-month title is shown whole and the icon gives way`() {
         show(CalendarView.week, longWeek(), Lang.en)
         rule.waitForIdle()

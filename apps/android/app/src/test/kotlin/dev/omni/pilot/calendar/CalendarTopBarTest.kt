@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.strings.K
@@ -41,8 +42,9 @@ class CalendarTopBarTest {
         withToday: Boolean = false,
         lang: Lang = Lang.he,
         people: PeopleMenu? = null,
+        onSearch: (() -> Unit)? = null,
     ) = rule.setOmni(lang) {
-        CalendarTopBar(view, selected, onView = { picked += it }, onToday = if (withToday) ({ todays++ }) else null, people = people)
+        CalendarTopBar(view, selected, onView = { picked += it }, onToday = if (withToday) ({ todays++ }) else null, people = people, onSearch = onSearch)
     }
 
     private fun menu(chosen: String? = "provider-p1") = PeopleMenu(
@@ -86,9 +88,14 @@ class CalendarTopBarTest {
         assertEquals(18, icon.config[dev.omni.pilot.ui.TodayIconDay])
     }
 
-    @Test fun `the title of a month of this year is the month alone`() {
+    @Test fun `the title always shows the year after the month`() {
         show(selected = LocalDate.of(today.year, 3, 15))
-        title().assertTextEquals(hebrew("calendar.month.3"))
+        title().assertTextEquals(hebrew("calendar.month.3") + " " + isolate(today.year.toString()))
+    }
+
+    @Test fun `the English title of November 2026 reads month then year`() {
+        show(selected = LocalDate.of(2026, 11, 15), lang = Lang.en)
+        title().assertTextEquals(english("calendar.month.11") + " " + isolate("2026"))
     }
 
     @Test fun `the title of a month of another year carries the year`() {
@@ -102,9 +109,48 @@ class CalendarTopBarTest {
         while (JerusalemTime.weekOf(d).let { it.first().monthValue == it.last().monthValue || it.last().year != today.year }) d = d.plusDays(1)
         val week = JerusalemTime.weekOf(d)
         show(view = CalendarView.week, selected = d)
-        title().assertTextEquals(hebrew("calendar.month.${week.first().monthValue}") + "\u2013\u200B" + hebrew("calendar.month.${week.last().monthValue}"))
+        val year = " " + isolate(today.year.toString())
+        title().assertTextEquals(hebrew("calendar.month.${week.first().monthValue}") + "\u2013\u200B" + hebrew("calendar.month.${week.last().monthValue}") + year)
         // A screen reader is given the months with a plain en dash, without the zero-width space.
-        title().assertContentDescriptionEquals(hebrew("calendar.month.${week.first().monthValue}") + "\u2013" + hebrew("calendar.month.${week.last().monthValue}"))
+        title().assertContentDescriptionEquals(hebrew("calendar.month.${week.first().monthValue}") + "\u2013" + hebrew("calendar.month.${week.last().monthValue}") + year)
+    }
+
+    @Test fun `a week across two months of one year has the year once at the end`() {
+        // 29 November to 5 December 2026.
+        show(view = CalendarView.week, selected = LocalDate.of(2026, 12, 2), lang = Lang.en)
+        title().assertTextEquals(english("calendar.month.11") + TITLE_DASH + english("calendar.month.12") + " " + isolate("2026"))
+    }
+
+    @Test fun `a week across the year end has both years`() {
+        // 27 December 2026 to 2 January 2027.
+        show(view = CalendarView.week, selected = LocalDate.of(2026, 12, 30), lang = Lang.en)
+        title().assertTextEquals(
+            english("calendar.month.12") + " " + isolate("2026") + TITLE_DASH + english("calendar.month.1") + " " + isolate("2027"),
+        )
+    }
+
+    private fun pillBottom() = rule.onNodeWithTag("calendar-view-menu").fetchSemanticsNode().let { it.positionOnScreen.y + it.size.height }
+
+    @Test fun `with search, people and views the title sits under the buttons`() {
+        show(view = CalendarView.week, selected = LocalDate.of(2026, 12, 2), withToday = true, people = menu(), onSearch = {})
+        val t = rule.onNodeWithTag("calendar-title").fetchSemanticsNode()
+        assertTrue("title top ${t.positionOnScreen.y} pill bottom ${pillBottom()}", t.positionOnScreen.y >= pillBottom() - 1f)
+        val root = rule.onRoot().fetchSemanticsNode().size.width
+        assertTrue("title width ${t.size.width} of $root", t.size.width > root * 0.7f)
+        val p = rule.onNodeWithTag("calendar-person").fetchSemanticsNode()
+        assertTrue("person line under the title", p.positionOnScreen.y >= t.positionOnScreen.y + t.size.height - 1f)
+    }
+
+    @Test fun `with two buttons the title stays beside them`() {
+        show(withToday = true, onSearch = {})
+        val t = rule.onNodeWithTag("calendar-title").fetchSemanticsNode()
+        assertTrue("title top ${t.positionOnScreen.y} pill bottom ${pillBottom()}", t.positionOnScreen.y < pillBottom())
+    }
+
+    @Test fun `with people and views only the title stays beside them`() {
+        show(withToday = true, people = menu())
+        val t = rule.onNodeWithTag("calendar-title").fetchSemanticsNode()
+        assertTrue("title top ${t.positionOnScreen.y} pill bottom ${pillBottom()}", t.positionOnScreen.y < pillBottom())
     }
 
     @Test fun `a week across a year end names both years`() {
@@ -121,7 +167,7 @@ class CalendarTopBarTest {
 
     @Test fun `the list view titles the selected day's month`() {
         show(view = CalendarView.list, selected = LocalDate.of(today.year, 5, 9))
-        title().assertTextEquals(hebrew("calendar.month.5"))
+        title().assertTextEquals(hebrew("calendar.month.5") + " " + isolate(today.year.toString()))
     }
 
     @Test fun `Today shows only with its handler, carries today's day number and its word, and calls it`() {

@@ -327,7 +327,7 @@ class StaffCalendarScreenTest {
     // ---- D422, D423: the top row and the swipes
 
     private fun monthName(m: Int, year: Int) =
-        hebrew("calendar.month.$m") + if (year == JerusalemTime.today().year) "" else " " + dev.omni.pilot.ui.isolate(year.toString())
+        hebrew("calendar.month.$m") + " " + dev.omni.pilot.ui.isolate(year.toString())
 
     /** A manager on one trainer, with one appointment (a1, Monday 2 November 2026) returned for every range asked. */
     private fun showCalendar(view: CalendarView, day: LocalDate = monday): StaffCalendarViewModel {
@@ -471,7 +471,7 @@ class StaffCalendarScreenTest {
         rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026))
         runBlocking { vm.select(LocalDate.of(2026, 11, 30)); vm.setView(CalendarView.week) }
         rule.waitUntil(5_000) { exists("week-grid") }
-        rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026) + TITLE_DASH + monthName(12, 2026))
+        rule.onNodeWithTag("calendar-title").assertTextEquals(hebrew("calendar.month.11") + TITLE_DASH + monthName(12, 2026))
     }
 
     @Test fun `a swipe on the week grid moves the selected day seven days on and reads that week`() {
