@@ -875,3 +875,34 @@
 .lv-meta {
   color: var(--muted);
 }
+
+/* The search box leads the tools (S31, D433): the magnifier sits at its leading edge, in the muted text colour. */
+.cal-searchbox {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.cal-searchbox svg {
+  position: absolute;
+  inset-inline-start: var(--space-m);
+  color: var(--muted);
+  pointer-events: none;
+}
+.cal-search {
+  inline-size: 14rem;
+  min-block-size: 36px;
+  padding-inline-start: calc(var(--space-m) + 16px + var(--space-s));
+}
+/* The two parts of the search results, upcoming then history, each over its days. */
+.lv-partgroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+.lv-part {
+  margin: 0;
+  padding-block-end: var(--space-xs);
+  border-block-end: 1px solid var(--border);
+  font-size: var(--step-1);
+  font-weight: 700;
+}

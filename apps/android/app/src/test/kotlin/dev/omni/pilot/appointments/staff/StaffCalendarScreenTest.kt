@@ -9,6 +9,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
@@ -21,6 +24,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
@@ -97,6 +101,7 @@ class StaffCalendarScreenTest {
         booked: MutableList<Booked>,
         day: LocalDate = monday,
         view: CalendarView? = null,
+        search: dev.omni.pilot.appointments.search.AppointmentSearchViewModel? = null,
     ): StaffCalendarViewModel {
         fake.on("GET", "/branches/b1/providers", page(providerRows))
         fake.on("GET", "/branches/b1/appointment-types", page(typeRows))
@@ -123,7 +128,7 @@ class StaffCalendarScreenTest {
         }
         rule.setOmni {
             density = LocalDensity.current.density
-            StaffCalendarScreen(vm, onOpen = {}, onBook = { d, start, provider -> booked += Booked(d, start, provider) })
+            StaffCalendarScreen(vm, onOpen = {}, onBook = { d, start, provider -> booked += Booked(d, start, provider) }, search = search)
         }
         return vm
     }
@@ -327,10 +332,14 @@ class StaffCalendarScreenTest {
     // ---- D422, D423: the top row and the swipes
 
     private fun monthName(m: Int, year: Int) =
-        hebrew("calendar.month.$m") + if (year == JerusalemTime.today().year) "" else " " + dev.omni.pilot.ui.isolate(year.toString())
+        hebrew("calendar.month.$m") + " " + dev.omni.pilot.ui.isolate(year.toString())
 
     /** A manager on one trainer, with one appointment (a1, Monday 2 November 2026) returned for every range asked. */
-    private fun showCalendar(view: CalendarView, day: LocalDate = monday): StaffCalendarViewModel {
+    private fun showCalendar(
+        view: CalendarView,
+        day: LocalDate = monday,
+        search: dev.omni.pilot.appointments.search.AppointmentSearchViewModel? = null,
+    ): StaffCalendarViewModel {
         fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer"))))
         fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
         fake.on("GET", "/branches/b1/availability", Answer.ok(availabilityJson(emptyList(), emptyList())))
@@ -343,7 +352,7 @@ class StaffCalendarScreenTest {
         }
         rule.setOmni {
             dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> })
+            StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> }, search = search)
         }
         return vm
     }
@@ -471,7 +480,7 @@ class StaffCalendarScreenTest {
         rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026))
         runBlocking { vm.select(LocalDate.of(2026, 11, 30)); vm.setView(CalendarView.week) }
         rule.waitUntil(5_000) { exists("week-grid") }
-        rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026) + TITLE_DASH + monthName(12, 2026))
+        rule.onNodeWithTag("calendar-title").assertTextEquals(hebrew("calendar.month.11") + TITLE_DASH + monthName(12, 2026))
     }
 
     @Test fun `a swipe on the week grid moves the selected day seven days on and reads that week`() {
@@ -584,5 +593,208 @@ class StaffCalendarScreenTest {
         showGrids(CalendarView.week)
         rule.waitUntil(5_000) { exists("week-grid") }
         assertEquals(16f, rule.onNodeWithTag("calendar-view-menu").getBoundsInRoot().left.value, 0.5f)
+    }
+
+    // ---- S31: appointment search (D538)
+
+    private fun searchModel(role: ActingRole = ActingRole.manager): dev.omni.pilot.appointments.search.AppointmentSearchViewModel {
+        fake.on(
+            "GET", dev.omni.pilot.appointments.search.SearchFixtures.PATH,
+            dev.omni.pilot.appointments.search.SearchFixtures.page(listOf(dev.omni.pilot.appointments.search.SearchFixtures.appointmentHit("s-a1"))),
+        )
+        return dev.omni.pilot.appointments.search.AppointmentSearchViewModel(
+            fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meStaff(role)), 0,
+        )
+    }
+
+    @Test fun `the calendar's search icon opens the search page, and Back closes it with the view unchanged`() {
+        val vm = showCalendar(CalendarView.month, search = searchModel())
+        rule.waitUntil(5_000) { exists("month-day-$monday") }
+        rule.onNodeWithTag("month-day-$monday").performClick()
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.day }
+        rule.waitForIdle()
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        back()
+        rule.waitUntil(5_000) { !exists("search-page") }
+        assertEquals("the view is as it was", CalendarView.day, vm.state.value.view)
+        rule.waitForIdle()
+        // The next Back is D535's: straight to the first view.
+        back()
+        rule.waitUntil(5_000) { vm.state.value.view == CalendarView.month }
+    }
+
+    @Test fun `a trainer's pill has search and views, no people`() {
+        val vm = show(
+            ActingRole.trainer, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), mutableListOf(),
+            search = searchModel(ActingRole.trainer),
+        )
+        rule.waitUntil(5_000) { vm.state.value.ready }
+        rule.waitForIdle()
+        assertTrue(exists("calendar-search"))
+        assertTrue(exists("calendar-view-menu"))
+        assertTrue(!exists("calendar-people"))
+    }
+
+    @Test fun `returning from an opened result shows the search with its results`() {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(availabilityJson(emptyList(), emptyList())))
+        fake.on("GET", "/branches/b1/calendar", page(emptyList()))
+        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), prefs)
+        runBlocking { vm.start() }
+        // One search model for the whole test, as the screen's back-stack entry keeps it; the screen itself is rebuilt.
+        val search = searchModel()
+        val opened = mutableListOf<String>()
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        tester.setContent {
+            dev.omni.pilot.ui.theme.OmniTheme(dev.omni.pilot.ui.theme.ThemePreference.light, androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                StaffCalendarScreen(vm, onOpen = { opened += it }, onBook = { _, _, _ -> }, search = search)
+            }
+        }
+        rule.waitUntil(5_000) { exists("calendar-search") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        rule.onNodeWithTag("search-field").performTextInput("da")
+        rule.waitUntil(5_000) { exists("appt-row-s-a1") }
+        rule.onNodeWithTag("appt-row-s-a1").performClick()
+        assertEquals(listOf("s-a1"), opened)
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        assertTrue("the search is still open", exists("search-field"))
+        assertTrue("with its results", exists("appt-row-s-a1"))
+    }
+
+    @Test fun `coming back from a result re-reads the search`() {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(availabilityJson(emptyList(), emptyList())))
+        fake.on("GET", "/branches/b1/calendar", page(emptyList()))
+        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), prefs)
+        runBlocking { vm.start() }
+        val search = searchModel()
+        // The first answer holds the appointment; the one after the return does not (it was cancelled meanwhile).
+        fake.on(
+            "GET", dev.omni.pilot.appointments.search.SearchFixtures.PATH,
+            dev.omni.pilot.appointments.search.SearchFixtures.page(listOf(dev.omni.pilot.appointments.search.SearchFixtures.appointmentHit("s-a1"))),
+            dev.omni.pilot.appointments.search.SearchFixtures.page(emptyList()),
+        )
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        tester.setContent {
+            dev.omni.pilot.ui.theme.OmniTheme(dev.omni.pilot.ui.theme.ThemePreference.light, androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> }, search = search)
+            }
+        }
+        rule.waitUntil(5_000) { exists("calendar-search") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        rule.onNodeWithTag("search-field").performTextInput("da")
+        rule.waitUntil(5_000) { exists("appt-row-s-a1") }
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { exists("search-empty") }
+        assertTrue("the cancelled appointment left the results", !exists("appt-row-s-a1"))
+    }
+
+    private fun typedText() =
+        rule.onNodeWithTag("search-field").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
+
+    private fun openSearchWithText(search: dev.omni.pilot.appointments.search.AppointmentSearchViewModel) {
+        showCalendar(CalendarView.month, search = search)
+        rule.waitUntil(5_000) { exists("calendar-search") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        rule.onNodeWithTag("search-field").performTextInput("da")
+        rule.waitUntil(5_000) { exists("appt-row-s-a1") }
+    }
+
+    private fun assertOpensEmpty(search: dev.omni.pilot.appointments.search.AppointmentSearchViewModel) {
+        rule.waitUntil(5_000) { !exists("search-page") }
+        assertEquals("", search.state.value.query)
+        rule.waitForIdle()
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        assertEquals("", typedText())
+        assertTrue(!exists("appt-row-s-a1"))
+        rule.onNodeWithTag("search-field").assertIsFocused()
+    }
+
+    @Test fun `closing the search and opening it again shows an empty field`() {
+        val search = searchModel()
+        openSearchWithText(search)
+        rule.onNodeWithTag("search-close").performClick()
+        assertOpensEmpty(search)
+    }
+
+    @Test fun `Back from the search and opening it again shows an empty field`() {
+        val search = searchModel()
+        openSearchWithText(search)
+        back()
+        assertOpensEmpty(search)
+    }
+
+    // ---- S31 fix pass: the page over the calendar
+
+    @Test @Config(sdk = [35], qualifiers = "w400dp-h2600dp")
+    fun `a tap on the search page's edge does not reach the calendar`() {
+        val booked = mutableListOf<Booked>()
+        val day = JerusalemTime.weekOf(JerusalemTime.today().plusDays(7))[3]
+        show(
+            ActingRole.manager, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), booked,
+            day = day, view = CalendarView.week, search = searchModel(),
+        )
+        rule.waitUntil(5_000) { exists("week-body-$day") && exists("calendar-search") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        val d = density
+        // Taps down both edges, where the page's own padding is blank: in the Week view any of them would book.
+        rule.onRoot().performTouchInput {
+            var y = 20f
+            while (y < height) {
+                click(Offset(8f * d, y))
+                click(Offset(width - 8f * d, y))
+                y += 120f * d
+            }
+        }
+        rule.waitForIdle()
+        assertTrue("no booking opened under the search", booked.isEmpty())
+    }
+
+    @Test fun `the calendar under the search page is hidden from accessibility`() {
+        showCalendar(CalendarView.month, search = searchModel())
+        rule.waitUntil(5_000) { exists("calendar-view-menu") && exists("month-grid") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        rule.waitForIdle()
+        assertTrue("the view menu is hidden", !exists("calendar-view-menu"))
+        assertTrue("the month grid is hidden", !exists("month-grid"))
+        back()
+        rule.waitUntil(5_000) { exists("calendar-view-menu") && exists("month-grid") }
+    }
+
+    @Test fun `coming back from a result leaves the keyboard down`() {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(availabilityJson(emptyList(), emptyList())))
+        fake.on("GET", "/branches/b1/calendar", page(emptyList()))
+        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), prefs)
+        runBlocking { vm.start() }
+        val search = searchModel()
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        tester.setContent {
+            dev.omni.pilot.ui.theme.OmniTheme(dev.omni.pilot.ui.theme.ThemePreference.light, androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> }, search = search)
+            }
+        }
+        rule.waitUntil(5_000) { exists("calendar-search") }
+        rule.onNodeWithTag("calendar-search").performClick()
+        rule.waitUntil(5_000) { exists("search-field") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("search-field").assertIsFocused()
+        rule.onNodeWithTag("search-field").performTextInput("da")
+        rule.waitUntil(5_000) { exists("appt-row-s-a1") }
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { exists("appt-row-s-a1") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("search-field").assertIsNotFocused()
     }
 }

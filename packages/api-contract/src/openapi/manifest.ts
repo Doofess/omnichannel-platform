@@ -172,6 +172,7 @@ import {
 } from '../staff.js';
 import { Device, DeviceRegistered, DeviceRevoked, RegisterDeviceBody, RevokeDeviceBody } from '../devices.js';
 import { ActivityCount, ActivityItem, ActivityQuery } from '../activity.js';
+import { AppointmentSearchHit, AppointmentSearchQuery } from '../search.js';
 import { SetColourBodySchema as SetColourBody } from '../colours.js';
 import { HomeAddress, Localities, Locality } from '../localities.js';
 
@@ -227,6 +228,8 @@ const RegisteredMemberDocument = MemberDocument.extend({ restored: z.boolean() }
 const ReassignResultDocument = ReassignResult.extend({ member: MemberDocument });
 const CoupleResultDocument = CoupleResult.extend({ members: z.array(MemberDocument).min(1).max(2) });
 const AppointmentDocument = AppointmentWire.extend({ colour: AppointmentColour });
+/** The search hit with the same appointment document the list returns. */
+const AppointmentSearchHitDocument = AppointmentSearchHit.extend({ appointment: AppointmentDocument.optional() });
 
 /** One appointment type with the viewer's resolved colour (named so it cannot collide with `AppointmentType`). */
 const TypeColour = z.object({
@@ -336,6 +339,7 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   ActivityCount,
   Operation,
   Appointment: AppointmentDocument,
+  AppointmentSearchHit: AppointmentSearchHitDocument,
   AppointmentColour,
   TraineeColour,
   TypeColour,
@@ -748,6 +752,16 @@ export const ROUTES: Route[] = [
     pathParams: ['branch_id'],
     query: AppointmentListQuery,
     response: { kind: 'list', schema: AppointmentDocument },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/appointment-search',
+    operationId: 'searchAppointments',
+    summary: 'Confirmed appointments and tours the caller may see that match a typed term, upcoming first',
+    ...branchRead,
+    pathParams: ['branch_id'],
+    query: AppointmentSearchQuery,
+    response: { kind: 'list', schema: AppointmentSearchHitDocument },
   },
   {
     method: 'GET',

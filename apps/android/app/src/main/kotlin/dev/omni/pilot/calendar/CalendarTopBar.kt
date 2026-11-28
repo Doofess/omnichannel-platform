@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,12 +54,9 @@ fun todayIsAway(view: CalendarView, selected: LocalDate, today: LocalDate): Bool
     CalendarView.list -> false
 }
 
-/** "November", with its year ("November 2027") when that is not this year in Asia/Jerusalem. */
+/** "November 2026": the month and its year, which is always shown (D539, revising D423), isolated from the month's direction. */
 @Composable
-private fun monthWithYear(d: LocalDate): String {
-    val month = str("calendar.month.${d.monthValue}")
-    return if (d.year == JerusalemTime.today().year) month else "$month ${isolate(d.year.toString())}"
-}
+private fun monthWithYear(d: LocalDate): String = "${str("calendar.month.${d.monthValue}")} ${isolate(d.year.toString())}"
 
 /**
  * The en dash that joins a title's two months, with a zero-width space after it so a line may end there: the line breaker
@@ -67,14 +65,18 @@ private fun monthWithYear(d: LocalDate): String {
 internal const val TITLE_DASH = "\u2013\u200B"
 
 /**
- * The title of a calendar (D423): the month of the period on show. A week across two months gives both joined by
- * [TITLE_DASH], each with its year when that is not this year; the List view shows the selected day's month.
+ * The title of a calendar (D423, D539): the month of the period on show and always its year ("November 2026"). A week across
+ * two months of one year gives both joined by [TITLE_DASH] and the year once at the end ("November–December 2026"); across a
+ * year end each month keeps its year ("December 2026–January 2027"). The List view shows the selected day's month.
  */
 @Composable
 fun calendarTitle(view: CalendarView, selected: LocalDate): String {
     if (view == CalendarView.week) {
         val week = JerusalemTime.weekOf(selected)
-        if (week.first().monthValue != week.last().monthValue) return monthWithYear(week.first()) + TITLE_DASH + monthWithYear(week.last())
+        val first = week.first()
+        val last = week.last()
+        if (first.year != last.year) return monthWithYear(first) + TITLE_DASH + monthWithYear(last)
+        if (first.monthValue != last.monthValue) return str("calendar.month.${first.monthValue}") + TITLE_DASH + monthWithYear(last)
     }
     return monthWithYear(selected)
 }
@@ -88,7 +90,9 @@ fun calendarTitle(view: CalendarView, selected: LocalDate): String {
  * `calendar-view-menu`) showing the icon of the view on show; it grows into a panel of Day, Week, Month and List whose rows keep
  * the tags `calendar-view-<view>` and mark the view on show with the soft tone and `selected` semantics. With [people] the pill
  * gets its people segment (S32, D537) and the chosen entry's name shows as one muted line under the title (tag `calendar-person`).
- * The title gives up its icon and then steps down in size (28 to 20 sp, last three lines) so that, on a 360 dp phone at the
+ * With [onSearch] too (S31, D538) the pill has three buttons and the bar takes two lines: the side menu's button, Today and the
+ * pill on the first, the title (and the person) over the full width below.
+ * The title gives up its icon and then steps down in size (28 to 20 sp, last three and four lines) so that, on a 360 dp phone at the
  * default text size, it is never cut or broken inside a word; narrower phones and larger fonts are issue #225.
  */
 @Composable
@@ -99,6 +103,7 @@ fun CalendarTopBar(
     onToday: (() -> Unit)?,
     modifier: Modifier = Modifier,
     people: PeopleMenu? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     val c = LocalOmniColors.current
     val todayWord = str(K.APPOINTMENTS_TODAY)
@@ -108,15 +113,14 @@ fun CalendarTopBar(
     val iconRoom = with(LocalDensity.current) { (28.dp + 8.dp).roundToPx() }
     // The side menu's button leads the row on a tab's root screen (S35); a calendar opened anywhere else has none.
     val openMenu = LocalOpenMenu.current
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (openMenu != null) MenuButton(openMenu)
+    val titleBox: @Composable (Modifier) -> Unit = { boxModifier ->
         // The icon gives way to a title that needs its room (a week across two months on a narrow phone, or the staff row
         // with the side menu's button, Today and the two-button pill, S32), and then the title steps down from 28 sp to 20 sp
-        // on two lines, and last to 20 sp on three, until it reads whole: not cut, and no line ending inside a word. When no
+        // on two lines, then to 20 sp on three and last on four, until it reads whole: not cut, and no line ending inside a word. When no
         // step reads whole (a phone narrower than 360 dp or a larger font, issue #225) the last step is shown anyway. The
         // title is measured before anything is drawn, so the icon never shows beside a title it would cut, and the answer
         // follows the width, the text and the font size with nothing remembered.
-        BoxWithConstraints(Modifier.weight(1f)) {
+        BoxWithConstraints(boxModifier) {
             val room = constraints.maxWidth
             fun fits(style: TextStyle, width: Int, lines: Int) = width > 0 &&
                 measurer.measure(title, style, TextOverflow.Ellipsis, maxLines = lines, constraints = Constraints(maxWidth = width))
@@ -153,6 +157,8 @@ fun CalendarTopBar(
                 }
             }
         }
+    }
+    val buttons: @Composable () -> Unit = {
         if (onToday != null) {
             Surface(
                 onClick = onToday,
@@ -164,7 +170,25 @@ fun CalendarTopBar(
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { TodayMark(c.onAccentSoft) }
             }
         }
-        CalendarViewPill(view, onView, people = people)
+        CalendarViewPill(view, onView, people = people, onSearch = onSearch)
+    }
+    if (onSearch != null && people != null) {
+        // Search, people and views make a pill of three buttons: the title would have no room beside it, so the buttons take
+        // the first line and the title (with the person) the full width of the lines below (S31, D538).
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (openMenu != null) MenuButton(openMenu)
+                Spacer(Modifier.weight(1f))
+                buttons()
+            }
+            titleBox(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (openMenu != null) MenuButton(openMenu)
+            titleBox(Modifier.weight(1f))
+            buttons()
+        }
     }
 }
 
@@ -173,9 +197,10 @@ private class TitleStep(val size: Float, val lines: Int)
 
 /**
  * The title's steps for a title that does not read whole, largest first: its own 28 sp (headline) down to 20 sp on two
- * lines, then 20 sp on three as the last resort (a week across a year end on a narrow phone).
+ * lines, then 20 sp on three, and 20 sp on four as the last resort (a week across a year end, whose two years take the
+ * most room, beside the two-button pill).
  */
-private val TITLE_STEPS = listOf(28f, 26f, 24f, 22f, 20f).map { TitleStep(it, 2) } + TitleStep(20f, 3)
+private val TITLE_STEPS = listOf(28f, 26f, 24f, 22f, 20f).map { TitleStep(it, 2) } + TitleStep(20f, 3) + TitleStep(20f, 4)
 
 /** Whether a line of this layout of [text] ends inside a word: the break has no space, dash or zero-width space on either side. */
 private fun TextLayoutResult.breaksWord(text: String): Boolean =

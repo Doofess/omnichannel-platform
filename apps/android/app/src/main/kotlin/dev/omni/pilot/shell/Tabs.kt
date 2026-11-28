@@ -458,20 +458,24 @@ fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavCon
     if (!role.isStaff()) {
         val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
         val vm = services.retained("Home:memberAppointments:${role.wire}") { services.memberAppointments(acting) }
+        val search = services.retained("Home:search:${role.wire}") { services.appointmentSearch(acting) }
         MemberAppointmentsScreen(
             vm, services.prefs,
             onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
             onBookSelf = { nav.navigate(BOOK_SELF) },
+            search = search,
         )
     } else {
         val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
         val vm = services.retained("Home:staffCalendar:${role.wire}") { services.staffCalendar(acting) }
+        val search = services.retained("Home:search:${role.wire}") { services.appointmentSearch(acting) }
         StaffCalendarScreen(
             vm,
             onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
             onBook = { day, start, provider -> nav.navigate(bookRoute(day, start, provider)) },
             onOpenTour = { id -> nav.navigate("appointments/tours/${android.net.Uri.encode(id)}") },
             onBookTour = { day, giver -> nav.navigate(tourNewRoute(day, giver)) },
+            search = search,
         )
     }
 }

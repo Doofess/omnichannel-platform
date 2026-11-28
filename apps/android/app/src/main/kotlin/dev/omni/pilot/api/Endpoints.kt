@@ -6,6 +6,7 @@ import dev.omni.pilot.api.model.AdmissionCheckBody
 import dev.omni.pilot.api.model.AdmissionResult
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.AppointmentContact
+import dev.omni.pilot.api.model.AppointmentSearchHit
 import dev.omni.pilot.api.model.AppointmentType
 import dev.omni.pilot.api.model.AuthConfiguration
 import dev.omni.pilot.api.model.Availability
@@ -342,6 +343,28 @@ suspend fun ApiClient.appointmentsInRange(branchId: String, role: ActingRole, fr
     allPages { cursor ->
         appointments(branchId, role, AppointmentQuery(view = "all", status = "confirmed", from = from, to = to, limit = ALL_PAGES_LIMIT.toInt(), cursor = cursor))
     }
+
+/** One page of the appointment search (S31, D538): the hits are in the server's order, upcoming first and then past. */
+const val SEARCH_PAGE_SIZE = 30
+
+suspend fun ApiClient.searchAppointments(
+    branchId: String,
+    role: ActingRole,
+    search: String,
+    cursor: String? = null,
+    limit: Int = SEARCH_PAGE_SIZE,
+): Paged<AppointmentSearchHit> =
+    list(
+        "GET",
+        branchPath(branchId, "/appointment-search"),
+        AppointmentSearchHit.serializer(),
+        role = role,
+        query = buildMap {
+            put("search", search)
+            put("limit", limit.toString())
+            cursor?.let { put("cursor", it) }
+        },
+    )
 
 suspend fun ApiClient.calendar(branchId: String, role: ActingRole, from: String, to: String, providerStaffId: String?): List<Appointment> =
     allPages { cursor ->

@@ -34,6 +34,7 @@ import dev.omni.pilot.appointments.detail.LocalExternalLinks
 import dev.omni.pilot.appointments.detail.MoveMode
 import dev.omni.pilot.appointments.detail.MoveViewModel
 import dev.omni.pilot.appointments.member.MemberAppointmentsViewModel
+import dev.omni.pilot.appointments.search.AppointmentSearchViewModel
 import dev.omni.pilot.appointments.member.SelfBookingViewModel
 import dev.omni.pilot.appointments.staff.BookArgs
 import dev.omni.pilot.appointments.staff.BookingViewModel
@@ -196,6 +197,7 @@ class AppServices(
     fun memberAppointments(acting: ActingContext) = MemberAppointmentsViewModel(api, acting)
     fun selfBooking(acting: ActingContext) = SelfBookingViewModel(api, acting)
     fun staffCalendar(acting: ActingContext) = StaffCalendarViewModel(api, acting, prefs)
+    fun appointmentSearch(acting: ActingContext) = AppointmentSearchViewModel(api, acting)
     fun booking(acting: ActingContext, args: BookArgs) = BookingViewModel(api, acting, args, scope)
     fun appointmentDetail(acting: ActingContext, id: String) = AppointmentDetailViewModel(api, acting, id, external, scope)
     fun tourBook(acting: ActingContext, args: TourBookArgs) = TourBookViewModel(api, acting, args, scope)

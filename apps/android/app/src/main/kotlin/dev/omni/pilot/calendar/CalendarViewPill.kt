@@ -115,7 +115,8 @@ private enum class PillPanel { Views, People }
  * Day, Week, Month and List (tag `calendar-view-panel`; rows `calendar-view-<view>` with `selected` semantics, the view on
  * show in the soft tone). With [people], a people segment comes before it (tag `calendar-people`, its state the chosen
  * entry's spoken name) and grows into a scrollable list of the people (tag `calendar-people-panel`, list `provider-picker`,
- * rows tagged by their entry). A panel's top-end corner stays on the pill's. With [motion] off it opens and closes at once.
+ * rows tagged by their entry). With [onSearch] (S31, D538), a search button comes first of all (tag `calendar-search`, heard as
+ * the word "Search"); pressing it closes an open panel and calls [onSearch]. A panel's top-end corner stays on the pill's. With [motion] off it opens and closes at once.
  * Back, a tap outside or a choice closes it; Back closes it before any handler of the screen.
  */
 @Composable
@@ -124,6 +125,7 @@ fun CalendarViewPill(
     onView: (CalendarView) -> Unit,
     modifier: Modifier = Modifier,
     people: PeopleMenu? = null,
+    onSearch: (() -> Unit)? = null,
     motion: Boolean = motionEnabled(LocalContext.current),
 ) {
     val c = LocalOmniColors.current
@@ -134,6 +136,7 @@ fun CalendarViewPill(
     LaunchedEffect(people == null) { if (people == null && open == PillPanel.People) open = null }
     val label = str(K.CALENDAR_VIEW_LABEL)
     val peopleLabel = str(K.APPOINTMENTS_PROVIDER_PICKER)
+    val searchLabel = str(K.APPOINTMENTS_SEARCH_OPEN)
     val word = view.word()
     val animated by animateFloatAsState(
         targetValue = if (open != null) 1f else 0f,
@@ -143,7 +146,7 @@ fun CalendarViewPill(
     val progress = if (motion) animated else if (open != null) 1f else 0f
     val showing = open != null || (motion && animated > 0f)
     val edgePx = with(LocalDensity.current) { PanelEdge.roundToPx() }
-    val segments = if (people != null) 2 else 1
+    val segments = 1 + (if (people != null) 1 else 0) + (if (onSearch != null) 1 else 0)
     val chosenSpoken = people?.entries?.firstOrNull { it.tag == people.chosen }?.spoken
     // Registered after the screen's own handlers, so it runs first.
     BackHandler(enabled = open != null) { open = null }
@@ -156,6 +159,18 @@ fun CalendarViewPill(
             border = BorderStroke(0.5.dp, c.border),
         ) {
             Row {
+                if (onSearch != null) {
+                    Box(
+                        Modifier.size(PillSize)
+                            .semantics { contentDescription = searchLabel }
+                            .testTag("calendar-search")
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button) { open = null; onSearch() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(AppIcons.MagnifyingGlass, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp))
+                    }
+                }
                 if (people != null) {
                     Box(
                         Modifier.size(PillSize)
@@ -201,6 +216,7 @@ fun CalendarViewPill(
                         panel = last,
                         view = view,
                         people = people,
+                        search = onSearch != null,
                         segments = segments,
                         progress = progress,
                         ready = open != null && progress >= 1f,
@@ -240,6 +256,7 @@ private fun GrowingPanel(
     panel: PillPanel,
     view: CalendarView,
     people: PeopleMenu?,
+    search: Boolean,
     segments: Int,
     progress: Float,
     ready: Boolean,
@@ -255,6 +272,7 @@ private fun GrowingPanel(
     Layout(
         content = {
             Row(Modifier.alpha(iconAlpha)) {
+                if (search) Box(Modifier.size(PillSize), contentAlignment = Alignment.Center) { Icon(AppIcons.MagnifyingGlass, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp)) }
                 if (people != null) Box(Modifier.size(PillSize), contentAlignment = Alignment.Center) { Icon(AppIcons.Users, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp)) }
                 Box(Modifier.size(PillSize), contentAlignment = Alignment.Center) { Icon(view.icon(), contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp)) }
             }
@@ -326,7 +344,7 @@ private fun PersonRow(e: PersonEntry, on: Boolean, ready: Boolean, onPerson: (St
         tag = e.tag,
         on = on,
         ready = ready,
-        // Only a row heard otherwise than it reads (a tour entry) gets its own description; a name is heard as its text.
+        // Only a row heard otherwise than it reads gets its own description (a provider is heard as "<name>, <role>", S32; a tour entry as its spoken text); a row whose spoken text is its name is heard as that text.
         spoken = e.spoken.takeIf { it != e.name },
         label = e.name,
         ellipsis = true,

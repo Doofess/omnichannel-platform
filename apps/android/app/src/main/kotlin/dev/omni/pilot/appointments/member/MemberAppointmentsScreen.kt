@@ -29,6 +29,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import dev.omni.pilot.appointments.search.AppointmentSearchPage
+import dev.omni.pilot.appointments.search.AppointmentSearchViewModel
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -36,6 +38,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import dev.omni.pilot.appointments.detail.LocalExternalLinks
 import dev.omni.pilot.appointments.detail.openOrNote
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -94,6 +97,8 @@ fun MemberAppointmentsScreen(
     onOpen: (String) -> Unit,
     onBookSelf: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The member's own appointment search (S31, D538): without it the pill has no search button. */
+    search: AppointmentSearchViewModel? = null,
 ) {
     val state by vm.state.collectAsState()
     val c = LocalOmniColors.current
@@ -126,34 +131,52 @@ fun MemberAppointmentsScreen(
         }
     }
 
+    // S31: the search page over the screen; its Back is composed after the one above, so it takes Back first and leaves the view as it was.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = searching && search != null) {
+        searching = false
+        search?.clear()
+    }
+
     val underBar = LocalBottomInset.current > 0.dp
     val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("member-appointments")) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val today = JerusalemTime.today()
-            val away = todayIsAway(view, selected, today)
-            CalendarTopBar(
-                view = view,
-                selected = selected,
-                onView = { v ->
-                    drilled = null
-                    scope.launch { prefs.setCalendarView(ROLE, v) }
-                },
-                onToday = if (away) ({ select(today) }) else null,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-            )
-            MemberTop(state, onBookSelf, Modifier.padding(horizontal = 16.dp))
-            if (stored is Stored.Value) {
-                // The list keeps the page's margins; the Day, Week and Month grids fill the width and end at the bar (D533).
-                val body = Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = contentBottomPadding(8.dp))
-                val grid = Modifier.weight(1f).padding(bottom = contentBottomPadding(0.dp))
-                when (view) {
-                    CalendarView.day -> DayBody(vm, state, selected, select, onOpen, grid)
-                    CalendarView.week -> WeekBody(vm, state, selected, select, drill, onOpen, grid)
-                    CalendarView.month -> MonthBody(vm, state, selected, select, drill, grid)
-                    CalendarView.list -> ListBody(vm, state, onOpen, body)
+        // S31: while the search page is over it, a screen reader sees the page only; the calendar stays composed, so its view,
+        // day and scroll are as they were when the search closes.
+        Box(Modifier.fillMaxSize().then(if (searching) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val today = JerusalemTime.today()
+                val away = todayIsAway(view, selected, today)
+                CalendarTopBar(
+                    view = view,
+                    selected = selected,
+                    onView = { v ->
+                        drilled = null
+                        scope.launch { prefs.setCalendarView(ROLE, v) }
+                    },
+                    onToday = if (away) ({ select(today) }) else null,
+                    onSearch = if (search != null) ({ searching = true }) else null,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                )
+                MemberTop(state, onBookSelf, Modifier.padding(horizontal = 16.dp))
+                if (stored is Stored.Value) {
+                    // The list keeps the page's margins; the Day, Week and Month grids fill the width and end at the bar (D533).
+                    val body = Modifier.weight(1f).padding(horizontal = 16.dp).padding(bottom = contentBottomPadding(8.dp))
+                    val grid = Modifier.weight(1f).padding(bottom = contentBottomPadding(0.dp))
+                    when (view) {
+                        CalendarView.day -> DayBody(vm, state, selected, select, onOpen, grid)
+                        CalendarView.week -> WeekBody(vm, state, selected, select, drill, onOpen, grid)
+                        CalendarView.month -> MonthBody(vm, state, selected, select, drill, grid)
+                        CalendarView.list -> ListBody(vm, state, onOpen, body)
+                    }
                 }
             }
+        }
+        if (searching && search != null) {
+            AppointmentSearchPage(search, ROLE, onOpen = onOpen, onOpenTour = {}, onClose = {
+                searching = false
+                search.clear()
+            })
         }
     }
 }

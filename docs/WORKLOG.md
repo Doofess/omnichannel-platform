@@ -9095,3 +9095,57 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s32-people-menu`; the commit that carries this text.
+
+## November 28, 2026 — Claude — S31: appointment search for staff and members (D538, D539)
+
+**Changed files**
+- `packages/api-contract/src/search.ts` (`AppointmentSearchQuery`, `AppointmentSearchHit` with an open `kind`), the OpenAPI manifest and `openapi.json`, `packages/api-client/src/client.ts` (`searchAppointments`), the four `appointments.search.*` strings in both languages and the generated Kotlin models and strings.
+- `apps/api/src/routes/search.ts`: `GET /branches/{branch_id}/appointment-search?search&limit&cursor` (not `/appointments/search`, which `/appointments/:id` would take first). `apps/api/src/search/appointments.ts`: the matching arms (provider and type names for everyone; for staff the member's and partner's names, phone by prefix and, for an all-digit term, the gym number by prefix; tours by guest name, phone and giver, never once erased), and the merge of appointments and tours into an upcoming part (soonest first) and a past part (most recent first) with a cursor that carries the part and the first page's `as_of`. `apps/api/src/tours/load.ts`: `selectTours` takes an order. Test `apps/api/test/appointment-search.test.ts` (16).
+- Windows: `calendar/CalendarPage.tsx` (the search box first in `.cal-tools`, 300 ms, two characters, Escape clears), new `calendar/SearchResults.tsx` (parts, days, Load more, a stale-answer guard, a re-read after a write in the detail pane) and `calendar/ListRow.tsx` (the row markup taken out of `ListView.tsx`, which uses it unchanged), `calendar.css`, `ui/icons.ts` (`magnifying-glass`), the bridge allowlist and `appointments/api.ts`. Test `test/renderer/calendar/search.test.tsx` (8).
+- Android: `calendar/CalendarTopBar.kt` (the year always shows; with search, people and views the buttons take the first line and the title the full width below; a last title step, 20 sp on four lines) and `calendar/CalendarViewPill.kt` (the search segment, first in reading order; the stale PersonRow comment from S32's review round 5 is fixed). `ui/AppIcons.kt` (`MagnifyingGlass`). New `appointments/search/AppointmentSearchViewModel.kt` and `AppointmentSearchPage.kt`; `api/Endpoints.kt` (`searchAppointments`, 30 a page); `StaffCalendarScreen.kt`, `MemberAppointmentsScreen.kt`, `shell/AppRoot.kt` and `shell/Tabs.kt` (the page over the calendar, its Back before D535's, one search model per role). Tests: `AppointmentSearchViewModelTest`, `AppointmentSearchPageTest`, `CalendarTopBarTest`, `CalendarViewPillTest`, `CalendarTopBarFitTest`, `AppointmentEndpointsTest`, `StaffCalendarScreenTest`, `MemberAppointmentsScreenTest`.
+- `apps/android/.../auth/SupabaseAuthGatewayTest.kt`: turns off supabase-kt's Android lifecycle callbacks and fails a test whose client leaves an uncaught exception behind (see Verification).
+- `docs/DECISIONS.md` (D539 added; D538 and D539 built; the note "Appointment search (S31; D538, D539)" with rulings 1 to 7), `docs/API.md`, `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the slice table (S31 built), the plan `docs/superpowers/plans/2026-11-28-appointment-search.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- D538 is the user's earlier S31 answer. D539 records the user's answers of 2026-11-28 in AskUserQuestion: cancelled appointments do not show ("if by logic cancel means removed then it doesn't need to show up on search at all"), "Yes, staff only (Recommended)" for the gym number, and for the header "the view icon should like it is on outlook and menu stays hamburger", "add the year after the month" and "Title on its own line (Recommended)"; and the user's hard rules that client numbers are seen by staff only and staff serials are not seen by members.
+- The DECISIONS note lists Claude's rulings to confirm. Rulings 4 (search inherits the row security, including D380's unbuilt consultant and trainer read rules) and 2's last sentence (a member matches a provider only by the directory's display name) are the ones most worth a look.
+- Windows is paired (D431) as a search box in the existing header (D433); the title's year and line are phone-only, since Windows already shows the year and has room.
+
+**Verification**
+- Each task was built by a Sonnet worker and checked by Claude, who reran its tests: Task 1, 16 search tests (the worker's whole API project: 2305 passed); Task 4, `test:desktop` 126 files, 2184 passed; Task 2, the four calendar classes (95 tests); Task 3, the search, staff, member, endpoint, Supabase and members classes (121 tests).
+- Red steps: Task 4's seven tests failed first (no search input); Task 2's and Task 3's could not compile before the new parameters, so the workers showed red by mutations (the three-button layout forced off, the year rule reverted, the stale-answer guard removed, the debounce removed, the search Back composed before D535's), each failing its test.
+- Follow-ups before the review: Windows results re-read after a write in the detail pane (`a change in the detail pane re-reads the results`, failed first); the phone page re-reads when it comes back and closing empties it (four tests, failed against a stub, and mutations).
+- The full Android gate failed on `MembersViewModelTest` ("uncaught exceptions before the test started"), which passed alone. Cause: `SupabaseAuthGatewayTest` (unchanged by this branch) built real supabase-kt clients whose Auth adds its Android lifecycle observer on `Dispatchers.Main`, which a plain JVM lacks; each client left coroutines failing on a worker thread (the same coroutine ids in both reports), and the next `runTest` in that JVM reported them. S31's new classes only changed which test came next. The test now sets `enableLifecycleCallbacks = false` and fails if a client leaves an uncaught exception: red, 3 of 3 failing on the Main exception; green, 3 of 3 with no leak in its log.
+- Full gate (`GATE_ANDROID=1 bash scripts/gate.sh` after `npx supabase db reset`) on `81c499b5`: exit 0; typecheck ok; db 1914 passed; api 2326 passed; domain and packages 1644 passed, 1 skipped; desktop 2184 passed; hooks 241, 0 failed; Android 3422 passed with drift, Kotlin models, strings and calendar vectors ok (the review's fix pass had started editing Android files, so the Android run was repeated below).
+- Whole-branch review (Opus, fresh context, `ccd74bfc..81c499b5`): no critical findings. The server side passed (the members' hard rule, branch and role scoping, erased tours, paging across both parts). Fixed in one pass, re-graded by effect:
+  - the phone search page let taps through to the calendar under it (a Week tap opens Book, D420) and left the calendar to a screen reader: the page takes every touch and the calendar's semantics are cleared while searching (`a tap on the search page's edge does not reach the calendar`, `the calendar under the search page is hidden from accessibility`, also for members);
+  - Load more and the last results sat under the floating bottom bar: the list pads with `contentBottomPadding` (`the last results and Load more end above the floating bottom bar`);
+  - a term restored after a rotation mid-request or a restart was never sent: the page resumes from the typed term (`a recreated page with a typed term shows its results`, two view model tests, and a cancelled request no longer leaves the page loading);
+  - the keyboard came back on every return from a result: it shows only when the page opens (`coming back from a result leaves the keyboard down`).
+  - The worker wrote these fixes before Gradle was free (the gate held it), so the red evidence is mutations: removing each fix fails its test.
+  - Deferred minors (issue #228): no spinner on the phone while the first search runs; the clients do not apply the server's term rules (invisible marks, code points, 100 at most), so an odd paste shows the error banner; no IME Search action; a re-read on return drops loaded Load more pages.
+  - Declined, as rulings in the ledger: on Windows the arrow keys and T still move the hidden grid's day while results show; erasure is judged at the API clock (stricter than the plan); the cursor is unsigned (row security scopes every page); substring scans are unmeasured (fine at one branch); doubled spaces are not merged, as in the members list.
+- `scripts/android-gate.sh` on the fix pass: exit 0, 3431 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+- S32's pre-merge review round 5 (PR #224, head `931c52f4`): one important and four nits, triaged on the PR; the important one is issue #225 (the user's earlier choice), the provider icon across branches is issue #226, and the PersonRow comment deferred there is fixed here.
+
+- Pre-merge review round 1 (PR #227, `/code-review high` on `0db99e8d`): five nits.
+  - Fixed: `refresh()` bumps the generation, so a first-page read it took over dropped its answer and its `loading = false`, and `refresh()` never cleared it; it now does on success, failure and cancel. New test `a refresh that takes over a search in flight does not leave the page loading` failed first.
+  - Not changed, in issue #228: the clients do not apply the server's term rules; a re-read after a change drops loaded Load more pages (ruling 7); unindexed substring matching (one branch for the pilot, D408).
+  - Not changed: the cursor's unsigned `as_of` only moves the caller's own upcoming and past boundary over rows its row security already lets it read, and goes into SQL as a bound parameter after the cursor's shape check.
+- `scripts/android-gate.sh` after round 1: exit 0, 3432 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+- Pre-merge review round 2 (`/code-review high` on `403526ac`): one important and four nits.
+  - Fixed (important): `refresh()` takes over a Load more on its way, whose own reset is then dropped, and cleared `loadingMore` only on success, so a failed or cancelled refresh left Load more busy for good; both of its failure branches now clear it. New test `a refresh that fails while Load more is on its way leaves Load more usable` failed first.
+  - Not changed, in issue #228: the client term rules again (with Windows counting UTF-16 units, added to the issue), the phone's missing progress, the unindexed matching.
+  - Not changed: the cursor shape accepts an empty past-part position that the server never issues; a hand-made one reads only the past part from its start, which the same caller reads anyway.
+- `scripts/android-gate.sh` after round 2: exit 0, 3433 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+
+**Open questions**
+- The rulings in the DECISIONS note "Appointment search (S31; D538, D539)", above all ruling 4: until D380's read rules are built, a consultant finds only their own meetings and the ones they booked, and a trainer also finds their trainees' sessions with other providers, as in the list and the calendar.
+- The emulator look is part of the one hand check at the end of slice 2.
+
+**Next action**
+- Pre-merge review of the S31 pull request, then merge.
+- S36 (S25 held), Q1 (D508) and Q2 (the name split), then the one hand check of the whole slice file, and issue #213.
+
+**Commit or PR**
+- Branch `worktree-s31-appointment-search`; code through `644f1a0a`, and the commit that carries this text.

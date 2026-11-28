@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment, Observance, Tour } from '@omni/api-contract';
-import { addDays, formatRange, groupSpan, localDate, rangeOf, todayLocal, type PlainDate } from '@omni/client-core';
+import { addDays, groupSpan, localDate, rangeOf, todayLocal, type PlainDate } from '@omni/client-core';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { fetchAppointments } from '../appointments/api';
@@ -8,17 +8,14 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { fetchToursOver } from '../tours/api';
-import { useTourText } from '../tours/format';
-import '../tours/tours.css';
-import { appointmentHue, partyNames } from './AppointmentBlock';
 import { fetchObservances, type ActingRole } from './api';
 import { useDateText } from './dates';
+import { ListRow, type Row } from './ListRow';
 import { observanceLabel, observancesOn } from './observances';
 import { TOURS_FILTER_ID } from './typeFilterPref';
 
 const PAGE = 50;
 
-type Row = { kind: 'appt'; a: Appointment } | { kind: 'tour'; tour: Tour };
 /** Tours are read this far ahead when the appointments' own pages end first. */
 const TOUR_HORIZON_DAYS = 30;
 
@@ -53,7 +50,6 @@ export function ListView({
   selectedTourId?: string | null;
   onOpenTour?: ((tour: Tour) => void) | undefined;
 }) {
-  const tourText = useTourText();
   const { t, lang } = useLocale();
   const dateText = useDateText();
   const failureText = useFailureText();
@@ -174,60 +170,17 @@ export function ListView({
                 </span>
               ))}
             </h3>
-            {s.items.map((row) => {
-              if (row.kind === 'tour') {
-                const x = row.tour;
-                const text = tourText(x);
-                return (
-                  <button
-                    key={`tour-${x.id}`}
-                    type="button"
-                    className="lv-row lv-row-tour"
-                    data-list-row
-                    data-tour={x.id}
-                    title={text.full}
-                    aria-label={text.full}
-                    aria-pressed={x.id === selectedTourId}
-                    onClick={() => onOpenTour?.(x)}
-                  >
-                    <bdi className="lv-time" dir="ltr">
-                      {formatRange(x.starts_at, x.ends_at)}
-                    </bdi>
-                    <span className="lv-name" dir="auto" data-row-name>
-                      {x.guest ? x.guest.name : t('tours.label')}
-                    </span>
-                    <span className="lv-meta" dir="auto">
-                      {[t('tours.label'), providerId ? null : x.giver_name].filter(Boolean).join(' · ')}
-                    </span>
-                  </button>
-                );
-              }
-              const a = row.a;
-              return (
-              <button
-                key={a.id}
-                type="button"
-                className={`lv-row${a.status === 'cancelled' ? ' mv-chip-cancelled' : ''}`}
-                style={{ '--hue': appointmentHue(a) } as CSSProperties}
-                data-list-row
-                data-appt={a.id}
-                aria-pressed={a.id === selectedId}
-                onClick={() => onOpen(a.id, a)}
-              >
-                <bdi className="lv-time" dir="ltr">
-                  {formatRange(a.starts_at, a.ends_at)}
-                </bdi>
-                <span className="lv-name" dir="auto" data-row-name>
-                  {partyNames(a)}
-                </span>
-                <span className="lv-meta" dir="auto">
-                  {[lang === 'en' ? (a.type.name_en ?? a.type.name_he) : a.type.name_he, providerId ? null : a.provider.display_name]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </button>
-              );
-            })}
+            {s.items.map((row) => (
+              <ListRow
+                key={row.kind === 'tour' ? `tour-${row.tour.id}` : row.a.id}
+                row={row}
+                showProvider={!providerId}
+                selectedId={selectedId}
+                selectedTourId={selectedTourId}
+                onOpen={onOpen}
+                onOpenTour={onOpenTour}
+              />
+            ))}
           </section>
         );
       })}

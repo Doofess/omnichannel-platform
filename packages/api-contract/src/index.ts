@@ -11,6 +11,7 @@ export * from './activity.js';
 export * from './profiles.js';
 export * from './appointments.js';
 export * from './tours.js';
+export * from './search.js';
 export * from './standing.js';
 export * from './colours.js';
 export * from './observances.js';

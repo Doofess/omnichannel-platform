@@ -3,6 +3,7 @@ package dev.omni.pilot.calendar
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
@@ -55,11 +57,13 @@ class CalendarViewPillTest {
 
     private var shown by mutableStateOf(CalendarView.week)
 
-    private fun show(view: CalendarView = CalendarView.week, lang: Lang = Lang.he, motion: Boolean = false, people: PeopleMenu? = null) {
+    private var searches = 0
+
+    private fun show(view: CalendarView = CalendarView.week, lang: Lang = Lang.he, motion: Boolean = false, people: PeopleMenu? = null, search: Boolean = false) {
         shown = view
         rule.setOmni(lang) {
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth().padding(16.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) {
-                CalendarViewPill(shown, onView = { picked += it }, people = people, motion = motion)
+                CalendarViewPill(shown, onView = { picked += it }, people = people, onSearch = if (search) ({ searches++ }) else null, motion = motion)
             }
         }
     }
@@ -74,6 +78,52 @@ class CalendarViewPillTest {
                 CalendarViewPill(shown, onView = { picked += it }, people = peopleState, motion = false)
             }
         }
+    }
+
+    @Test fun `without onSearch there is no search segment`() {
+        show()
+        rule.onAllNodesWithTag("calendar-search").assertCountEquals(0)
+    }
+
+    @Test fun `the search segment shows only with onSearch, and is heard as its word`() {
+        show(search = true)
+        rule.onNodeWithTag("calendar-search").assertContentDescriptionEquals(hebrew(K.APPOINTMENTS_SEARCH_OPEN))
+        val box = rule.onNodeWithTag("calendar-search").fetchSemanticsNode().size
+        assertEquals(48, (box.width / rule.density.density).toInt())
+        assertEquals(48, (box.height / rule.density.density).toInt())
+        rule.onNodeWithTag("calendar-search").performClick()
+        assertEquals(1, searches)
+    }
+
+    private fun segmentOrder(): List<Float> {
+        fun x(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center.x
+        return listOf(x("calendar-search"), x("calendar-people"), x("calendar-view-menu"))
+    }
+
+    @Test fun `search comes first in reading order, rightmost in Hebrew`() {
+        show(lang = Lang.he, people = menu(), search = true)
+        val order = segmentOrder()
+        assertEquals("order $order", order.sortedDescending(), order)
+        assertEquals(3, order.distinct().size)
+    }
+
+    @Test fun `search comes first in reading order, leftmost in English`() {
+        show(lang = Lang.en, people = menu(), search = true)
+        val order = segmentOrder()
+        assertEquals("order $order", order.sorted(), order)
+        assertEquals(3, order.distinct().size)
+    }
+
+    @Test fun `pressing search while a panel is open closes the panel and calls onSearch`() {
+        show(search = true)
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("calendar-view-panel").assertExists()
+        // The panel's window lies over the pill, so the button is pressed through its semantics.
+        rule.onNodeWithTag("calendar-search").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("calendar-view-panel").assertCountEquals(0)
+        assertEquals(1, searches)
     }
 
     @Test fun `the view button shows the icon of the view on show`() {

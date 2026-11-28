@@ -362,3 +362,16 @@ Implemented in `apps/api/src/obs/timing.ts`. `API_TIMING=1` turns it on; unset o
 - **Phases:** `verify` (the JWT) and `pre` (the one transaction before the route: session, branch and role), then the route's own. The member list has `main`, `credit` and `partners`; `/me/card` has `card` and `sign`.
 - **What it never holds:** timing output has phase names and numbers only, never tokens, codes, phone numbers, names or search text.
 - **Measuring:** `npx tsx scripts/perf/member-list.mts` times a trainer's member list against a local API host that runs with `VERIFY_MODE=dev` and `API_TIMING=1`. It reports medians and p95 of the phases; `--explain` adds the plans as `app_api` and as the owner. `pnpm seed:local -- --members N` seeds a larger branch. The numbers before and after L28 are in `docs/superpowers/plans/2026-11-19-trainee-list-speed.md`.
+
+## Appointment search (S31, D538, D539)
+
+Implemented in `apps/api/src/routes/search.ts` and `apps/api/src/search/appointments.ts`; contract in `packages/api-contract/src/search.ts`. The path is under `/api/v1`. Every acting role may search: the rows are read through the same row security as the appointments and tours lists (D380, D408), so a hit is always one the role can open.
+
+| Method | Path | Permission | Body → response data | Errors |
+|---|---|---|---|---|
+| GET | `/branches/{branch_id}/appointment-search?search&limit&cursor` | any acting role | → list of `{kind:'appointment'\|'tour', upcoming, appointment?, tour?}` (exactly one body, the one `kind` names; a client skips a kind it does not know), with `next_cursor`, `has_more`, `as_of` | `INVALID_REQUEST` (field `search`), `INVALID_CURSOR` |
+
+- **The term:** `search` is trimmed and loses its invisible marks; it must then be 2 to 100 characters. It matches as a plain substring in any case; `%` and `_` are literal.
+- **What matches:** for every role, the provider's names and the type's names as booked. For staff also the member's and a partner's names, their phone by prefix (also as people type a phone, D480, D490) and, for an all-digit term, the gym number by prefix (D539); a member's search never matches a gym number or a staff serial (D286, D287). A tour matches its guest's name and phone and its giver's names, never once the guest is erased (D398); tours are searched only for roles holding `tours.read`. A member matches a provider by the one display name the member directory gives them.
+- **Confirmed only:** cancelled appointments and tours never appear (D539).
+- **Order and paging:** the upcoming part (ends after `as_of`) soonest first, then the past part most recent first, each by `(starts_at, id)` and merged across appointments and tours. The cursor carries the part and the first page's `as_of`, so every page judges the parts at the same instant (C10).

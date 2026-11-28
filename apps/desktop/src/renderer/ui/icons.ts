@@ -62,7 +62,8 @@ export type IconName =
   | 'calendar-dot'
   | 'calendar-week'
   | 'calendar-dots'
-  | 'list-bullets';
+  | 'list-bullets'
+  | 'magnifying-glass';
 
 export const ICONS: Record<IconName, { tone: string; line: string }> = {
   house: {
@@ -292,5 +293,9 @@ export const ICONS: Record<IconName, { tone: string; line: string }> = {
   'list-bullets': {
     tone: 'M216,64V192H88V64Z',
     line: 'M80,64a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H88A8,8,0,0,1,80,64Zm136,56H88a8,8,0,1,0,0,16H216a8,8,0,0,0,0-16Zm0,64H88a8,8,0,1,0,0,16H216a8,8,0,0,0,0-16ZM44,52A12,12,0,1,0,56,64,12,12,0,0,0,44,52Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,116Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,180Z',
+  },
+  'magnifying-glass': {
+    tone: 'M192,112a80,80,0,1,1-80-80A80,80,0,0,1,192,112Z',
+    line: 'M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z',
   },
 };

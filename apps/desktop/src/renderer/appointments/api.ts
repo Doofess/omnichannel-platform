@@ -13,6 +13,7 @@ const api = () => window.desktop.api;
 export const fetchAppointmentTypes = (...a: Args<'appointmentTypes'>) => api().call('appointmentTypes', ...a);
 export const fetchAvailability = (...a: Args<'availability'>) => api().call('availability', ...a);
 export const fetchAppointments = (...a: Args<'appointments'>) => api().call('appointments', ...a);
+export const searchAppointments = (...a: Args<'searchAppointments'>) => api().call('searchAppointments', ...a);
 export const fetchMember = (...a: Args<'member'>) => api().call('member', ...a);
 export const fetchMembers = (...a: Args<'members'>) => api().call('members', ...a);
 export const fetchCouple = (...a: Args<'couple'>) => api().call('couple', ...a);
