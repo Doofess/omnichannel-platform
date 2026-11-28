@@ -14,7 +14,8 @@ import androidx.compose.ui.unit.dp
  * vector is built the first time it is shown. The Windows app holds the same path strings
  * (`apps/desktop/src/renderer/ui/icons.ts`), and its test `titleIcon.test.tsx` fails when a shape there differs from
  * the one here: change a shape in both files. The names are the Phosphor names in PascalCase.
- * `Waiter` is drawn for this app in the same duotone style and is not a Phosphor shape.
+ * `Waiter` is drawn for this app in the same duotone style and is not a Phosphor shape. `CalendarWeek` is Phosphor's
+ * `CalendarDots` with its two rows of dots replaced by one row of three, the week of the calendar's view icons (S33).
  */
 object AppIcons {
     val House: ImageVector by lazy {
@@ -440,6 +441,39 @@ object AppIcons {
             "Warning",
             tone = "M215.46,216H40.54C27.92,216,20,202.79,26.13,192.09L113.59,40.22c6.3-11,22.52-11,28.82,0l87.46,151.87C236,202.79,228.08,216,215.46,216Z",
             line = "M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z",
+        )
+    }
+
+    val CalendarDot: ImageVector by lazy {
+        duotone(
+            "CalendarDot",
+            tone = "M216,48V88H40V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z",
+            line = "M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Zm-64-56a16,16,0,1,1-16-16A16,16,0,0,1,144,152Z",
+        )
+    }
+
+    val CalendarWeek: ImageVector by lazy {
+        duotone(
+            "CalendarWeek",
+            tone = "M216,48V88H40V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z",
+            line = "M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208ZM96,152a12,12,0,1,1-12-12A12,12,0,0,1,96,152Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,140,152Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,184,152Z",
+        )
+    }
+
+    val CalendarDots: ImageVector by lazy {
+        duotone(
+            "CalendarDots",
+            tone = "M216,48V88H40V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z",
+            line = "M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Zm-68-76a12,12,0,1,1-12-12A12,12,0,0,1,140,132Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,184,132ZM96,172a12,12,0,1,1-12-12A12,12,0,0,1,96,172Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,140,172Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,184,172Z",
+        )
+    }
+
+    val ListBullets: ImageVector by lazy {
+        duotone(
+            "ListBullets",
+            tone = "M216,64V192H88V64Z",
+            line = "M80,64a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H88A8,8,0,0,1,80,64Zm136,56H88a8,8,0,1,0,0,16H216a8,8,0,0,0,0-16Zm0,64H88a8,8,0,1,0,0,16H216a8,8,0,0,0,0-16ZM44,52A12,12,0,1,0,56,64,12,12,0,0,0,44,52Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,116Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,180Z",
+            autoMirror = true,
         )
     }
 

@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 578132,
-      "sha256": "36808b802bca01e703c39e316f08548cc33759e3a58f40085341ec3b5b457d10"
+      "bytes": 584605,
+      "sha256": "0cba82a77ede5157f114ea442e5f77b0eaba922215f8d2f1a6c9e2a4ed5b71db"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 122896,
-      "sha256": "201b279b130780d32bc44102ae3c84100ac293bb6ec6074dcdab6c5a896cc274"
+      "bytes": 123592,
+      "sha256": "70049259e29ede2359f6011dc180db851fcd21c2b08f41e61bde7edc354bdadf"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 127240,
-      "sha256": "a9a9a27bd37ad3d4564f18f55dd6e8a980ce0d938398a3eb1e65973d1292ab7e"
+      "bytes": 127645,
+      "sha256": "4851c8cf94c8128c02ad31473eeb072ae33065a7a8714d3ff3d4342eea4c1db6"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1252620,
-      "sha256": "b3be104d69307619b7ad6ef8a862880ca8be7d05ed53e4b23dc928a220812a16"
+      "bytes": 1258720,
+      "sha256": "52e504cefd35777fe06c7671e87354f69236fb49f3d1ef763bd05801c4732e88"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3210,8 +3210,8 @@
     },
     {
       "path": "docs/THIRD_PARTY_NOTICES.md",
-      "bytes": 2759,
-      "sha256": "1a3d3000fed8a9e8238ab8c2c29627019355cfdf2f2bc978eb5ff5eac37f1414"
+      "bytes": 3017,
+      "sha256": "49fee15878f09e60e87517062aa7d25c177cbd8a04998bf491297815adea01e9"
     },
     {
       "path": "docs/superpowers/plans/2026-11-17-phosphor-icons.md",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 24125,
-      "sha256": "02ff99bb55eeb0c88aacb615708fd311301b96b524d7cfad290fd9835c695f96"
+      "bytes": 24500,
+      "sha256": "6ebd596a6e0d479154635fccb47d4319b5aeaf724efe2236b2d57271fc40782a"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
@@ -3522,6 +3522,11 @@
       "path": "docs/superpowers/plans/2026-11-28-calendar-back.md",
       "bytes": 9927,
       "sha256": "2be5a31b0ecdb450803657fdc3ef8980078a6da3ff995ffb515ebc282ea1c851"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-28-calendar-view-pill.md",
+      "bytes": 14263,
+      "sha256": "2953ea712707c7b9a12168f94563b4f99fb8ee9bb69bb3dacfaac0f24dd94dcc"
     }
   ]
 }

@@ -51,6 +51,23 @@ describe('staff calendar', () => {
   });
 
   it.each([
+    ['day', 'calendar-dot', 'Day'],
+    ['week', 'calendar-week', 'Week'],
+    ['month', 'calendar-dots', 'Month'],
+    ['list', 'list-bullets', 'List'],
+  ] as const)('the %s view button shows its icon before its word (S33)', async (view, icon, word) => {
+    installApi({ calendar: () => [], providers: () => [], observances: NO_OBS });
+    const host = mount();
+    await flush();
+    const button = host.querySelector<HTMLButtonElement>(`.cal-seg button[data-view="${view}"]`)!;
+    const first = button.firstElementChild!;
+    expect(first.tagName.toLowerCase()).toBe('svg');
+    expect(first.getAttribute('data-icon')).toBe(icon);
+    expect(first.getAttribute('aria-hidden')).toBe('true');
+    expect(button.textContent).toBe(word);
+  });
+
+  it.each([
     [he, 'right', 'left'],
     [en, 'left', 'right'],
   ] as const)('the day buttons in %o point %s back and %s forward', async (me, back, forward) => {

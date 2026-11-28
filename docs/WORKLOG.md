@@ -8995,3 +8995,40 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s24-calendar-back`; the commit that carries this text.
+
+## November 28, 2026 — Claude — S33: the calendar's view pill grows into its menu (D536), with the S31 and S32 answers (D537, D538)
+
+**Changed files**
+- `apps/android/.../calendar/CalendarViewPill.kt` (new): the calendar's view button is a 48 dp neutral pill showing the icon of the view on show (a screen reader hears the view as its state). Tapping it opens a `Popup` whose container grows from the pill's size and corners to a panel of Day, Week, Month and List (250 ms, Material 3's standard easing; at once with the phone's animations off) with its top-end corner on the pill's, in Hebrew and English. Rows have the view's icon and word; the view on show is a filled soft-tone row, with no check mark. Back closes the panel before the calendar's own Back (D535). While the panel grows, a press on it closes it and the rows do not answer.
+- `apps/android/.../calendar/CalendarTopBar.kt`: uses the pill; the six-dot mark and the stock `DropdownMenu` are gone.
+- `apps/android/.../ui/AppIcons.kt`, `apps/desktop/src/renderer/ui/icons.ts`: four icons, the same paths in both apps: `CalendarDot`, `CalendarDots` and `ListBullets` from Phosphor, and `CalendarWeek`, Phosphor's `CalendarDots` with one row of three dots. `ListBullets` mirrors in right-to-left (`autoMirror`, and `MIRRORS_IN_RTL` in `ui/Icon.tsx`).
+- `apps/desktop/src/renderer/calendar/CalendarPage.tsx`, `calendar.css`: each button of the segmented view switch shows its icon (16 px, hidden from screen readers) before its word.
+- Tests: `CalendarViewPillTest` (new, 12), `StaffCalendarScreenTest` (1 new: Back with the panel open closes it and leaves the view), `AppIconsTest` (the four icons, and the mirroring), `titleIcon.test.tsx` (count 57), `calendar.test.tsx` (4 new: each view button's icon before its word).
+- `docs/DECISIONS.md` (rows D536, D537, D538 and the note "View pill (S33; D536)"), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, `docs/THIRD_PARTY_NOTICES.md` (the adapted week icon; the stale count of 46 Phosphor shapes is now 55), the slice table (S33 built, S32 and S31 decided), the plan `docs/superpowers/plans/2026-11-28-calendar-view-pill.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- The user's answers of 2026-11-28 in AskUserQuestion. S33: "Pill grows, Android look (Recommended)" and "The view on show (Recommended)". S32: "One at a time (Recommended)" and "Small line under the title (Recommended)". S31: "Member, staff and type (Recommended)", "All dates, upcoming first (Recommended)" and "Yes, the same icon" (members get search too; the recommendation was staff only).
+- D534 check (a Sonnet research agent, 2026-11-28, from public sources): Google Calendar and Outlook for Android open their views from a top-bar icon or the side menu, with no pill growing into a menu; Material 3's newer menus put an icon on each row and fill the selected one; Compose has no stock "pill into panel". The user chose the growing pill with Material 3's row look. Material 3's own newer menu parts are experimental in the app's Material 3 (1.4.0), so the panel is the app's own code.
+- The DECISIONS note lists Claude's rulings to confirm.
+
+**Verification**
+- Watched fail before the change: the Windows icon parity test (the phone app lacked the shapes), the four Windows switch tests (no icon), the Android pill tests (no `CalendarViewPill`, a compile failure), the double-tap test (it picked Day) and the mirroring test.
+- Mutation: with the pill's Back handler off, `Back with the view panel open closes it and leaves the view` fails (the view changed).
+- Whole-branch review (Opus, fresh context): no critical findings, one important, six minor.
+  - Fixed: a quick second tap on the pill while the panel grew picked the Day row under the finger and saved Day as the remembered view. The rows now answer only once the panel is fully open, and a press before that closes it. A row that does not answer still takes the press, so the panel reads the press whether or not it was taken (found with a logging experiment: the tap detector never fired).
+  - Fixed, raised from minor: the List icon's bullets sat on the left in Hebrew; it now mirrors in both apps.
+  - Deferred minors: the popup stays focusable while it shrinks, so for 250 ms a tap beneath and a second Back are lost; in English the popup window moves as it grows, which a real device may show a frame late (part of the hand check); the check-mark assertion cannot see an icon without a description; the panel recomposes each frame while it animates; the new test file's imports are not sorted.
+- Pre-merge review round 1 (PR #223), 6 nits. Fixed: a press in the 8 dp of room the popup window keeps around the panel for its shadow did nothing; it now closes the panel (the new test failed first). Not changed, with the reasons on the PR: the 250 ms touch-modal close (a deferred minor above), rows answering only once open (the tests wait for idle, which runs the animation), the screen-reader semantics (the old button had the same), the Back handler order (pinned by the mutation-checked test) and the Windows header's earlier wrap (the header is built to wrap).
+- The first gate run after round 1 had one failure in `StaffCardScreenTest` ("performMeasureAndLayout called during measure layout"), a file this branch does not touch and the one that flaked in S24's gate. It passed twice alone, and the gate's rerun passed.
+- `scripts/android-gate.sh`: exit 0, 3358 tests passed, with drift, Kotlin models, strings and calendar vectors ok. `pnpm test:desktop`: 125 files, 2172 tests passed. The desktop type checks (node, web, e2e) are clean.
+
+**Open questions**
+- The rulings in the DECISIONS note "View pill (S33; D536)".
+- The emulator and Windows look are part of the one hand check at the end of slice 2.
+
+**Next action**
+- Pre-merge review of the S33 pull request, then merge.
+- S32 (people menu, D537), then S31 (search, D538, with the server's search parameter), then S36 (S25 held), Q1 (D508) and Q2, then the one hand check of the whole file.
+
+**Commit or PR**
+- Branch `worktree-s33-calendar-pill`; the commit that carries this text.
