@@ -103,6 +103,8 @@ class CalendarTopBarTest {
         val week = JerusalemTime.weekOf(d)
         show(view = CalendarView.week, selected = d)
         title().assertTextEquals(hebrew("calendar.month.${week.first().monthValue}") + "\u2013\u200B" + hebrew("calendar.month.${week.last().monthValue}"))
+        // A screen reader is given the months with a plain en dash, without the zero-width space.
+        title().assertContentDescriptionEquals(hebrew("calendar.month.${week.first().monthValue}") + "\u2013" + hebrew("calendar.month.${week.last().monthValue}"))
     }
 
     @Test fun `a week across a year end names both years`() {

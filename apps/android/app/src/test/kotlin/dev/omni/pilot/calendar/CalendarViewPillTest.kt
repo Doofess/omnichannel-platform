@@ -330,4 +330,17 @@ class CalendarViewPillTest {
         rule.onAllNodesWithTag("calendar-people-panel").assertCountEquals(0)
         rule.onAllNodesWithTag("calendar-view-panel").assertCountEquals(0)
     }
+
+    @Test fun `a person row heard as it reads has no description of its own, and a tour entry keeps its spoken words`() {
+        show(people = PeopleMenu(
+            listOf(
+                PersonEntry("tours-g2", "Tour · Dana", "Tour, Dana", "receptionist", true),
+                PersonEntry("provider-p1", "Dana Levi", "Dana Levi", "trainer", false),
+            ),
+            "provider-p1",
+        ) {})
+        openPeople()
+        rule.onNodeWithTag("provider-p1").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+        rule.onNodeWithTag("tours-g2").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Tour, Dana")))
+    }
 }

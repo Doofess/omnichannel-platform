@@ -326,7 +326,8 @@ private fun PersonRow(e: PersonEntry, on: Boolean, ready: Boolean, onPerson: (St
         tag = e.tag,
         on = on,
         ready = ready,
-        spoken = e.spoken,
+        // Only a row heard otherwise than it reads (a tour entry) gets its own description; a name is heard as its text.
+        spoken = e.spoken.takeIf { it != e.name },
         label = e.name,
         ellipsis = true,
         modifier = Modifier.bringIntoViewRequester(requester),

@@ -62,7 +62,7 @@ private fun monthWithYear(d: LocalDate): String {
 
 /**
  * The en dash that joins a title's two months, with a zero-width space after it so a line may end there: the line breaker
- * keeps "July–August" one word. A screen reader skips the zero-width space.
+ * keeps "July–August" one word. A screen reader is given the title with a plain en dash (its content description).
  */
 internal const val TITLE_DASH = "\u2013\u200B"
 
@@ -134,7 +134,7 @@ fun CalendarTopBar(
                         style = style,
                         maxLines = lines,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().semantics { heading() }.testTag("calendar-title"),
+                        modifier = Modifier.fillMaxWidth().semantics { heading(); contentDescription = title.replace(TITLE_DASH, "–") }.testTag("calendar-title"),
                     )
                     // The person on show (S32, D537): the people menu's chosen entry, muted, under the title.
                     val person = people?.entries?.firstOrNull { it.tag == people.chosen }
