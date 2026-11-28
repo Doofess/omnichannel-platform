@@ -45,3 +45,4 @@ apps/android/.kotlin/
 *.keystore
 *.jks
 .claude/worktrees/
+.claude/skills/**/__pycache__/

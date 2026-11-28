@@ -1,0 +1,26 @@
+# Vendor note: kotlin-lsp
+
+Upstream: `anthropics/claude-plugins-official`, `plugins/kotlin-lsp/.claude-plugin/plugin.json` (Apache-2.0).
+Upstream commit: `0fbfda5a91f4adc311daca25acc99132f40f0b6e (2026-11-25)`
+
+## What changed and why
+
+`.claude-plugin/plugin.json` is the upstream manifest with four edits:
+
+- `name` is `omni-kotlin-lsp`, so it loads as `omni-kotlin-lsp@skills-dir`: a skills-dir plugin doesn't load when an installed plugin has its name, and PCs that used this repo before 2026-11-28 still have `kotlin-lsp@claude-plugins-official` installed at project scope.
+
+- `command` is `node` and `args` is `["${CLAUDE_PLUGIN_ROOT}/launch.mjs", "--stdio"]`, where upstream runs a `kotlin-lsp` command from PATH. That command came from a per-PC shim; the launcher starts the install this repo pins, and exits at once with a message naming `pnpm setup:kotlin-lsp` when it is missing.
+- `version` is `1.1.0` (upstream `1.0.0`).
+- `description` says it starts the repo-pinned 271.2085.0 install.
+
+`kotlin-lsp.mjs`, `launch.mjs` and `install.mjs` are this repo's own code (not upstream): the pinned version and download URLs, the launcher, and `pnpm setup:kotlin-lsp`, which installs into `%LOCALAPPDATA%\omni\kotlin-lsp\<version>` after checking the published SHA-256.
+
+## Bumping the Kotlin server version
+
+1. Change `KOTLIN_LSP_VERSION` in `kotlin-lsp.mjs`, and the version named in `plugin.json`'s `description`.
+2. Run `pnpm setup:kotlin-lsp` (installs the new folder beside the old one; delete old folders by hand) and `node --test .claude/hooks/test/kotlin-lsp.test.mjs`; update the version the test expects.
+3. Bump `version` in `plugin.json` so Claude Code reloads the plugin.
+
+## Taking a newer upstream manifest
+
+Diff upstream's `plugin.json` against this one, keep the three edits above, and write the new upstream commit at the top of this file.

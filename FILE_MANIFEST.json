@@ -15,8 +15,8 @@
     },
     {
       "path": ".gitignore",
-      "bytes": 623,
-      "sha256": "7e0bd2d78d19f0dff558ff1b9b9e588082b60e5a440ee6248cabae48bb1d8ed5"
+      "bytes": 654,
+      "sha256": "597beab533f759b51ae16f730a3aed88017052856c03fca7b8f1c9e97c7a6d6c"
     },
     {
       "path": ".nvmrc",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 2009,
-      "sha256": "dec0a4972553903afa16d935f3590f22c71a5b0fe01e92e84ef97ee53adf3cc0"
+      "bytes": 2315,
+      "sha256": "775ad99c8035cc1dfdf0db12c25e21b420e56edb4b5926d6340f02e4706844d6"
     },
     {
       "path": "packages/booking-domain/package.json",

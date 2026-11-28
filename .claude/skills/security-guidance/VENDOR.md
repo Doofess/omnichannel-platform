@@ -3,11 +3,11 @@
 - Upstream: https://github.com/anthropics/claude-plugins-official, `plugins/security-guidance/`
 - Commit: `0fbfda5a91f4adc311daca25acc99132f40f0b6e` (2026-11-25), plugin version 2.0.21
 - Licence: Apache-2.0 (`LICENSE`)
-- Vendored: 2026-11-28, for omnichannel-platform only. It loads as `security-guidance@skills-dir`, and `.claude/settings.json` turns it on. Until 2026-11-28 this repo enabled 2.0.19 from the marketplace.
+- Vendored: 2026-11-28, for omnichannel-platform only. It loads as `omni-security-guidance@skills-dir`, and `.claude/settings.json` turns it on. Until 2026-11-28 this repo enabled 2.0.19 from the marketplace.
 
 ## Files
 
-Every file of `plugins/security-guidance/` at that commit, unchanged (99 files: `.claude-plugin/plugin.json`, `LICENSE`, `README.md`, `hooks/`, `tests/`). `hooks/security_reminder_hook.py` and `hooks/sg-python.sh` keep their upstream 100755 bit.
+Every file of `plugins/security-guidance/` at that commit (99 files: `.claude-plugin/plugin.json`, `LICENSE`, `README.md`, `hooks/`, `tests/`), unchanged except one line: `plugin.json`'s `name` is `omni-security-guidance`. A skills-dir plugin doesn't load when an installed plugin has its name ("already taken by an installed plugin … which takes precedence"), and PCs that used this repo before 2026-11-28 still have `security-guidance@claude-plugins-official` installed at project scope. No hook code uses the name. `hooks/security_reminder_hook.py` and `hooks/sg-python.sh` keep their upstream 100755 bit.
 
 ## What it does here
 
