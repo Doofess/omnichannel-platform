@@ -25,7 +25,7 @@ Twelve scripts are executable upstream (100755), and this repo keeps that bit:
 
 ## Network and telemetry
 
-- **The brand logo:** the brainstorming visual companion (`skills/brainstorming/scripts/server.cjs`) embeds a logo from `https://primeradiant.com/…`, which upstream counts as telemetry. It doesn't when `SUPERPOWERS_DISABLE_TELEMETRY`, `DISABLE_TELEMETRY` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set. `.claude/settings.json` sets `SUPERPOWERS_DISABLE_TELEMETRY=1` (SCOPE.md: no telemetry). Check that this still holds after a refresh.
+- **The brand logo:** the brainstorming visual companion (`skills/brainstorming/scripts/server.cjs`) embeds a logo from `https://primeradiant.com/…`, which upstream counts as telemetry. It doesn't when `SUPERPOWERS_DISABLE_TELEMETRY`, `DISABLE_TELEMETRY` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set. `.claude/settings.json` sets `SUPERPOWERS_DISABLE_TELEMETRY=1`, so vendored code sends no telemetry. Check that this still holds after a refresh.
 - **The other scripts** work on local files and git only.
 - **Upstream issues:** `skills/diagnosing-superpowers` packages session transcripts and can file an issue at obra/superpowers once the user approves the exact text. `CLAUDE.md` says not to run it in this repo.
 

@@ -12,7 +12,8 @@
   },
   "disableClaudeAiConnectors": true,
   "env": {
-    "ENABLE_STOP_REVIEW": "0"
+    "ENABLE_STOP_REVIEW": "0",
+    "SUPERPOWERS_DISABLE_TELEMETRY": "1"
   },
   "hooks": {
     "PreToolUse": [

@@ -237,7 +237,8 @@ describe('session-start: import failure', () => {
     fs.copyFileSync(SCRIPT, path.join(hooksDir, 'session-start.mjs'));
     fs.copyFileSync(hook('lib.mjs'), path.join(hooksDir, 'lib.mjs'));
     const dir = repo();
-    const r = run(path.join(hooksDir, 'session-start.mjs'), { cwd: dir }, { env: { LOCALAPPDATA: localAppData({ installed: false }) } });
+    const home = homeDir();
+    const r = run(path.join(hooksDir, 'session-start.mjs'), { cwd: dir }, { env: { LOCALAPPDATA: localAppData({ installed: false }), USERPROFILE: home, HOME: home } });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.json.hookSpecificOutput.additionalContext, 'Branch work, 0 uncommitted files.');
   });
