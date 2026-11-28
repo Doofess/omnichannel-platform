@@ -9032,3 +9032,37 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s33-calendar-pill`; the commit that carries this text.
+
+## November 28, 2026 — Claude — S32: a people menu in the calendar pill (D537)
+
+**Changed files**
+- `apps/android/.../calendar/CalendarViewPill.kt`: given a people menu (`PeopleMenu` of `PersonEntry`), the pill becomes a 48 dp-tall capsule of two 48 dp buttons, the people icon (`AppIcons.Users`) before the view icon in reading order. The people icon grows into a panel the way the view icon does (D536): a list at most 60% of the window tall that scrolls, 200 to 300 dp wide, opening with the chosen row in view; the tour entries first, then the providers, each row with its role icon and the chosen one filled in the soft tone in bold. One panel is open at a time, and a panel that closes keeps its own rows while it shrinks.
+- `apps/android/.../calendar/CalendarTopBar.kt`: passes the people menu to the pill and shows the chosen entry's name as one muted line under the title (`calendar-person`). The title fits a 360 dp phone: it gives up its icon, then steps down from 28 sp to 20 sp on two lines and last takes three lines at 20 sp, never cut and never broken inside a word. A two-month title has a zero-width space after its en dash (`TITLE_DASH`) so a line may end there.
+- `apps/android/.../appointments/staff/ProviderPicker.kt`: the chip row is gone; `peopleMenu` builds the menu from the calendar's state (tags `provider-<id>` and `tours-<key>`), and a locked trainer gets none. `StaffCalendarScreen.kt`: the chips under the top row are gone and the top bar gets the menu.
+- Tests: `CalendarViewPillTest` (11 new), `CalendarTopBarTest` (3 new; the en dash test also checks the zero-width space), `CalendarTopBarFitTest` (2 new: every Month and Week title of the year on a 360 dp staff row, in English and in Hebrew), `StaffCalendarScreenTest` (3 new; the two-month title uses `TITLE_DASH`), `StaffCalendarToursTest` (1 new).
+- `docs/DECISIONS.md` (D537 built, the note "People menu (S32; D537)" with rulings 1 to 8), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the slice table (S32 built), the plan `docs/superpowers/plans/2026-11-28-people-menu.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- D537 comes from the user's answers of 2026-11-28 in AskUserQuestion: "One at a time (Recommended)" and "Small line under the title (Recommended)".
+- The DECISIONS note lists Claude's rulings to confirm. Ruling 8 (the title's steps on a 360 dp phone) and ruling 2's last sentence (pressing the other icon while a panel shrinks turns it into the other panel) came from the review and the build.
+- Windows is not paired (D431, ruling 7): it keeps its provider select in the calendar header (D433), and its window is wide enough that the title never needed steps.
+
+**Verification**
+- Tasks 1 and 2 were built by a Sonnet worker. Its red step was only compile failures, so Claude added "a people panel shrinking after a choice still shows the people, not the views" and ran mutations: the closing panel taking its rows from the open one fails that test; no height cap fails the long-list test; the chosen entry ignoring the tour on show fails "a chosen tour entry is named under the title".
+- Whole-branch review (Opus, fresh context, `cb6f68ab..2bbfb4fd`): no critical findings, one important, five minor.
+  - Fixed, the important one: on a 360 dp phone the staff top row (the side menu's button, Today and the two-button pill) left the title 112 dp, and month names broke inside the word ("Novemb" then "er", and Hebrew two-month titles). The two fit tests failed first in both languages. The line breaker here does not break after a bare en dash between Latin letters, so "July–August" read as one word until the zero-width space.
+  - Mutations on the fix, each restored: the fit check ignoring word breaks fails both fit tests; no zero-width space fails the English fit test and the en dash test; no three-line step fails the English fit test; the title always on two lines fails the English fit test.
+  - Deferred minors: the mid-close switch test cannot fail (its tag and rows both come from the closing panel; the real guard is the shrinking-panel test above); the second-tap test's `return@repeat` never ends early, so it taps at about 176 ms rather than on the first frame of the panel; `peopleMenu`'s spoken names and role icons have no screen test; a provider's role icon uses `hasProfile("trainer")` with no branch and ignores the acting role (a receptionist sees a barbell for a trainer-and-consultant whose calendar shows meetings; `providerKindFor` would match the calendar); `CalendarViewPillTest` imports `hasTestTag` twice and `ProviderPicker.kt` no longer holds a `ProviderPicker`.
+  - Declined: a role with a single entry (a consultant whose branch has no trainers) still gets the people icon with one row, as the old chip row showed one chip.
+- `scripts/android-gate.sh` on the fix: exit 0, 3378 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+
+**Open questions**
+- The rulings in the DECISIONS note "People menu (S32; D537)".
+- The emulator look is part of the one hand check at the end of slice 2.
+
+**Next action**
+- Pre-merge review of the S32 pull request, then merge.
+- S31 (search, D538, with the server's search parameter, members too), then S36 (S25 held), Q1 (D508) and Q2, then the one hand check of the whole file, and issue #213.
+
+**Commit or PR**
+- Branch `worktree-s32-people-menu`; the commit that carries this text.
