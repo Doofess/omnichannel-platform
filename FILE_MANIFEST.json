@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 575201,
-      "sha256": "332bab149e7c185fa6838bd4429e3f587da448f19a4a0d6e3498985a78c84fd7"
+      "bytes": 577496,
+      "sha256": "ca8d1179f2d603c5f0f1196bfd08f142a120e212faa337835ee53f1bc2502201"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3517,6 +3517,11 @@
       "path": "docs/research/SLICE_2_UX_RESEARCH.md",
       "bytes": 279279,
       "sha256": "f8186e8942ffe9bf12d02748b7247e524535cdcf5067bfc99b8a4d8c187d6e92"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-28-calendar-back.md",
+      "bytes": 9927,
+      "sha256": "2be5a31b0ecdb450803657fdc3ef8980078a6da3ff995ffb515ebc282ea1c851"
     }
   ]
 }
