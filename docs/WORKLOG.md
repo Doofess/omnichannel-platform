@@ -8946,7 +8946,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Verification**
 - `cmp` of the two copies before the status note: byte-identical (278742 bytes, LF).
-- `docs/DECISIONS.md` cites the file 13 times: the notes from S11 to S21, and one older note.
+- `docs/DECISIONS.md` cites the file in 13 notes, one per item group from S11 (D519) to S21 (D533): S11, S12, S13, S14/S27, S15/S29, S28, S16, S17/S34, S26/S35, S22, S18, S19 and S21.
 
 **Open questions**
 - None new.

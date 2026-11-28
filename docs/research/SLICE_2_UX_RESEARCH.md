@@ -2,7 +2,7 @@
 
 This is the research brief for the remaining items of the user's "changes slice 2" file (32 items in 7 groups). It is dated 2026-11-22. Everything here is proposals and evidence, not decisions: every recommendation needs the user's answer before anything is built, and each item's questions are for the user to answer later. It was made by one researcher and one checker per item group; the checker re-read the code, opened the cited sources where it could, and corrected the researcher's mistakes (the corrections are folded into the text below).
 
-> **Status, 2026-11-28.** This is the 2026-11-22 snapshot, committed unchanged below this note. Since then most of its items have been built or settled. Each item's state is in the slice table of `docs/superpowers/plans/2026-11-22-changes-slice-2.md`, and its decision in `docs/DECISIONS.md` (D517 onward). Those two are the authority. For an item that has been built, this file's "Today" findings, cross-item notes, build order, branch names and migration numbers are historical. At this date S24 is in progress, S25 is held, and S31-S33 and S36 are open.
+> **Status, 2026-11-28.** This is the 2026-11-22 snapshot, committed unchanged below this note. Since then most of its items have been built or settled. Each item's state is in the slice table of `docs/superpowers/plans/2026-11-22-changes-slice-2.md`, and its decision in `docs/DECISIONS.md`. Those two are the authority. For an item that has been built, this file's "Today" findings, cross-item notes, build order, branch names and migration numbers are historical. At this date S24 is next, S25 is held, and S31-S33 and S36 are open.
 
 ## Cross-item notes
 
