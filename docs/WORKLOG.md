@@ -9123,10 +9123,16 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
   - a term restored after a rotation mid-request or a restart was never sent: the page resumes from the typed term (`a recreated page with a typed term shows its results`, two view model tests, and a cancelled request no longer leaves the page loading);
   - the keyboard came back on every return from a result: it shows only when the page opens (`coming back from a result leaves the keyboard down`).
   - The worker wrote these fixes before Gradle was free (the gate held it), so the red evidence is mutations: removing each fix fails its test.
-  - Deferred minors: no spinner on the phone while the first search runs; the clients do not apply the server's term rules (invisible marks, code points, 100 at most), so an odd paste shows the error banner; no IME Search action; a re-read on return drops loaded Load more pages.
+  - Deferred minors (issue #228): no spinner on the phone while the first search runs; the clients do not apply the server's term rules (invisible marks, code points, 100 at most), so an odd paste shows the error banner; no IME Search action; a re-read on return drops loaded Load more pages.
   - Declined, as rulings in the ledger: on Windows the arrow keys and T still move the hidden grid's day while results show; erasure is judged at the API clock (stricter than the plan); the cursor is unsigned (row security scopes every page); substring scans are unmeasured (fine at one branch); doubled spaces are not merged, as in the members list.
 - `scripts/android-gate.sh` on the fix pass: exit 0, 3431 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
 - S32's pre-merge review round 5 (PR #224, head `931c52f4`): one important and four nits, triaged on the PR; the important one is issue #225 (the user's earlier choice), the provider icon across branches is issue #226, and the PersonRow comment deferred there is fixed here.
+
+- Pre-merge review round 1 (PR #227, `/code-review high` on `0db99e8d`): five nits.
+  - Fixed: `refresh()` bumps the generation, so a first-page read it took over dropped its answer and its `loading = false`, and `refresh()` never cleared it; it now does on success, failure and cancel. New test `a refresh that takes over a search in flight does not leave the page loading` failed first.
+  - Not changed, in issue #228: the clients do not apply the server's term rules; a re-read after a change drops loaded Load more pages (ruling 7); unindexed substring matching (one branch for the pilot, D408).
+  - Not changed: the cursor's unsigned `as_of` only moves the caller's own upcoming and past boundary over rows its row security already lets it read, and goes into SQL as a bound parameter after the cursor's shape check.
+- `scripts/android-gate.sh` after round 1: exit 0, 3432 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
 
 **Open questions**
 - The rulings in the DECISIONS note "Appointment search (S31; D538, D539)", above all ruling 4: until D380's read rules are built, a consultant finds only their own meetings and the ones they booked, and a trainer also finds their trainees' sessions with other providers, as in the list and the calendar.
