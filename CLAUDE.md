@@ -44,7 +44,7 @@ Each domain agent carries the tools for its area and may edit only its folders; 
 
 ## Worktrees
 
-- From the main checkout: `git worktree add .claude/worktrees/<name> -b <branch> origin/main`, copy `.claude/settings.local.json` into it, run `pnpm install`, then EnterWorktree with `path` (or start `claude` there).
+- From the main checkout: `git worktree add .claude/worktrees/<name> -b <branch> origin/main`, copy `.claude/settings.local.json` into it, run `pnpm install`, then EnterWorktree with `path` (or start `claude` there). If the desktop app then says "Electron uninstall", run `node install.js` in `node_modules/.pnpm/electron@*/node_modules/electron` once.
 - In a worktree session, git runs as plain single commands from the worktree root, never aimed at the main checkout or a sibling worktree. Anything longer goes in a script file.
 - These rules override using-git-worktrees' default folder.
 

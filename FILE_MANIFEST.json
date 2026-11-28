@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 5842,
-      "sha256": "dd1002bfa2edc004d8066c85d1174e31b088fd77e6b3239da90f3a5410b2cabc"
+      "bytes": 5978,
+      "sha256": "c699a4a903de31fedb12c8116ceef875f63c7d375553830270557ecdc7a6f962"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -3542,6 +3542,11 @@
       "path": "docs/superpowers/plans/2026-11-28-claude-code-setup.md",
       "bytes": 26105,
       "sha256": "d59676559892dc8c9363004c7725e35a45d90ee3e55bb344385d4e45a5505dc8"
+    },
+    {
+      "path": "docs/research/2026-11-28-chrome-devtools-mcp-desktop-live-check.md",
+      "bytes": 2517,
+      "sha256": "5fd18171ed25303400cd0b90cba751556ec2b4c3041907e96c3ea28a2e297e91"
     }
   ]
 }

@@ -40,8 +40,10 @@ How desktop work is done here:
 - Use the LSP tool for definitions, references and hovers before grepping, and read the diagnostics shown after your edits.
 
 Live check (only when the brief asks for one; it opens a window on the user's desktop):
-- LIVE-CHECK-STEPS: written by the plan's Task 10 from a real run.
-- Never call `new_page`, `close_page` or `select_page` (denied). Read state with `evaluate_script` first, then `take_snapshot`; a screenshot only to judge the look, saved in the brief's scratch folder. Stop only the PIDs you started.
+- **Start** (PowerShell, from `apps/desktop`): `Start-Process -PassThru -WindowStyle Hidden cmd.exe -ArgumentList '/c <env> npx electron-vite dev --remoteDebuggingPort 9223 > "<scratch>\dev.log" 2>&1'`, and keep the returned PID. The main process needs the `MAIN_VITE_*` build settings: the user's `.env.local` (never read it), or, for screens before sign-in, synthetic values set in `<env>` as `set NAME=value&&` pairs (API `http://127.0.0.1:8787`, Supabase `http://127.0.0.1:54321`, a made-up publishable key, a made-up branch UUID, app id `il.gymbro.staff.dev`). Poll `http://127.0.0.1:9223/json/list` until it lists a `page`; if `dev.log` says "Electron uninstall" (a fresh worktree), run `node install.js` in `node_modules/.pnpm/electron@*/node_modules/electron` once and start again.
+- **Drive it:** `list_pages`, then pass the app page's `pageId` on every call. Read state with `evaluate_script` first, then `take_snapshot` (the accessibility tree, with uids for `click` and `fill`); keys through `press_key`. `emulate` with `forcedColors: "active"` (record it as emulated, not a real high-contrast theme), check, then emulate again with `"auto"`. A screenshot only to judge the look, with `filePath` in the scratch folder under `%TEMP%`. `list_console_messages` shows errors and CSP problems. Never call `new_page`, `close_page` or `select_page` (denied).
+- **Stop:** `taskkill /PID <pid> /T /F` for the PID you started, then check that ports 9223 and 5173 are closed. Never stop anything by image name.
+- The first run is recorded in `docs/research/2026-11-28-chrome-devtools-mcp-desktop-live-check.md`.
 
 Working rules:
 - Do what the brief says, nothing more. If it is ambiguous or wrong against the code, take the smallest reading that fits and say which.
