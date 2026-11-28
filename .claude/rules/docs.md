@@ -6,7 +6,7 @@ paths:
   - "CLAUDE.md"
 ---
 
-# Shared docs (read by Claude and Codex)
+# Shared docs (read by every coding agent)
 
 - Docs mix CRLF and LF lines, and `.gitattributes` keeps `*.md` and `*.json` bytes as-is. Keep every existing line ending. Edit with a byte-preserving Python script saved with the Write tool. A hook blocks edits that change line endings.
 - After `git add`, run `node scripts/update-manifest.mjs`. It recomputes `FILE_MANIFEST.json` from the staged blobs: entries are updated in place, new `docs/` files are appended, indent is 2 and line endings are LF. The commit hook rejects a stale manifest.

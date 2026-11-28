@@ -5,8 +5,8 @@
   "files": [
     {
       "path": ".gitattributes",
-      "bytes": 380,
-      "sha256": "681badd81e45ec24e68e9c909b1d24548ecbb7b658ed19fa8c84e23433a8b936"
+      "bytes": 525,
+      "sha256": "76e3517c7d10551e304f050eb732c945620f0ed93fc7f5fbab2f4681a15c830f"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -15,8 +15,8 @@
     },
     {
       "path": ".gitignore",
-      "bytes": 532,
-      "sha256": "1962c582d0571daea2f0391f9ac10f488908842bc05b417f11c0e11c49f6ea84"
+      "bytes": 654,
+      "sha256": "597beab533f759b51ae16f730a3aed88017052856c03fca7b8f1c9e97c7a6d6c"
     },
     {
       "path": ".nvmrc",
@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 1452,
-      "sha256": "d444f0b7124539a73973ce3cf060b1acf11813722b2a55e3fa6804c231ab2fc9"
+      "bytes": 6495,
+      "sha256": "eb7c8c86aa897f9434c75f517dc95d201f6574488d92815289b1bb4a74cb3bc0"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -490,8 +490,8 @@
     },
     {
       "path": "docs/COLLABORATION.md",
-      "bytes": 18639,
-      "sha256": "df2c8d87e8672e2d2cd174dd5fc5dc92ff597c4c5aea7c827eb2f05d09978416"
+      "bytes": 18738,
+      "sha256": "54a69f6fc6cd6c7ec7b737744c3be258363ce68ba5d6927225683cece590cd07"
     },
     {
       "path": "docs/COSTS.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 128315,
-      "sha256": "1ce8ac4c5484694f7610e3289c8973879d814703aec2c858605c38c0542dc581"
+      "bytes": 128720,
+      "sha256": "71375bc2f5342bbbb5e9e0b96aa53cb1c5eaf6376040eb81b2dfb01b77a75736"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1281308,
-      "sha256": "aba73f076fb587b4645315d57263fdbea5e11f909dbe76f6de80bb7b4cbd552b"
+      "bytes": 1285585,
+      "sha256": "8507c67b05883b492f0bb77acc30c21fc3a592933bc683889f88f1c74951fa4f"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 2009,
-      "sha256": "dec0a4972553903afa16d935f3590f22c71a5b0fe01e92e84ef97ee53adf3cc0"
+      "bytes": 2315,
+      "sha256": "775ad99c8035cc1dfdf0db12c25e21b420e56edb4b5926d6340f02e4706844d6"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -3537,6 +3537,21 @@
       "path": "docs/superpowers/plans/2026-11-28-appointment-search.md",
       "bytes": 23789,
       "sha256": "bc7f013c7116925a7359269be96bca92ebad4c77a6bb58d3cc7b68c95b8c4660"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-28-claude-code-setup.md",
+      "bytes": 26105,
+      "sha256": "d59676559892dc8c9363004c7725e35a45d90ee3e55bb344385d4e45a5505dc8"
+    },
+    {
+      "path": "docs/research/2026-11-28-chrome-devtools-mcp-desktop-live-check.md",
+      "bytes": 2517,
+      "sha256": "5fd18171ed25303400cd0b90cba751556ec2b4c3041907e96c3ea28a2e297e91"
+    },
+    {
+      "path": "docs/research/2026-11-28-claude-code-setup-desktop-handoff.md",
+      "bytes": 5671,
+      "sha256": "53cfa4ba848d3cea349947a4ea9d8a0c4adf807ed82ba4e72abbbec96fa52c3a"
     }
   ]
 }

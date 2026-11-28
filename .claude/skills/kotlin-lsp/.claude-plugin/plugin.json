@@ -1,0 +1,22 @@
+{
+  "name": "omni-kotlin-lsp",
+  "description": "Kotlin language server for code intelligence. Starts the repo-pinned 271.2085.0 install (pnpm setup:kotlin-lsp) instead of a kotlin-lsp command on PATH.",
+  "version": "1.1.0",
+  "author": {
+    "name": "omnichannel-platform (manifest adapted from Anthropic's kotlin-lsp plugin)"
+  },
+  "lspServers": {
+    "kotlin-lsp": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/launch.mjs",
+        "--stdio"
+      ],
+      "extensionToLanguage": {
+        ".kt": "kotlin",
+        ".kts": "kotlin"
+      },
+      "startupTimeout": 120000
+    }
+  }
+}

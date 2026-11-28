@@ -44,3 +44,5 @@ apps/android/.kotlin/
 *.aab
 *.keystore
 *.jks
+.claude/worktrees/
+.claude/skills/**/__pycache__/

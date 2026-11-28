@@ -9149,3 +9149,34 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s31-appointment-search`; code through `644f1a0a`, and the commit that carries this text.
+
+## November 29, 2026 — Claude — Claude Code setup after claude-setup's clean slate, with domain agents
+
+**Changed files**
+- `.claude/skills/`: vendored Superpowers 7.0.2, frontend-design, security-guidance 2.0.21 (as `omni-security-guidance`), typescript-native-lsp 2.2.0, kotlin-lsp (as `omni-kotlin-lsp`, with `install.mjs`, `launch.mjs`, `kotlin-lsp.mjs`), pg-lsp (moved from the removed `.claude/marketplace/`), agy-ask; each with a `VENDOR.md`. ts-native-lsp is gone.
+- `.claude/agents/`: `android`, `desktop`, `backend`, `worker`, `omni-reviewer`.
+- `.claude/hooks/`: `agent-areas.mjs`, `agent-scope.mjs`, `session-start.mjs`, and tests `agent-scope.test.mjs`, `kotlin-lsp.test.mjs`, `session-start.test.mjs`.
+- `.claude/settings.json`, `.mcp.json` (Context7 added), `.claude/rules/{tools,environment,docs}.md`, `CLAUDE.md`, `package.json` (`setup:kotlin-lsp`), `.gitignore`, `.gitattributes`, `.worktreeinclude`; `.claude/dbhub.toml` removed.
+- `docs/superpowers/plans/2026-11-28-claude-code-setup.md`, `docs/research/2026-11-28-chrome-devtools-mcp-desktop-live-check.md`, `docs/research/2026-11-28-claude-code-setup-desktop-handoff.md`.
+
+**Source and status**
+- The user's decisions of 2026-11-28 through AskUserQuestion, recorded in the plan's Decisions (1–13): vendored plugins, the three domain agents with their own tools and a scope hook, their models, the Kotlin install, the TypeScript probe, what is switched off, MCP placement, the hooks, the Codex cleanup, and `ENABLE_STOP_REVIEW=0`.
+- Claude's rulings are in the plan's ledger and the PR: the two renamed plugins (an installed plugin with the same name wins), `.claude/skills/** -text`, `packages/strings/` in backend's area, the fail-closed scope hook, synthetic `MAIN_VITE_*` values for the live check.
+- Not product decisions; no DECISIONS rows.
+
+**Verification**
+- At `06eba555`: `pnpm test:hooks` 299 tests, 298 pass, 1 skipped (the file-link test needs symlinks, which this PC can't create without Developer Mode); `pnpm typecheck` passes; `pnpm test:desktop` 2184 pass; `pnpm test` 1643 pass, and the one titles test that fails only in the full run fails on `main` too. CI could not run: GitHub refuses to start jobs until the account's Actions billing is fixed.
+- TypeScript probe with a client that only takes pushed diagnostics: ts-native-lsp pushed nothing, typescript-native-lsp exactly the deliberate error. kotlin-lsp answers `initialize` (ILS-271.2085.0); pg-lsp pushes a syntax error with the stack down.
+- Headless sessions from the worktree: the five plugins load, only Context7 and whatsapp_biz in the main session, the five agents listed, the bundled and claude.ai skills off, the SessionStart note, the gate refusing `gh pr merge 999999`, guard-bash refusing `taskkill /IM`. Each domain agent reported its tool list and preloaded skills, and its scope hook refused a Write in another area.
+- Live check: the desktop agent's own Chrome DevTools MCP drove the staff app (research note). Final whole-branch review (Opus, xhigh): one important finding fixed, two doc findings fixed. Pre-merge review: `/code-review high` over five rounds (GitHub refuses this PR's diff, so each ran against the worktree); every finding fixed or answered in the PR's review comment.
+
+**Open questions**
+- Deferred: kotlin-lsp installer hardening (a SHA-256 pinned in code, fetch timeouts, sweeping `.install-*` leftovers, `PROCESSOR_ARCHITEW6432`); the gate passing silently when `python` itself can't start; the scope hook allowing the same area in another checkout of the repo; typescript-native-lsp/VENDOR.md still describing Marshell's probe.
+- claude-setup: Claude Code's LSP plugin recommendation installed `typescript-lsp` at user level by itself on the laptop (uninstalled); `lspRecommendationDisabled` in `~/.claude.json` would stop it.
+- Before sign-in the staff app is English and LTR; whether that screen should default to Hebrew is a product question.
+
+**Next action**
+- After the merge: the main checkout's `.claude/settings.local.json` gets the two sync keys, the user checks `/plugin`, `/mcp` and `/agents` in a new session, and the desktop follows the handoff note.
+
+**Commit or PR**
+- Branch `claude-tooling`, PR #229; code through `06eba555`, and the commit that carries this text.
