@@ -3527,6 +3527,11 @@
       "path": "docs/superpowers/plans/2026-11-28-calendar-view-pill.md",
       "bytes": 14263,
       "sha256": "2953ea712707c7b9a12168f94563b4f99fb8ee9bb69bb3dacfaac0f24dd94dcc"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-28-people-menu.md",
+      "bytes": 13525,
+      "sha256": "f1fad62d09ffa897f9e9adbb5e2ac5148f302d04dd3725cf63578a4fe1180f79"
     }
   ]
 }
