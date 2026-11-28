@@ -274,6 +274,24 @@ class CalendarViewPillTest {
         rule.onAllNodesWithTag("calendar-people-panel").assertCountEquals(0)
     }
 
+    @Test fun `a people panel shrinking after a choice still shows the people, not the views`() {
+        show(motion = true, people = menu())
+        rule.onNodeWithTag("calendar-people").performClick()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("provider-p3").performClick()
+        repeat(5) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.onAllNodesWithTag("calendar-view-panel").assertCountEquals(0)
+            rule.onAllNodesWithTag("calendar-view-day", useUnmergedTree = true).assertCountEquals(0)
+        }
+        rule.onNodeWithTag("calendar-people-panel").assertExists()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("calendar-people-panel").assertCountEquals(0)
+        assertEquals(listOf("provider-p3"), pickedPeople)
+    }
+
     @Test fun `the closing panel keeps its own rows`() {
         show(motion = true, people = menu())
         rule.onNodeWithTag("calendar-view-menu").performClick()
