@@ -17,7 +17,6 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasTestTag as tag
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
@@ -61,6 +60,18 @@ class CalendarViewPillTest {
         rule.setOmni(lang) {
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth().padding(16.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) {
                 CalendarViewPill(shown, onView = { picked += it }, people = people, motion = motion)
+            }
+        }
+    }
+
+    private var peopleState by mutableStateOf<PeopleMenu?>(null)
+
+    /** Like [show], with the people menu read from [peopleState], so a test can take it away while the panel is open. */
+    private fun showWithPeopleState(menu: PeopleMenu?) {
+        peopleState = menu
+        rule.setOmni(Lang.he) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth().padding(16.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) {
+                CalendarViewPill(shown, onView = { picked += it }, people = peopleState, motion = false)
             }
         }
     }
@@ -263,10 +274,11 @@ class CalendarViewPillTest {
         show(motion = true, people = menu())
         rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("calendar-people").performClick()
-        repeat(10) {
+        var frames = 0
+        do {
             rule.mainClock.advanceTimeByFrame()
-            if (rule.onAllNodesWithTag("calendar-people-panel").fetchSemanticsNodes().isNotEmpty()) return@repeat
-        }
+            frames++
+        } while (rule.onAllNodesWithTag("calendar-people-panel").fetchSemanticsNodes().isEmpty() && frames < 10)
         rule.mainClock.advanceTimeByFrame()
         rule.onNodeWithTag("calendar-people-panel").performTouchInput { click(Offset(24.dp.toPx(), 24.dp.toPx())) }
         rule.mainClock.advanceTimeBy(400)
@@ -292,7 +304,7 @@ class CalendarViewPillTest {
         assertEquals(listOf("provider-p3"), pickedPeople)
     }
 
-    @Test fun `the closing panel keeps its own rows`() {
+    @Test fun `pressing the people icon while the view panel shrinks turns it into the people panel at once`() {
         show(motion = true, people = menu())
         rule.onNodeWithTag("calendar-view-menu").performClick()
         rule.waitForIdle()
@@ -300,12 +312,22 @@ class CalendarViewPillTest {
         rule.onNodeWithTag("calendar-view-week").performClick()
         rule.mainClock.advanceTimeByFrame()
         rule.onNodeWithTag("calendar-people").performClick()
-        repeat(5) {
-            rule.mainClock.advanceTimeByFrame()
-            rule.onAllNodes(hasTestTag("provider-p1") and hasAnyAncestor(hasTestTag("calendar-view-panel")), useUnmergedTree = true).assertCountEquals(0)
-        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag("calendar-people-panel").assertExists()
+        rule.onAllNodesWithTag("calendar-view-panel").assertCountEquals(0)
+        rule.onNode(hasTestTag("provider-p1") and hasAnyAncestor(hasTestTag("calendar-people-panel")), useUnmergedTree = true).assertExists()
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         rule.onNodeWithTag("calendar-people-panel").assertExists()
+    }
+
+    @Test fun `a people menu that goes away closes the people panel`() {
+        showWithPeopleState(menu())
+        openPeople()
+        rule.onNodeWithTag("calendar-people-panel").assertExists()
+        rule.runOnIdle { peopleState = null }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("calendar-people-panel").assertCountEquals(0)
+        rule.onAllNodesWithTag("calendar-view-panel").assertCountEquals(0)
     }
 }

@@ -130,6 +130,8 @@ fun CalendarViewPill(
     var open by remember { mutableStateOf<PillPanel?>(null) }
     // The panel last open: a closing panel keeps its own rows while it shrinks.
     var last by remember { mutableStateOf(PillPanel.Views) }
+    // The role or branch changed and the people menu is gone: its panel closes.
+    LaunchedEffect(people == null) { if (people == null && open == PillPanel.People) open = null }
     val label = str(K.CALENDAR_VIEW_LABEL)
     val peopleLabel = str(K.APPOINTMENTS_PROVIDER_PICKER)
     val word = view.word()
@@ -249,13 +251,14 @@ private fun GrowingPanel(
     val shape = RoundedCornerShape(lerp(24.dp, 16.dp, progress))
     val iconAlpha = (1f - progress * 3f).coerceIn(0f, 1f)
     val rowsAlpha = ((progress - 1f / 3f) * 1.5f).coerceIn(0f, 1f)
+    val peopleRows = panel == PillPanel.People && people != null
     Layout(
         content = {
             Row(Modifier.alpha(iconAlpha)) {
                 if (people != null) Box(Modifier.size(PillSize), contentAlignment = Alignment.Center) { Icon(AppIcons.Users, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp)) }
                 Box(Modifier.size(PillSize), contentAlignment = Alignment.Center) { Icon(view.icon(), contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp)) }
             }
-            if (panel == PillPanel.People && people != null) {
+            if (peopleRows && people != null) {
                 PeopleRows(people, rowsAlpha, ready, onPerson)
             } else {
                 Column(Modifier.alpha(rowsAlpha).widthIn(min = 200.dp).width(IntrinsicSize.Max).padding(4.dp)) {
@@ -271,7 +274,7 @@ private fun GrowingPanel(
                 }
             }
         },
-        modifier = Modifier.testTag(if (panel == PillPanel.People) "calendar-people-panel" else "calendar-view-panel")
+        modifier = Modifier.testTag(if (peopleRows) "calendar-people-panel" else "calendar-view-panel")
             .shadow(3.dp, shape)
             .border(0.5.dp, c.border, shape)
             .background(c.surface, shape)

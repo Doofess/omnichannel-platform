@@ -209,6 +209,17 @@ class StaffCalendarScreenTest {
         assertTrue("no consultant meeting type: no free time is asked for", fake.requestsTo("GET", "/branches/b1/availability").isEmpty())
     }
 
+    @Test fun `a receptionist's people menu shows the consultant icon for a provider with both profiles`() {
+        val both = """{"id":"b1x","display_name":"Both","provider_profiles":[{"id":"p-b1x-t","branch_id":"b1","kind":"trainer","enabled":true},{"id":"p-b1x-c","branch_id":"b1","kind":"consultant","enabled":true}]}"""
+        show(ActingRole.receptionist, listOf(both), listOf(typeJson("t1", "consultant_meeting")), mutableListOf())
+        rule.waitUntil(5_000) { exists("calendar-people") }
+        rule.onNodeWithTag("calendar-people").performClick()
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { exists("provider-b1x") }
+        rule.onNode(hasTestTag("role-icon-consultant") and hasAnyAncestor(hasTestTag("provider-b1x")), useUnmergedTree = true).assertExists()
+        rule.onAllNodes(hasTestTag("role-icon-trainer") and hasAnyAncestor(hasTestTag("provider-b1x")), useUnmergedTree = true).assertCountEquals(0)
+    }
+
     @Test fun `a trainer's calendar has no people icon and no name line`() {
         val vm = show(ActingRole.trainer, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), mutableListOf())
         rule.waitUntil(5_000) { vm.state.value.ready }

@@ -148,7 +148,7 @@ fun StaffCalendarScreen(
                 onView = { v -> scope.launch { vm.setView(v) } },
                 onToday = if (away) ({ scope.launch { vm.select(today) } }) else null,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                people = peopleMenu(state, { id -> scope.launch { vm.setProvider(id) } }, { key -> scope.launch { vm.setTours(key) } }),
+                people = peopleMenu(state, vm::kindOf, { id -> scope.launch { vm.setProvider(id) } }, { key -> scope.launch { vm.setTours(key) } }),
             )
             state.error?.let { ref ->
                 Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.padding(horizontal = 16.dp).testTag("calendar-error"))

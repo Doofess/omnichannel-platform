@@ -86,7 +86,9 @@ fun calendarTitle(view: CalendarView, selected: LocalDate): String {
  * end, the round 48 dp Today button when [onToday] is given (a button: the soft tone with `onAccentSoft` content, as the arrows, D418 and D533; a calendar mark
  * holding today's day of the month; tag `calendar-today`) and the view pill ([CalendarViewPill], S33; tag
  * `calendar-view-menu`) showing the icon of the view on show; it grows into a panel of Day, Week, Month and List whose rows keep
- * the tags `calendar-view-<view>` and mark the view on show with the soft tone and `selected` semantics.
+ * the tags `calendar-view-<view>` and mark the view on show with the soft tone and `selected` semantics. With [people] the pill
+ * gets its people segment (S32, D537) and the chosen entry's name shows as one muted line under the title (tag `calendar-person`).
+ * The title gives up its icon and then steps down in size (28 to 20 sp, last three lines) so it is never cut or broken inside a word.
  */
 @Composable
 fun CalendarTopBar(
