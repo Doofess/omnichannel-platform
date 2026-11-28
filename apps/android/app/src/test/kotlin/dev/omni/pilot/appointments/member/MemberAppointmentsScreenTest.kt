@@ -258,6 +258,50 @@ class MemberAppointmentsScreenTest {
         assertTrue("not back on the month", !exists("month-grid"))
     }
 
+    private var dispatcher: androidx.activity.OnBackPressedDispatcher? = null
+
+    private fun showWithBack() {
+        fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member(trainer = true)))
+        fake.on("GET", "/public/branches/b1", Answer.ok(MemberFixtures.branch(null)))
+        val vm = MemberAppointmentsViewModel(fake.api, MemberFixtures.acting(fake))
+        rule.setOmni {
+            dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            MemberAppointmentsScreen(vm, prefs, onOpen = {}, onBookSelf = {})
+        }
+    }
+
+    private fun back() = rule.runOnIdle { dispatcher!!.onBackPressed() }
+
+    // ---- D535: Back returns to the first view
+
+    @Test fun `Back from a day opened in the month returns to the month`() {
+        runBlocking { prefs.setCalendarView(ActingRole.member, CalendarView.month) }
+        showWithBack()
+        val today = JerusalemTime.today()
+        val day = today.withDayOfMonth(if (today.dayOfMonth == 1) 2 else 1)
+        rule.waitUntil(5_000) { exists("month-day-$day") }
+        rule.onNodeWithTag("month-day-$day").performClick()
+        rule.waitUntil(5_000) { exists("day-pager-page-$day") }
+        rule.waitForIdle()
+        back()
+        rule.waitUntil(5_000) { exists("month-day-$day") && !exists("day-pager") }
+        rule.waitForIdle()
+        assertTrue("the next Back is the tab's", rule.runOnIdle { !dispatcher!!.hasEnabledCallbacks() })
+    }
+
+    @Test fun `Back after choosing another view returns to the first and remembers it`() {
+        showWithBack()
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        pick("month")
+        rule.waitUntil(5_000) { exists("month-grid") }
+        rule.waitUntil(5_000) { runBlocking { prefs.calendarView(ActingRole.member).first() } == CalendarView.month }
+        rule.waitForIdle()
+        back()
+        rule.waitUntil(5_000) { exists("appt-row-a1") && !exists("month-grid") }
+        rule.waitUntil(5_000) { runBlocking { prefs.calendarView(ActingRole.member).first() } == CalendarView.list }
+    }
+
     @Test fun `the member's month grid runs from edge to edge and the top row keeps its margins`() {
         show()
         rule.waitUntil(5_000) { exists("calendar-view-menu") }

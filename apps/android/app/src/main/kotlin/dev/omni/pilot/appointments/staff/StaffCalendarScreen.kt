@@ -1,5 +1,6 @@
 package dev.omni.pilot.appointments.staff
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -116,6 +120,12 @@ fun StaffCalendarScreen(
     val scope = rememberCoroutineScope()
     LaunchedEffect(vm) { vm.start() }
     LaunchedEffect(vm) { vm.watch() }
+    // D535: the view on show when the screen first showed its loaded view; Back returns straight to it while another view shows.
+    var firstView by rememberSaveable { mutableStateOf<CalendarView?>(null) }
+    LaunchedEffect(state.ready) { if (state.ready && firstView == null) firstView = state.view }
+    BackHandler(enabled = firstView != null && state.view != firstView) {
+        firstView?.let { first -> scope.launch { vm.setView(first) } }
+    }
 
     val underBar = LocalBottomInset.current > 0.dp
     val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
