@@ -150,14 +150,16 @@ class AppointmentSearchViewModel(
                     it.copy(
                         hits = page.data.filter { h -> h.known() },
                         nextCursor = page.page?.takeIf { p -> p.has_more }?.next_cursor,
-                        loadingMore = false, error = null,
+                        loading = false, loadingMore = false, error = null,
                     )
                 }
             }
         } catch (e: CancellationException) {
+            // the read it took over dropped its own answer, so this one ends the loading
+            if (mine == gen.get()) _state.update { it.copy(loading = false) }
             throw e
         } catch (e: Exception) {
-            if (mine == gen.get()) _state.update { it.copy(error = errorRef(e)) }
+            if (mine == gen.get()) _state.update { it.copy(loading = false, error = errorRef(e)) }
         }
     }
 

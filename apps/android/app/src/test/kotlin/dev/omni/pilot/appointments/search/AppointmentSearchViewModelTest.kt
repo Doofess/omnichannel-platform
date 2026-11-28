@@ -193,4 +193,20 @@ class AppointmentSearchViewModelTest {
         job.join()
         assertTrue(!v.state.value.loading)
     }
+
+    @Test fun `a refresh that takes over a search in flight does not leave the page loading`() = runBlocking {
+        fake.on("GET", PATH, page(listOf(appointmentHit("a1"))))
+        val v = vm(0)
+        v.setQuery("da")
+        // the next term's first page is held; the page then comes back with that term in its field, so resume refreshes it
+        val hold = fake.hold("GET", PATH, once = true)
+        val typing = launch(Dispatchers.Default) { v.setQuery("dan") }
+        awaitUntil { hold.isReached }
+        assertTrue(v.state.value.loading)
+        v.resume("dan")
+        hold.release()
+        typing.join()
+        assertEquals(listOf("a1"), ids(v))
+        assertTrue("still loading after the refresh answered", !v.state.value.loading)
+    }
 }
