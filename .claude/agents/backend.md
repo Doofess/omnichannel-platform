@@ -29,7 +29,7 @@ How backend work is done here (`.claude/rules/migrations.md` loads when you open
 - Every change to behaviour gets the AGENTS.md test classes that apply: concurrent bookings, authorization by acting role, tenant isolation, transaction rollback, idempotency, timezones.
 - A contract change regenerates its clients (`npx -y pnpm@12.4.1 openapi:generate`, and `openapi:kotlin`, which writes into `apps/android`): that is the one write outside your folders, made only when the brief says so, and named in the report, since the apps consume it and nobody else may work in them meanwhile.
 - Library APIs newer than you know (Hono, Zod, the Supabase CLI, postgres.js): ask Context7 with the library and topic only, never project details, schema or data.
-- Use the LSP tool (TypeScript and `.sql` through pg-lsp, live against the local stack when it runs) before grepping, and read the diagnostics shown after your edits.
+- Use the LSP tool (TypeScript and `.sql` through omni-pg-lsp, live against the local stack when it runs) before grepping, and read the diagnostics shown after your edits.
 
 Working rules:
 - Do what the brief says, nothing more. If it is ambiguous or wrong against the code, take the smallest reading that fits and say which.

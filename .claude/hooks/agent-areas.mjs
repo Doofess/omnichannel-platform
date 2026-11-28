@@ -86,7 +86,10 @@ export function scopeVerdict(area, absFile, cwd) {
     return `\`${area}\` agent: cannot tell which repository holds ${toPosix(abs)} (not in a git repository, or git failed), so the edit is refused. Scratch files go under the temp folder.`;
   }
   const rel = toPosix(path.relative(fs.realpathSync.native(top), abs));
-  if (!rel || rel.startsWith('../') || rel === '..' || path.isAbsolute(rel)) return undefined;
+  if (!rel || rel.startsWith('../') || rel === '..' || path.isAbsolute(rel)) {
+    // git placed the file in a repo whose real path doesn't contain it (a subst or mapped drive, say): refuse.
+    return `\`${area}\` agent: ${toPosix(abs)} doesn't resolve inside its repository ${toPosix(top)}, so the edit is refused.`;
+  }
   if (inside(rel, prefixes)) return undefined;
   return `\`${area}\` agent may edit only ${prefixes.join(', ')}. ${rel} belongs to ${ownerOf(rel)}: report it back instead of editing it.`;
 }

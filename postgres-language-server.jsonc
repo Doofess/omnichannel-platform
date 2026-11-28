@@ -1,5 +1,5 @@
 {
-  // Postgres language server (project plugin pg-lsp@skills-dir, .claude/skills/pg-lsp/).
+  // Postgres language server (project plugin omni-pg-lsp@skills-dir, .claude/skills/pg-lsp/).
   // The db block is the LOCAL Supabase CLI stack only (D159): its published default
   // credentials, never staging or production. When the stack is down, the server
   // falls back to syntax and lint checks.
