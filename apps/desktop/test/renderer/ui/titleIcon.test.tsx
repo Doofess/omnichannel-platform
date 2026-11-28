@@ -64,8 +64,8 @@ describe('Icon (D445)', () => {
 
   it('the_two_apps_list_the_same_icons', () => {
     const kotlinNames = [...kotlinSource.matchAll(/^\s*val (\w+): ImageVector by lazy/gm)].map((m) => m[1]!);
-    expect(kotlinNames).toHaveLength(57);
-    expect(NAMES).toHaveLength(57);
+    expect(kotlinNames).toHaveLength(58);
+    expect(NAMES).toHaveLength(58);
     expect([...kotlinNames].sort()).toEqual(NAMES.map(kotlinName).sort());
   });
 });

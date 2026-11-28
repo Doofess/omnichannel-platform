@@ -76,6 +76,7 @@ export const ALLOWED_METHODS = [
   'appointmentTypes',
   'availability',
   'appointments',
+  'searchAppointments',
   'member',
   'members',
   'memberPhotos',

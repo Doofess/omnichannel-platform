@@ -22,6 +22,7 @@ import { DetailPane } from './DetailPane';
 import { ListView } from './ListView';
 import { MonthView } from './MonthView';
 import { ProviderFilter } from './ProviderFilter';
+import { SearchResults } from './SearchResults';
 import { TypeFilter, useTypeChips, type TypeChip } from './TypeFilter';
 import { TOURS_FILTER_ID, useTypeFilter } from './typeFilterPref';
 import { useCalendar, useFailureText } from './useCalendar';
@@ -34,6 +35,10 @@ export const VIEW_ICONS: Record<View, IconName> = { day: 'calendar-dot', week: '
 
 /** `YYYY-MM-DD` to a civil date. Noon UTC is the same date in Asia/Jerusalem all year, so no zone maths is needed. */
 const parseDay = (iso: string): PlainDate => localDate(`${iso}T12:00:00Z`);
+
+/** The search waits this long after the last keystroke, and starts from this many characters (S31, D538). */
+const SEARCH_DELAY_MS = 300;
+const SEARCH_MIN_CHARS = 2;
 
 /** Re-reads the clock once a minute for the now-line. Only the instant is used; every reading is in Asia/Jerusalem. */
 function useNowIso(): string {
@@ -112,6 +117,15 @@ export function CalendarPage({
   };
   const [day, setDay] = useState<PlainDate>(() => (openAppointment ? localDate(openAppointment.starts_at) : openTour ? localDate(openTour.starts_at) : initialDay ? parseDay(initialDay) : todayLocal()));
   const [providerId, setProviderId] = useState<string | null>(null);
+  // The search box (S31): what is typed, and the trimmed term it settled on after the pause. A term of two characters or
+  // more puts the results in the body in place of the view; Escape in the box empties it at once.
+  const [searchText, setSearchText] = useState('');
+  const [term, setTerm] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setTerm(searchText.trim()), SEARCH_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [searchText]);
+  const searching = term.length >= SEARCH_MIN_CHARS && searchText.trim().length >= SEARCH_MIN_CHARS;
   const [openId, setOpenId] = useState<string | null>(openAppointment?.id ?? null);
   const [booking, setBooking] = useState<{ initial?: BookInitial } | null>(null);
   const [booked, setBooked] = useState<Appointment | null>(openAppointment ?? null);
@@ -307,6 +321,23 @@ export function CalendarPage({
         </h2>
         {loading && failures.length === 0 ? <Spinner /> : null}
         <div className="cal-tools">
+          <div className="cal-searchbox">
+            <Icon name="magnifying-glass" size={16} tone={false} />
+            <input
+              type="search"
+              className="field-input cal-search"
+              aria-label={t('appointments.search.field')}
+              placeholder={t('appointments.search.field')}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape' || searchText === '') return;
+                e.preventDefault();
+                setSearchText('');
+                setTerm('');
+              }}
+            />
+          </div>
           <Button variant="primary" icon="add" onClick={() => setBooking({})}>
             {t('calendar.newAppointment')}
           </Button>
@@ -334,7 +365,9 @@ export function CalendarPage({
       ))}
       <div className="cal-body">
         <div className="cal-grid">
-          {view === 'day' ? (
+          {searching ? (
+            <SearchResults branchId={branchId} role={staffRole} term={term} refresh={refresh} selectedId={open?.id ?? null} selectedTourId={openedTour?.id ?? null} onOpen={onOpenRow} onOpenTour={onOpenTourRow} />
+          ) : view === 'day' ? (
             <DayView day={day} {...gridProps} />
           ) : view === 'week' ? (
             <WeekView days={days} {...gridProps} onDay={drill} />
