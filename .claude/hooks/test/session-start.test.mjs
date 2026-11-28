@@ -146,7 +146,7 @@ describe('session-start: branch and ledgers', () => {
     for (let i = 0; i < 20; i += 1) ledger(dir, `p${String(i).padStart(2, '0')}`, `${HEAD}Task 1: complete (x)\n`);
     const ctx = ctxOf(dir, { lad: localAppData({ installed: false }) });
     assert.equal(ctx.split('\n').length, 15);
-    assert.match(ctx, /pnpm setup:kotlin-lsp/);
+    assert.match(ctx, /npx -y pnpm@12.4.1 setup:kotlin-lsp/);
   });
 
   it('fails open: no output and exit 0 outside git, on bad JSON and on empty input', () => {
@@ -202,7 +202,7 @@ describe('session-start: kotlin-lsp install warning', () => {
     const ctx = ctxOf(dir, { lad: localAppData({ installed: false }) });
     assert.match(ctx, /^Branch work, 0 uncommitted files\./);
     assert.match(ctx, /kotlin-lsp 271\.2085\.0 is not installed/);
-    assert.match(ctx, /pnpm setup:kotlin-lsp/);
+    assert.match(ctx, /npx -y pnpm@12.4.1 setup:kotlin-lsp/);
   });
 
   it('warns when the install folder exists without the server binary (an interrupted install)', () => {

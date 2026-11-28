@@ -5,7 +5,7 @@ Everything below is vendored in `.claude/skills/` (each with a `VENDOR.md`) or l
 - **frontend-design** (a project skill): load it before any styling or layout change in `apps/desktop` (React DOM, CSS) or `apps/android` (Compose); the android and desktop agents preload it. It decides the look, within D143/D144 (white, black and yellow; yellow is never text on white) and, on Android, D534 (today's Android flagship apps, not iOS patterns).
 - **Context7** (`context7` in `.mcp.json`, remote, no key; about 1,000 calls a month on the free plan): before relying on a library API that may be newer than mid-2026 or whose signature you are not sure of (Jetpack Compose, Robolectric, OkHttp, Hono, Drizzle, Zod, electron-vite, Vitest, the Supabase CLI), query its docs (`resolve-library-id`, then `query-docs`) instead of guessing. A query names the library and the topic, never project details, paths, schema or code. Verify against the installed version in the lockfile or Gradle catalog.
 - **LSP**:
-  - `.kt`/`.kts`: `omni-kotlin-lsp`, the repo-pinned JetBrains kotlin-lsp 271.2085.0 that `pnpm setup:kotlin-lsp` installs once per PC into `%LOCALAPPDATA%\omni\kotlin-lsp\`;
+  - `.kt`/`.kts`: `omni-kotlin-lsp`, the repo-pinned JetBrains kotlin-lsp 271.2085.0 that `npx -y pnpm@12.4.1 setup:kotlin-lsp` installs once per PC into `%LOCALAPPDATA%\omni\kotlin-lsp\`;
   - `.ts`/`.tsx`/`.mts`/`.cts`/`.js`/`.mjs`: `typescript-native-lsp` 2.2.0, the repo's own TypeScript 7 server (needs `pnpm install`) with a bridge that pushes each edited file's diagnostics (TypeScript 7 doesn't push them; the repo's earlier ts-native-lsp showed none);
   - `.sql`: `omni-pg-lsp` (folder `pg-lsp`), the pinned `@postgres-language-server/cli`, live against the local stack when it runs.
 

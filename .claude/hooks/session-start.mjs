@@ -90,7 +90,7 @@ async function kotlinWarning() {
     const skillModule = new URL('../skills/kotlin-lsp/kotlin-lsp.mjs', import.meta.url);
     const { installDir, serverCommand, KOTLIN_LSP_VERSION } = await import(skillModule.href);
     if (existsSync(serverCommand(installDir()).command)) return null;
-    return `kotlin-lsp ${KOTLIN_LSP_VERSION} is not installed, so Kotlin diagnostics are off: run pnpm setup:kotlin-lsp.`;
+    return `kotlin-lsp ${KOTLIN_LSP_VERSION} is not installed, so Kotlin diagnostics are off: run npx -y pnpm@12.4.1 setup:kotlin-lsp.`;
   } catch {
     return null;
   }

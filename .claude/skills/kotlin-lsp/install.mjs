@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { KOTLIN_LSP_VERSION, installDir, kotlinLspUrls, serverCommand, sha256FromText } from './kotlin-lsp.mjs';
+import { KOTLIN_LSP_VERSION, installDir, kotlinLspUrls, moveIntoPlace, serverCommand, sha256FromText } from './kotlin-lsp.mjs';
 
 const version = KOTLIN_LSP_VERSION;
 
@@ -82,7 +82,7 @@ try {
       throw new Error(`Kotlin LSP ${version} archive is incomplete (no ${need}); nothing was installed`);
     }
   }
-  fs.renameSync(stage, target);
+  moveIntoPlace(stage, target);
   console.log(`kotlin-lsp ${version} installed at ${target}`);
 } catch (e) {
   failure = String(e.message || e);

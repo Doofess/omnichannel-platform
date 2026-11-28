@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -66,6 +67,32 @@ describe('launch.mjs', () => {
     });
     assert.notEqual(r.error?.code, 'ETIMEDOUT');
     assert.ok(r.status !== 0 && r.status !== null, `status ${r.status}`);
-    assert.match(r.stderr, /pnpm setup:kotlin-lsp/);
+    assert.match(r.stderr, /npx -y pnpm@12.4.1 setup:kotlin-lsp/);
+  });
+});
+
+describe('moveIntoPlace (pre-merge review round 5)', () => {
+  it('replaces an incomplete install folder, so a rerun of setup repairs it', () => {
+    const root = tmpDir('klsp-move-');
+    const stage = path.join(root, 'stage');
+    fs.mkdirSync(path.join(stage, 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(stage, 'bin', 'intellij-server.exe'), 'exe');
+    const target = path.join(root, '271.2085.0');
+    fs.mkdirSync(path.join(target, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(target, 'lib', 'leftover.jar'), 'old');
+    lsp.moveIntoPlace(stage, target);
+    assert.ok(fs.existsSync(path.join(target, 'bin', 'intellij-server.exe')));
+    assert.ok(!fs.existsSync(path.join(target, 'lib', 'leftover.jar')));
+    assert.ok(!fs.existsSync(stage));
+  });
+
+  it('moves the stage when no install folder exists yet', () => {
+    const root = tmpDir('klsp-move-');
+    const stage = path.join(root, 'stage');
+    fs.mkdirSync(path.join(stage, 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(stage, 'bin', 'intellij-server.exe'), 'exe');
+    const target = path.join(root, '271.2085.0');
+    lsp.moveIntoPlace(stage, target);
+    assert.ok(fs.existsSync(path.join(target, 'bin', 'intellij-server.exe')));
   });
 });

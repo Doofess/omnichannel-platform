@@ -1,4 +1,5 @@
 // Shared by launch.mjs and install.mjs: where the pinned Kotlin language server lives and how to start it.
+import fs from 'node:fs';
 import path from 'node:path';
 
 export const KOTLIN_LSP_VERSION = '271.2085.0';
@@ -22,6 +23,16 @@ export function sha256FromText(text) {
 export function installDir(env = process.env, version = KOTLIN_LSP_VERSION) {
   const base = env.LOCALAPPDATA || '';
   return path.join(base, 'omni', 'kotlin-lsp', version);
+}
+
+/**
+ * Moves a checked, extracted build (`stage`) to `target`. The installer calls this only when `target` has no server
+ * binary, so anything already at `target` is an incomplete install (interrupted, quarantined): it is removed first,
+ * since Windows can't rename onto an existing folder.
+ */
+export function moveIntoPlace(stage, target) {
+  fs.rmSync(target, { recursive: true, force: true });
+  fs.renameSync(stage, target);
 }
 
 /** The command line of claude-setup's old kotlin-lsp.cmd shim: `"<dir>\bin\intellij-server.exe" %*`. */

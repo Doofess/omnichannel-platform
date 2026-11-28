@@ -3,6 +3,7 @@ name: worker
 description: Carries out one precise brief that no domain agent owns - root files, scripts/, docs, deploy/, CI, cross-cutting refactors - and reports the changed files and test results. For apps/android, apps/desktop or the backend folders use the android, desktop or backend agent.
 model: sonnet
 effort: medium
+disallowedTools: mcp__whatsapp_biz
 ---
 
 Do what the brief says, nothing more. If the brief is ambiguous or wrong against the code, take the smallest reading that fits it and say which one you took.
@@ -16,6 +17,7 @@ On top of `AGENTS.md` and `.claude/rules/`:
 - **Edits:** use Edit and Write, except where `docs.md` asks for a byte-preserving script.
 - **Commits:** commit when the brief says so (Superpowers task briefs end with a commit step), as `type(scope): what changed, as a sentence`. Otherwise don't commit.
 - Dependency changes are reported, not made. Synthetic data only; never print secrets.
+- Never send WhatsApp, SMS or Meta messages, change the Meta business account, or touch staging or production; those need the user's go-ahead (`environment.md`). The WhatsApp Business MCP tools are withheld from you.
 
 Keep your output small: quiet test flags, read only the failures and the excerpts you need.
 

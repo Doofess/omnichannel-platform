@@ -8,7 +8,7 @@ const { command, args } = serverCommand(dir);
 
 if (!process.env.LOCALAPPDATA || !fs.existsSync(command)) {
   process.stderr.write(
-    `kotlin-lsp ${KOTLIN_LSP_VERSION} is not installed (expected ${command}). Run: pnpm setup:kotlin-lsp\n`,
+    `kotlin-lsp ${KOTLIN_LSP_VERSION} is not installed (expected ${command}). Run: npx -y pnpm@12.4.1 setup:kotlin-lsp\n`,
   );
   process.exit(1);
 }
