@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
@@ -49,6 +50,7 @@ import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.calendar.GRID_HOUR_DP
 import dev.omni.pilot.calendar.JerusalemTime
+import dev.omni.pilot.calendar.TITLE_DASH
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -201,11 +203,61 @@ class StaffCalendarScreenTest {
     @Test fun `the plus button is hidden for a receptionist without consultant meetings`() {
         val booked = mutableListOf<Booked>()
         val vm = show(ActingRole.receptionist, listOf(providerJson("c1", "consultant")), listOf(typeJson("t1", "trainer_session")), booked)
-        rule.waitUntil(5_000) { exists("provider-c1") }
+        rule.waitUntil(5_000) { exists("calendar-people") }
         assertEquals(listOf("t1"), vm.state.value.types.map { it.id })
         rule.waitForIdle()
         assertTrue(!exists("add-booking"))
         assertTrue("no consultant meeting type: no free time is asked for", fake.requestsTo("GET", "/branches/b1/availability").isEmpty())
+    }
+
+    @Test fun `a receptionist's people menu shows and says the consultant role for a provider with both profiles`() {
+        val both = """{"id":"b1x","display_name":"Both","provider_profiles":[{"id":"p-b1x-t","branch_id":"b1","kind":"trainer","enabled":true},{"id":"p-b1x-c","branch_id":"b1","kind":"consultant","enabled":true}]}"""
+        show(ActingRole.receptionist, listOf(both), listOf(typeJson("t1", "consultant_meeting")), mutableListOf())
+        rule.waitUntil(5_000) { exists("calendar-people") }
+        rule.onNodeWithTag("calendar-people").performClick()
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { exists("provider-b1x") }
+        rule.onNode(hasTestTag("role-icon-consultant") and hasAnyAncestor(hasTestTag("provider-b1x")), useUnmergedTree = true).assertExists()
+        rule.onAllNodes(hasTestTag("role-icon-trainer") and hasAnyAncestor(hasTestTag("provider-b1x")), useUnmergedTree = true).assertCountEquals(0)
+        // The icon is not the only sign of the role: a screen reader hears it after the name.
+        rule.onNodeWithTag("provider-b1x").assertContentDescriptionEquals("Both, " + hebrew("account.role.consultant"))
+    }
+
+    @Test fun `a trainer's calendar has no people icon and no name line`() {
+        val vm = show(ActingRole.trainer, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), mutableListOf())
+        rule.waitUntil(5_000) { vm.state.value.ready }
+        rule.waitForIdle()
+        assertTrue(vm.state.value.locked)
+        assertTrue(!exists("calendar-people"))
+        assertTrue(!exists("calendar-person"))
+    }
+
+    @Test fun `a manager picks a provider from the people menu and the calendar shows theirs, named under the title`() {
+        val vm = show(
+            ActingRole.manager,
+            listOf(providerJson("s1", "trainer", "Noa"), providerJson("s2", "trainer", "Dana")),
+            listOf(typeJson("t1", "trainer_session")),
+            mutableListOf(),
+        )
+        rule.waitUntil(5_000) { exists("calendar-people") }
+        rule.onNodeWithTag("calendar-people").performClick()
+        rule.waitUntil(5_000) { exists("provider-s2") }
+        rule.onNodeWithTag("provider-s2").performClick()
+        rule.waitUntil(5_000) { vm.state.value.provider?.id == "s2" }
+        rule.waitUntil(5_000) { exists("calendar-person") }
+        rule.onNodeWithTag("calendar-person").assertTextEquals("Dana")
+        assertTrue(!exists("provider-s2"))
+    }
+
+    @Test fun `Back with the people panel open closes it and keeps the provider`() {
+        val vm = showCalendar(CalendarView.month)
+        rule.waitUntil(5_000) { exists("calendar-people") }
+        rule.onNodeWithTag("calendar-people").performClick()
+        rule.waitUntil(5_000) { exists("provider-s1") }
+        back()
+        rule.waitUntil(5_000) { !exists("provider-s1") }
+        assertEquals("s1", vm.state.value.provider?.id)
+        assertEquals(CalendarView.month, vm.state.value.view)
     }
 
     @Test fun `opening a day from Month shows its appointments`() {
@@ -419,7 +471,7 @@ class StaffCalendarScreenTest {
         rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026))
         runBlocking { vm.select(LocalDate.of(2026, 11, 30)); vm.setView(CalendarView.week) }
         rule.waitUntil(5_000) { exists("week-grid") }
-        rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026) + "–" + monthName(12, 2026))
+        rule.onNodeWithTag("calendar-title").assertTextEquals(monthName(11, 2026) + TITLE_DASH + monthName(12, 2026))
     }
 
     @Test fun `a swipe on the week grid moves the selected day seven days on and reads that week`() {

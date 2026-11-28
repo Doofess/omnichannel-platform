@@ -3,6 +3,7 @@ package dev.omni.pilot.appointments.staff
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -254,10 +255,27 @@ class StaffCalendarToursTest {
         val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
         runBlocking { vm.start(); vm.select(monday) }
         show(vm)
+        rule.waitUntil(5_000) { exists("calendar-people") }
+        rule.onNodeWithTag("calendar-people").performClick()
         rule.waitUntil(5_000) { exists("tours-mine") && exists("tours-g2") }
         assertFalse("the receptionist's own giver entry is My tours", exists("tours-g1"))
         rule.onNodeWithTag("tours-g2").performClick()
         rule.waitUntil(5_000) { vm.state.value.tourKey == "g2" }
+    }
+
+    @Test fun `a chosen tour entry is named under the title`() {
+        program()
+        val vm = vm(ActingRole.receptionist, ToursFixtures.receptionist())
+        runBlocking { vm.start(); vm.select(monday) }
+        show(vm)
+        rule.waitUntil(5_000) { exists("calendar-person") }
+        rule.onNodeWithTag("calendar-person").assertTextEquals(hebrew(K.TOURS_MINE))
+        rule.onNodeWithTag("calendar-people").performClick()
+        rule.waitUntil(5_000) { exists("tours-g2") }
+        rule.onNodeWithTag("tours-g2").performClick()
+        rule.waitUntil(5_000) { vm.state.value.tourKey == "g2" }
+        rule.waitForIdle()
+        rule.onNodeWithTag("calendar-person").assertTextEquals(hebrew(K.TOURS_LABEL) + " · Eli R")
     }
 
     @Test fun `a tours entry shows no count line or empty message above the week and month`() {

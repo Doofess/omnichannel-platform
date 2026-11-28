@@ -229,6 +229,9 @@ class StaffCalendarViewModel(
         lastOk = initialised && load(force)
     }
 
+    /** The kind of calendar this role reads for [provider]: `trainer` or `consultant`; the people menu's role icon (S32). */
+    fun kindOf(provider: Provider): String = providerKindFor(acting.role, acting.staff, provider, ownStaffId)
+
     private fun applyProvider(provider: Provider?) {
         calendarKey = null
         availabilityKey = null

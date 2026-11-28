@@ -9032,3 +9032,66 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s33-calendar-pill`; the commit that carries this text.
+
+## November 28, 2026 — Claude — S32: a people menu in the calendar pill (D537)
+
+**Changed files**
+- `apps/android/.../calendar/CalendarViewPill.kt`: given a people menu (`PeopleMenu` of `PersonEntry`), the pill becomes a 48 dp-tall capsule of two 48 dp buttons, the people icon (`AppIcons.Users`) before the view icon in reading order. The people icon grows into a panel the way the view icon does (D536): a list at most 60% of the window tall that scrolls, 200 to 300 dp wide, opening with the chosen row in view; the tour entries first, then the providers, each row with its role icon and the chosen one filled in the soft tone in bold. One panel is open at a time, and a panel that closes keeps its own rows while it shrinks; a people menu that goes away (the role or branch changed) closes its panel.
+- `apps/android/.../calendar/CalendarTopBar.kt`: passes the people menu to the pill and shows the chosen entry's name as one muted line under the title (`calendar-person`). The title fits a 360 dp phone: it gives up its icon, then steps down from 28 sp to 20 sp on two lines and last takes three lines at 20 sp; at the default text size it is never cut or broken inside a word (narrower phones and larger fonts: issue #225). A two-month title has a zero-width space after its en dash (`TITLE_DASH`) so a line may end there; its content description has a plain en dash for a screen reader.
+- `apps/android/.../appointments/staff/ProviderPicker.kt`: the chip row is gone; `peopleMenu` builds the menu from the calendar's state (tags `provider-<id>` and `tours-<key>`), and a locked trainer gets none. A provider's role icon is the kind of calendar the acting role reads for them (`StaffCalendarViewModel.kindOf`, from `providerKindFor`), and a screen reader hears that role's word after the name. `StaffCalendarScreen.kt`: the chips under the top row are gone and the top bar gets the menu.
+- Tests: `CalendarViewPillTest` (13 new), `CalendarTopBarTest` (3 new; the en dash test also checks the zero-width space), `CalendarTopBarFitTest` (2 new: every Month and Week title of the year on a 360 dp staff row, in English and in Hebrew), `StaffCalendarScreenTest` (4 new; the two-month title uses `TITLE_DASH`), `StaffCalendarToursTest` (1 new).
+- `docs/DECISIONS.md` (D537 built, the note "People menu (S32; D537)" with rulings 1 to 8), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, the slice table (S32 built), the plan `docs/superpowers/plans/2026-11-28-people-menu.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- D537 comes from the user's answers of 2026-11-28 in AskUserQuestion: "One at a time (Recommended)" and "Small line under the title (Recommended)".
+- The DECISIONS note lists Claude's rulings to confirm. Ruling 8 (the title's steps on a 360 dp phone) and ruling 2's last sentence (pressing the other icon while a panel shrinks turns it into the other panel) came from the review and the build; ruling 4's provider icon was changed by the pre-merge review.
+- Windows is not paired (D431, ruling 7): it keeps its provider select in the calendar header (D433), and its window is wide enough that the title never needed steps.
+
+**Verification**
+- Tasks 1 and 2 were built by a Sonnet worker. Its red step was only compile failures, so Claude added "a people panel shrinking after a choice still shows the people, not the views" and ran mutations: the closing panel taking its rows from the open one fails that test; no height cap fails the long-list test; the chosen entry ignoring the tour on show fails "a chosen tour entry is named under the title".
+- Whole-branch review (Opus, fresh context, `cb6f68ab..2bbfb4fd`): no critical findings, one important, five minor.
+  - Fixed, the important one: on a 360 dp phone the staff top row (the side menu's button, Today and the two-button pill) left the title 112 dp, and month names broke inside the word ("Novemb" then "er", and Hebrew two-month titles). The two fit tests failed first in both languages. The line breaker here does not break after a bare en dash between Latin letters, so "July–August" read as one word until the zero-width space.
+  - Mutations on the fix, each restored: the fit check ignoring word breaks fails both fit tests; no zero-width space fails the English fit test and the en dash test; no three-line step fails the English fit test; the title always on two lines fails the English fit test.
+  - Minors: four were fixed in the pre-merge review below (the mid-close switch test that could not fail, the second-tap test's `return@repeat`, the provider's role icon, the double `hasTestTag` import). Still deferred: `peopleMenu`'s spoken names have no screen test, and `ProviderPicker.kt` no longer holds a `ProviderPicker`.
+  - Declined: a role with a single entry (a consultant whose branch has no trainers) still gets the people icon with one row, as the old chip row showed one chip.
+- `scripts/android-gate.sh` on the fix: exit 0, 3378 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+- Pre-merge review round 1 (PR #224, `/code-review high`): six nits. Fixed by a Sonnet worker, each new or rewritten test seen failing under its mutation:
+  - A provider's role icon is now the calendar's kind (`providerKindFor`): a receptionist saw a trainer's icon beside a consultant who also trains. New test `a receptionist's people menu shows the consultant icon for a provider with both profiles`.
+  - A people menu that goes away while its panel is open closes the panel, and the panel's tag follows its rows (they showed the view rows under the people panel's tag). New test `a people menu that goes away closes the people panel`.
+  - `the closing panel keeps its own rows` could not fail; it is now `pressing the people icon while the view panel shrinks turns it into the people panel at once`, which fails without the press setting the panel. The second-tap test stops at the first frame the panel shows.
+  - `CalendarTopBar`'s KDoc names the people segment, the name line and the title's steps; the unused `hasTestTag as tag` import is gone.
+  - Not changed: picking routes by the tag's prefix (`tours-` or `provider-`). The tags and the routing are built in the same function, `peopleMenu`, a few lines apart, and every entry gets one of the two prefixes there, so a tour pick cannot reach `onProvider`.
+- `scripts/android-gate.sh` after round 1: exit 0, 3380 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+- Pre-merge review round 2 (`/code-review high` on `3addebf6`): six nits.
+  - Fixed: the title's zero-width space reached the heading a screen reader hears; the title's content description now has a plain en dash (the en dash test checks it and fails without it). A provider row repeated its name as a content description over the same text; only a row heard otherwise than it reads (a tour entry) keeps one (new test `a person row heard as it reads has no description of its own, and a tour entry keeps its spoken words`, which fails without the change).
+  - Not changed: a people menu going away mid-close cannot happen today, since `initialise()` sets the providers and tour entries once per view model (it runs only while `initialised` is false) and a role or branch change makes a new one; round 1's close is the guard.
+  - Not changed: the pill widening once the providers load moves the title once, on the first load, when the calendar itself fills in; the chip row it replaces also appeared then and pushed the whole calendar down a row.
+  - Not changed: the title is not measured again on each recomposition in practice. `rememberTextMeasurer()` keeps 8 layouts (Compose UI 1.12.1, `DefaultCacheSize`) and the fit search measures at most 7 inputs, so a repeat is a cache hit.
+  - Not changed: picking by the tag's prefix, as in round 1.
+- `scripts/android-gate.sh` after round 2: exit 0, 3381 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+- Pre-merge review round 3 (`/code-review high` on `5d92ec6d`): five nits.
+  - Needed a decision: when no step fits, the last one is shown anyway. A probe (Robolectric, native graphics, not committed) found that on a 360 dp phone at 1.15x and 1.3x system font Hebrew fits but English "September–October" (and at 1.3x "November–December") breaks just before the dash, and on a 320 dp phone the staff row leaves the title about 72 dp, so month names break inside the word in both languages. The user chose "Merge, track in an issue (Recommended)" in AskUserQuestion: the wording in the KDoc, ruling 8 and this entry now says "at the default text size", and issue #225 holds the measurements and the options.
+  - Not changed: measuring on each recomposition (the layout cache, as in round 2; the pill's animation recomposes only the pill).
+  - Not changed: `calendarTitle` returns the zero-width space. Its only caller is `CalendarTopBar`, and its KDoc names `TITLE_DASH`.
+  - Not changed: the long-list test's 800 dp is the test class's own screen (`qualifiers = "w400dp-h800dp"`), and removing the height cap fails it.
+  - Not changed: the people menu coming back mid-close cannot happen, for the same reason as round 2 (`initialise()` sets the menu's inputs once per view model).
+- Pre-merge review round 4 (`/code-review high` on `26136cd7`): five nits.
+  - Needed a decision: a provider row's role icon was silent to a screen reader, where everywhere else in the app a role icon sits beside the role's word. The user chose "Add the role word, review again (Recommended)": a provider row is heard as "<name>, <role>" (`roleLabel`, the slash form in Hebrew). The round-1 receptionist test is now `a receptionist's people menu shows and says the consultant role for a provider with both profiles` and fails without the word.
+  - Not changed: a one-frame flash when the people menu goes away, the same case as rounds 2 and 3 (the menu's inputs are set once per view model).
+  - Not changed: the fit test's own break check beside `breaksWord`. It is an independent check of the drawn layout on purpose: a production check that accepted a break inside a word would still fail the test.
+  - Not changed: measuring on each recomposition (the layout cache; `TITLE_STEPS` is a top-level value built once).
+  - Not changed: the chosen row's `bringIntoView` after a pick runs on the row just tapped, which is already on screen, so it does not scroll the closing panel.
+- The gate run on `26136cd7` had one failure in `TourDetailTest` ("a partial save on screen says the new time was saved, with the error"), a file this branch does not touch; it passed alone on the next run.
+- `scripts/android-gate.sh` after round 4: exit 0, 3381 tests passed, with drift, Kotlin models, strings and calendar vectors ok. `pnpm test:hooks`: 241 passed.
+
+**Open questions**
+- The rulings in the DECISIONS note "People menu (S32; D537)".
+- The emulator look is part of the one hand check at the end of slice 2.
+- Issue #225: the title on phones narrower than 360 dp and with larger system fonts, to settle with the UI/UX bundle (D374).
+
+**Next action**
+- Pre-merge review of the S32 pull request, then merge.
+- S31 (search, D538, with the server's search parameter, members too), then S36 (S25 held), Q1 (D508) and Q2, then the one hand check of the whole file, and issue #213.
+
+**Commit or PR**
+- Branch `worktree-s32-people-menu`; the commit that carries this text.
