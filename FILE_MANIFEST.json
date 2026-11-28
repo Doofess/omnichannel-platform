@@ -3537,6 +3537,11 @@
       "path": "docs/superpowers/plans/2026-11-28-appointment-search.md",
       "bytes": 23789,
       "sha256": "bc7f013c7116925a7359269be96bca92ebad4c77a6bb58d3cc7b68c95b8c4660"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-28-claude-code-setup.md",
+      "bytes": 26105,
+      "sha256": "d59676559892dc8c9363004c7725e35a45d90ee3e55bb344385d4e45a5505dc8"
     }
   ]
 }
