@@ -9307,3 +9307,42 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-q1-names`; the PR and its head commit, which also carries this text, follow.
+
+## November 30, 2026 — Claude — Q2: research into today's Android flagship apps, and the user's picks (D545-D556)
+
+**Changed files**
+- New `docs/research/2026-11-29-android-flagship-apps.md`: the research, the change list (A01-A30), suggested build groups, and 140 sources with dates and "read" or "snippet".
+- New `docs/superpowers/plans/2026-11-29-android-flagship-research.md`: the plan.
+- `docs/DECISIONS.md`: D545 (scope) and D546-D556 (the picks, the keeps, the order).
+- `docs/superpowers/plans/2026-11-22-changes-slice-2.md`: the Q2 row is done; new queued rows Q3-Q12.
+- `docs/research/README.md` (one line), `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- D545: the user's answers of 2026-11-29: Google's own apps and big apps on Android; no more pictures; research plus a change list.
+- D546-D555: the user's answers of 2026-11-30 to two rounds of AskUserQuestion on the change list, quoted in each row. Rulings for the user to overrule: Change roles stays a centred window (D549); the build order and the seven keep items (D556).
+- Not picked: haptics (A24), Material segmented buttons (A11), one chip style (A12).
+- The user chose "Words on the add button" although its option quoted D533's "a square plus button and not rectangle"; D549 records the later answer.
+- Finding: the phone shows a four-second note at the bottom after an action, where D238 says a centred window with "סגירה", and no decision recorded the change. D548 now settles it for the phone; Windows keeps D238's window.
+
+**Verification**
+- One research workflow (8 agents, slice-2 workflow opt-in):
+  - an inventory of the Kotlin app (Sonnet);
+  - three web passes (Opus): Google's apps on structure, Google's apps on parts and feel, big apps on Android;
+  - a synthesis (Opus);
+  - two independent checkers (Opus). The sources checker opened 52 pages again; the list checker checked every "Today" against the code, the decisions and the API status in the unpacked material3 1.4.0 classes;
+  - a fix pass, which applied 55 of their 56 corrections.
+- Claude read the whole file and fixed three points: the missing section 1 heading; the m3.material.io lines, which stay unconfirmed; and the 14 sources without a URL, now marked unconfirmed. Claude also added to A02 the user's own words recorded in D533.
+- Docs only, no code; no test run is needed.
+
+**Open questions**
+- The live m3.material.io wording (label rule, drawer deprecation, full-screen dialog rule) could not be rendered; the research reads a third-party copy dated 2026-05-21.
+- Fourteen sources have no URL kept.
+- The Hebrew direction of Google Calendar's swipes, and the Hebrew font of Google's apps, are unconfirmed.
+- Google Sans's licence terms are confirmed before D554 ships.
+
+**Next action**
+- Q3 (D555, material3 1.5.0), then Q4 to Q12 one at a time, then the one hand check of the whole slice file. Its script is drafted in the scratch folder from the slice table and is updated with Q3-Q12 before the check.
+- Issue #213 is on its own branch, `worktree-i213-register-reveal`.
+
+**Commit or PR**
+- Branch `worktree-q2-flagship`: `421eb17a` (D545 and the plan), then the research and the picks in the PR's head commit.

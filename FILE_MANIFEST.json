@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 606487,
-      "sha256": "e47be5b6d8c603aa8ad785b61a854a93561a5446fd5cf1d150ee242a4355617c"
+      "bytes": 616050,
+      "sha256": "9392a1aae95480e6433207ffd64deb9fe7295e4ac2b9b6483bf01aaf54f9d903"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -725,8 +725,8 @@
     },
     {
       "path": "docs/research/README.md",
-      "bytes": 1521,
-      "sha256": "5aad3289947a9bc3c0bc50febcd776bb548516d7aa6ac411801cc2dacf3646b4"
+      "bytes": 1762,
+      "sha256": "6adc455a27fa5fdfa19bd793f451cfbb82c8798e14f96f9bb192192f1c1f3df1"
     },
     {
       "path": "docs/research/TRAINING_PROGRAMS.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 129526,
-      "sha256": "268fbe4dec3271549d7cafc191057e9f491ca3547d15cb4f4540abf9e14ea085"
+      "bytes": 130485,
+      "sha256": "f3b41428d3c3f0b7a28ec9b7bc5eb6725817a22b5a52ec688cc7bd7b1b5bc7b3"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1316263,
-      "sha256": "77e22556257496fd6b02d4cc6f6ce85786e835a70d3b7fc1ba917633828bfb5e"
+      "bytes": 1319463,
+      "sha256": "3588fd6c70a660a683648bc8125645229e15375769bcbe078fb270d8407281f1"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 25254,
-      "sha256": "126b5d2f87ca557bcf3367a455b58afe83ffd1dd755b1b4e3323e2b301a8af43"
+      "bytes": 26125,
+      "sha256": "011b2dc664d4814658c0c26a858769d9d29b402f7b07573cfed4551c14d8bd9c"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
@@ -3567,6 +3567,11 @@
       "path": "docs/superpowers/plans/2026-11-29-android-flagship-research.md",
       "bytes": 11447,
       "sha256": "ee6fa204ee3729a081658f50f4c8fefbe8dd1f5a37e2dbb5dd8ec2b3e82cdc1f"
+    },
+    {
+      "path": "docs/research/2026-11-29-android-flagship-apps.md",
+      "bytes": 107235,
+      "sha256": "9d339c983f1d17c467e954aac3b741b1696107dc7a7893a55fc7168cbb1fa70b"
     }
   ]
 }
