@@ -9217,6 +9217,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
   - Not changed: the body slot again (round 1's first finding). A new test, `measuring the screen at a new size does not compose its content again`, resizes a screen three times and the page's content composes once; it passed on this code and failed (1 against 4) when the body was put in a new slot on every measure pass, so it would catch the regression the finding describes.
   - Not changed: `BranchPage`'s KDoc no longer names a signed-out host, because D456 removed the signed-out branch page and `BranchTabScreen` is the only caller; the KDoc says the name and address live in the tab's title bar.
 - After round 2: `pnpm typecheck` exit 0; `pnpm test:desktop` 127 files, 2197 passed; `bash scripts/android-gate.sh` exit 0, 3453 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+- Pre-merge review round 3 (`/code-review high` on `03c8896e`): two documentation nits, both fixed on the user's answer "Fix both, review again (Recommended)" (AskUserQuestion, 2026-11-29). This entry's commit line named `5b6f046b` though `77922ea4` and `03c8896e` changed code too; it names `03c8896e` now. D541 did not say the Windows branch pencil hides while a staff card is open (`BranchPage.tsx`, `picked === null`); it does now, as Claude's ruling. Before the fix, at `03c8896e`: `pnpm typecheck` exit 0; `pnpm test:desktop` 127 files, 2197 passed; `bash scripts/android-gate.sh` exit 0, 3453 tests passed, with drift, Kotlin models, strings and calendar vectors ok. The fix changes only these two documents.
 
 **Open questions**
 - From the review, for the user: the Gold's badge shows for any account with a role at any branch, like the Gold's theme itself (D452, D459), so a non-Gold's organization linked before D370's operator setting would show it; at a large font scale on a 360 dp phone the Hebrew name could need three lines and end in an ellipsis; at 40 px the badge's black ring is 1 to 2 px and sits on charcoal in dark mode; the Windows title has no line limit.
@@ -9227,4 +9228,4 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - Q1 (D508: first and last name in both languages), then Q2 (the Android flagship-app research, D534), then the one hand check of the whole slice file, and issue #213.
 
 **Commit or PR**
-- Branch `worktree-s36-branch-title`; code through `5b6f046b`, and the commit that carries this text.
+- Branch `worktree-s36-branch-title`, PR #230; code through `03c8896e`, and the commits that carry this text.
