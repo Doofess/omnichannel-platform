@@ -9333,6 +9333,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
   - a fix pass, which applied 55 of their 56 corrections.
 - Claude read the whole file and fixed three points: the missing section 1 heading; the m3.material.io lines, which stay unconfirmed; and the 14 sources without a URL, now marked unconfirmed. Claude also added to A02 the user's own words recorded in D533.
 - Docs only, no code; no test run is needed.
+- Pre-merge review round 1 (`/code-review high`, 5 small findings, all fixed): D546 now says which parts change tone with the colour roles; D549 keeps the 16 dp corners rather than "the shape"; D556 names the checks D546, D550 and D554 require; the STATUS line says "found no Google app on Android using glass"; `docs/FRONTEND_PLAN.md` and `docs/pilot/README.md` note the Android revision beside their glass lines.
 
 **Open questions**
 - The live m3.material.io wording (label rule, drawer deprecation, full-screen dialog rule) could not be rendered; the research reads a third-party copy dated 2026-05-21.

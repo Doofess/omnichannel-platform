@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 616050,
-      "sha256": "9392a1aae95480e6433207ffd64deb9fe7295e4ac2b9b6483bf01aaf54f9d903"
+      "bytes": 616473,
+      "sha256": "641953cefb2e863b5c766ac9f80c9f49db26f827814bd3e4286c495b2e3d6a9c"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 125955,
-      "sha256": "87aa43974410c1d83dc7c94b0d052533e84a6ab134ec033e68484eb7cd070951"
+      "bytes": 126061,
+      "sha256": "553bca90c232593f7f618d3bb916f2adfda927c71fa5f0347a89b7fc607a8106"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 30114,
-      "sha256": "582abd133be4e4c10f3d7772b91f461a6e0614bb2129ba16470cd96204645c3b"
+      "bytes": 30283,
+      "sha256": "382b95a54c4a988cd1f4a1f2ab43fe12b1679a3fce31b51a0dbe347fb0ec3fe2"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 130485,
-      "sha256": "f3b41428d3c3f0b7a28ec9b7bc5eb6725817a22b5a52ec688cc7bd7b1b5bc7b3"
+      "bytes": 130488,
+      "sha256": "20f6d3f5f9bdd5afdae1f1aff23cb1dd4004b9c0bad714167b78751b92d7b3ea"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1319463,
-      "sha256": "3588fd6c70a660a683648bc8125645229e15375769bcbe078fb270d8407281f1"
+      "bytes": 1319878,
+      "sha256": "bb7ce2e4203b5b972fc799dac2e666ae9b1b119061179f1a39f654b8cb6e1152"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3570,8 +3570,8 @@
     },
     {
       "path": "docs/research/2026-11-29-android-flagship-apps.md",
-      "bytes": 107235,
-      "sha256": "9d339c983f1d17c467e954aac3b741b1696107dc7a7893a55fc7168cbb1fa70b"
+      "bytes": 107395,
+      "sha256": "01b4c3a7d6ee5e4632e0ad467bfa7b13c8a29ac4a2e5d17a03063de36a8a42bc"
     }
   ]
 }
