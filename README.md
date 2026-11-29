@@ -159,4 +159,4 @@ The repository is the shared record. Neither agent reads the other's chats, so d
 
 The code is released under the [MIT License](LICENSE), © 2026 Rotem Grinhut.
 
-The license does not cover the Gold's Gym name and logo (`docs/assets/golds-gym-logo-user-supplied.png`). They belong to their owner and are in this repository for planning only. Third-party packages keep their own licenses, and brand names and logos shown in the apps belong to their owners.
+The license does not cover the Gold's Gym name and logo (`docs/assets/golds-gym-logo-user-supplied.png`, and its copies clipped to the badge's circle in `apps/android/app/src/main/res/drawable-*/brand_golds_logo.png` and `apps/desktop/src/renderer/ui/brand/golds-logo.png`). They belong to their owner. The apps show the logo under the Gold's theme with the owner's written permission (D375, D540); it is not otherwise licensed for reuse. Third-party packages keep their own licenses, and brand names and logos shown in the apps belong to their owners.

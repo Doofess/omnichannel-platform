@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 12059,
-      "sha256": "ddf0c6cbbf132dd92c857b8ebb2242b3b16fca2844be2984f68982555cd6505f"
+      "bytes": 12319,
+      "sha256": "0ced3783cc1b5522c77a4105fde5638a13432a9099ff9acb3e7c93f20f07121f"
     },
     {
       "path": "supabase/.gitignore",
@@ -3552,6 +3552,11 @@
       "path": "docs/research/2026-11-28-claude-code-setup-desktop-handoff.md",
       "bytes": 5671,
       "sha256": "53cfa4ba848d3cea349947a4ea9d8a0c4adf807ed82ba4e72abbbec96fa52c3a"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-29-branch-page-title.md",
+      "bytes": 18955,
+      "sha256": "50335feaa71da4e6371d9b008e74555cfea7666397681e00029049ec2004d485"
     }
   ]
 }
