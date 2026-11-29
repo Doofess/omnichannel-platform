@@ -67,7 +67,8 @@ export function useTheme(): ThemeName {
   return useContext(ThemeContext);
 }
 
-const BrandContext = createContext<Brand>('golds');
+// Outside a ThemeProvider the look is GymBro's, so nothing rendered without one shows another company's logo (D540).
+const BrandContext = createContext<Brand>('gymbro');
 export function useBrand(): Brand {
   return useContext(BrandContext);
 }

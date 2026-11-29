@@ -52,7 +52,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S22 | Home: "new tour" becomes "new appointment" | built (D530, part B of `2026-11-27-activity-and-side-menu.md`): one New appointment card on Home for everyone who can book ("Book with {trainer}" for a member), one desk button on Windows, Tour last in the type list; the hand check waits for the end of the file |
 | S23 | Booking screen's "החלפה" becomes a round yellow pencil | built with S01 (D496) |
 | S24 | Monthly view, other views, then Android back returns to the first view | built (D535) |
-| S25 | Branch page edit button as a round yellow icon in the corner | held: on 2026-11-22 the user said of the branch page "in this page specifcally leave it as it is"; confirm at S25 |
+| S25 | Branch page edit button as a round yellow icon in the corner | built (D541, plan `2026-11-29-branch-page-title.md`): the user chose S25 over D496's "leave it as it is"; the pencil in the title bar's corner, the logo just inside it; the hand check waits for the end of the file |
 | S26 | Bottom bar: appointments in the middle | built (D528): the bar is Home, Appointments, Activity |
 | S27 | Request cards: hourglass icon instead of "open" | built with S14 (D523): an hourglass and "Today", "Yesterday" or "{n} days" |
 | S28 | Branch edit photo: trash and pencil icons over the photo; a pop-up for change and crop with "Take picture" and a camera icon | built (D526): a trash and a pencil over the branch background photo on a faint fade in both apps; on the phone the pencil's window chooses, takes or crops the photo (the saved one too), on Windows it opens the file window; the emulator and Windows check is part of the hand check |
@@ -63,7 +63,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S33 | Views menu: the pill turns into the menu; an icon per view | built (D536): the pill grows into a panel with Material 3's look (an icon per view, the view on show in a filled row) and shows the icon of the view on show; Windows gets the icons on its switch |
 | S34 | Notifications move into home; requests return to the bottom bar | built (D529): requests and notifications merge into one Activity tab (the user's answer) in both apps; Home has no bell and no requests section |
 | S35 | Hamburger side menu instead of the bottom bar | built (D528): a bar of three plus a side menu from the start edge with Branch and Settings, opened by a menu button on each tab root |
-| S36 | Branch page title: name and address, chain logo on the other side | open |
+| S36 | Branch page title: name and address, chain logo on the other side | built (D540, plan `2026-11-29-branch-page-title.md`): name over address in the title bar, the Gold's badge clipped to its circle at the end, the pin kept; the hand check waits for the end of the file |
 | Q1 | D508: first and last name as separate fields, in both languages (user, 2026-11-24) | queued |
 | Q2 | Research: the style and design of today's Android flagship apps for the Kotlin app, with the user's reference pictures (D534; user's message, 2026-11-27) | queued, after Q1 |
 

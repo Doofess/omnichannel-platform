@@ -17,6 +17,12 @@ enum class ThemePreference { light, dark, system }
 
 val LocalOmniColors: ProvidableCompositionLocal<OmniColors> = staticCompositionLocalOf { Tokens.light }
 
+/**
+ * The look on show, provided by [OmniTheme]: what belongs to the organization (its logo) follows it. Outside a theme it is
+ * GymBro's, so a composition without [OmniTheme] never shows another company's logo.
+ */
+val LocalBrand: ProvidableCompositionLocal<Brand> = staticCompositionLocalOf { Brand.gymbro }
+
 /** Whether the dark tokens are on show (the preference and the device setting already resolved by [OmniTheme]). */
 @Composable
 fun isDarkTheme(): Boolean = LocalOmniColors.current.bg == Tokens.dark.bg
@@ -37,6 +43,7 @@ fun OmniTheme(
     CompositionLocalProvider(
         LocalLayoutDirection provides layoutDirection,
         LocalOmniColors provides colors,
+        LocalBrand provides brand,
         LocalGlassMode provides rememberGlassMode(),
     ) {
         MaterialTheme(colorScheme = colors.toColorScheme(dark), typography = Typography(), content = content)

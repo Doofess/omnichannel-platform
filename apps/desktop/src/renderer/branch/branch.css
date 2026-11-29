@@ -2,16 +2,65 @@
    properties only (the sidebar, and so the list, flips with the language). Yellow is a fill under --on-accent text,
    never text (D143); the only yellow here is the selected row's bar and the primary buttons. */
 .branch {
+  /* The section's height, never below 360px: a custom property so the title block below can take 40% of a definite length. */
+  --branch-block-size: max(360px, calc(100dvh - var(--titlebar-height) - 2 * var(--space-xxl)));
   display: flex;
   flex-direction: column;
   gap: var(--space-m);
-  block-size: calc(100dvh - var(--titlebar-height) - 2 * var(--space-xxl));
-  min-block-size: 360px;
+  block-size: var(--branch-block-size);
+}
+/* The header row (D540, D541): pin, name and address at the start; the badge, then the pencil, at the end. The end
+   group takes the row's reading end with `margin-inline-start: auto`, so it is on the left in Hebrew. Both children sit at
+   the row's top (D541, the pencil is in the corner), however many lines the name and address take: the badge and pencil
+   (--branch-end-size, as .chain-logo and the buttons) are centred on the name's first line (--branch-title-line, the
+   heading's size times the body's 1.5). Whichever is shorter drops by half the difference: at today's sizes the 27px
+   line is shorter than the 40px icons, so the name drops 6.5px and the end group 0. When the end group wraps below the
+   title on a narrow window its offset is 0 too, so no extra gap opens above it. */
+.branch-head {
+  --branch-end-size: 40px;
+  --branch-title-line: calc(1.5 * var(--step-1));
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-s) var(--space-m);
+}
+/* The page shows the name and address nowhere else, so they are never cut: a long one scrolls inside this block (at most
+   40% of the section) and the body keeps the rest. The logo and pencil in the end group stay in view. */
+.branch-head-title {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  max-block-size: calc(var(--branch-block-size) * 0.4);
+  overflow-y: auto;
+}
+.branch-head-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  margin-inline-start: auto;
+  margin-block-start: max(0px, calc((var(--branch-title-line) - var(--branch-end-size)) / 2));
+}
+.branch-head-end:empty {
+  display: none;
 }
 .branch-title {
-  flex: none;
   margin: 0;
   font-size: var(--step-1);
+  line-height: var(--branch-title-line);
+  overflow-wrap: anywhere;
+}
+/* The name drops only beside the badge or the pencil: with an empty end group (the GymBro look, no editor) it starts at
+   the top, like every other page title. */
+.branch-head:has(> .branch-head-end:not(:empty)) .branch-title {
+  margin-block-start: max(0px, calc((var(--branch-end-size) - var(--branch-title-line)) / 2));
+}
+/* Muted, lined up with the name's first letter: the pin's width (1.2em of the heading) plus the heading's gap. It wraps rather
+   than being cut, because the page shows the address nowhere else. */
+.branch-address {
+  margin: var(--space-xs) 0 0;
+  padding-inline-start: calc(1.2 * var(--step-1) + var(--space-s));
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .branch-body {
   flex: 1;
@@ -145,22 +194,6 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
-}
-.bp-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-m);
-  inline-size: 100%;
-}
-.bp-name {
-  margin: 0;
-  font-size: var(--step-1);
-}
-.bp-address {
-  margin: var(--space-xs) 0 0;
-  color: var(--muted);
 }
 .bp-edit {
   display: flex;

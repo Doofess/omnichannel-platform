@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 594291,
-      "sha256": "0b78b67c62c62725ed526435540199f8aea9b78b76667d43f6b62d041530b51b"
+      "bytes": 599699,
+      "sha256": "17785f3b47f6a03f8c2d530ebd059dccd6fb498f93ec5efba65181e5c72f39a8"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 125142,
-      "sha256": "db3cac80531e62b946e4e1743a75294a066f92d6bdc462199c8f89d30b5a4b26"
+      "bytes": 125955,
+      "sha256": "87aa43974410c1d83dc7c94b0d052533e84a6ab134ec033e68484eb7cd070951"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 128720,
-      "sha256": "71375bc2f5342bbbb5e9e0b96aa53cb1c5eaf6376040eb81b2dfb01b77a75736"
+      "bytes": 128962,
+      "sha256": "5a0885023811a3a357dfd8acd1c5db16d252113a069065525025bc13286a872e"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1285585,
-      "sha256": "8507c67b05883b492f0bb77acc30c21fc3a592933bc683889f88f1c74951fa4f"
+      "bytes": 1306997,
+      "sha256": "5ec5bc166bd32c08504d457bb47ea74fd76b1a3b003349ae6bc25c770599bfb4"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 12059,
-      "sha256": "ddf0c6cbbf132dd92c857b8ebb2242b3b16fca2844be2984f68982555cd6505f"
+      "bytes": 12319,
+      "sha256": "0ced3783cc1b5522c77a4105fde5638a13432a9099ff9acb3e7c93f20f07121f"
     },
     {
       "path": "supabase/.gitignore",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 24584,
-      "sha256": "fc5fe1496406b70c30a0093934b75d40929aff708beffeb740560a00ccf36ac0"
+      "bytes": 24879,
+      "sha256": "da4c70bae4fc1091c96edb3be3efd46dd2439178e53b53f5e4633832fbc4cf54"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
@@ -3552,6 +3552,11 @@
       "path": "docs/research/2026-11-28-claude-code-setup-desktop-handoff.md",
       "bytes": 5671,
       "sha256": "53cfa4ba848d3cea349947a4ea9d8a0c4adf807ed82ba4e72abbbec96fa52c3a"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-29-branch-page-title.md",
+      "bytes": 19721,
+      "sha256": "f8d7f8f029ee34e68d58e2589ccf2af41ac0fba76ad31d2e055249e91edd0bda"
     }
   ]
 }

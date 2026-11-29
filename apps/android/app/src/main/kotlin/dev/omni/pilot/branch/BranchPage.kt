@@ -30,13 +30,10 @@ import dev.omni.pilot.media.LocalRemoteImages
 import dev.omni.pilot.media.RemoteImage
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.K
-import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.str
-import dev.omni.pilot.ui.AppIcons
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
-import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -46,14 +43,14 @@ internal const val GALLERY_MAX = 8
 private const val GALLERY_CELL_FRACTION = 0.3f
 
 /**
- * The branch page body, hosted by the Branch tab and by the signed-out screen: background, name and address, contact and
- * map buttons, the gallery row, this week's hours; the tab puts the team list in [teamSlot]. It does not scroll itself.
+ * The branch page body, hosted by the Branch tab: background, contact and map buttons, the gallery row, this week's hours;
+ * the tab puts the team list in [teamSlot]. The name and address are the tab's title bar (S36) and the edit pencil is in that
+ * bar too (S25), so the body shows neither. It does not scroll itself.
  * A picture that fails calls [onExpired]; a gallery tap calls [onOpenGallery] with the picture's index.
  */
 @Composable
 fun BranchPage(
     state: BranchState,
-    lang: Lang,
     today: java.time.LocalDate,
     images: RemoteImages,
     links: ExternalLinks,
@@ -61,7 +58,6 @@ fun BranchPage(
     onExpired: () -> Unit,
     onOpenGallery: (index: Int) -> Unit,
     teamSlot: @Composable () -> Unit = {},
-    edit: BranchEditActions? = null,
 ) {
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Column(Modifier.fillMaxWidth().testTag("branch-page"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -75,7 +71,7 @@ fun BranchPage(
                     OmniButton(str(K.COMMON_RETRY), onClick = onRetry, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-retry"))
                 }
 
-                is BranchState.Ready -> Ready(state.info, lang, today, links, onExpired, onOpenGallery, edit)
+                is BranchState.Ready -> Ready(state.info, today, links, onExpired, onOpenGallery)
             }
             teamSlot()
         }
@@ -85,16 +81,12 @@ fun BranchPage(
 @Composable
 private fun Ready(
     info: BranchInfo,
-    lang: Lang,
     today: java.time.LocalDate,
     links: ExternalLinks,
     onExpired: () -> Unit,
     onOpenGallery: (Int) -> Unit,
-    edit: BranchEditActions?,
 ) {
     val c = LocalOmniColors.current
-    val name = if (lang == Lang.he) info.name_he else info.name_en
-    val address = if (lang == Lang.he) info.address_he else info.address_en
     val background = info.background?.takeIf { it.content_type.value.startsWith("image/") }
     if (background != null) {
         RemoteImage(
@@ -107,12 +99,7 @@ private fun Ready(
             onExpired = onExpired,
         )
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(name, style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.testTag("branch-name"))
-        MutedText(address)
-    }
     ContactButtons(info, links)
-    if (edit != null) EditButtons(edit)
     val pictures = info.gallery.take(GALLERY_MAX)
     if (pictures.isNotEmpty()) GalleryRow(pictures, onExpired, onOpenGallery)
     OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("branch-hours")) {
@@ -150,10 +137,4 @@ private fun GalleryRow(pictures: List<BranchInfoGallery>, onExpired: () -> Unit,
             }
         }
     }
-}
-
-/** The manager's one edit button under the contact buttons (D413); the gallery and location editors open from the edit screen. */
-@Composable
-private fun EditButtons(edit: BranchEditActions) {
-    OmniButton(str(K.BRANCH_EDIT), onClick = edit.info, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-info"), icon = AppIcons.PencilSimple)
 }

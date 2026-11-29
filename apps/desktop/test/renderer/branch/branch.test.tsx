@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import type { StaffRole } from '../../../src/renderer/app/actingRole';
 import { BranchPage } from '../../../src/renderer/branch/BranchPage';
+import branchCss from '../../../src/renderer/branch/branch.css?raw';
 import { clearImageCache } from '../../../src/renderer/ui/imageCache';
 import { en } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
@@ -76,6 +77,7 @@ type Mount = {
   own?: string | null;
   image?: (url: string) => unknown;
   handlers?: Record<string, Handler>;
+  brand?: 'golds' | 'gymbro';
 };
 
 function mount(role: StaffRole, o: Mount = {}) {
@@ -98,7 +100,7 @@ function mount(role: StaffRole, o: Mount = {}) {
   const image = vi.fn(async (url: string) => (o.image ? o.image(url) : { ok: true, data: 'data:image/jpeg;base64,AAA' }));
   (window as unknown as { desktop: Record<string, unknown> }).desktop.media = { image };
   const host = render(
-    <Providers me={en}>
+    <Providers me={en} brand={o.brand}>
       <BranchPage branchId="b1" role={role} staff={powersOf(role)} />
     </Providers>,
   );
@@ -113,6 +115,167 @@ describe('branch section', () => {
     const { host } = mount('receptionist');
     await flush();
     expect(host.querySelector('h1 > svg[data-icon="map-pin"]')).not.toBeNull();
+  });
+
+  it('the heading is the branch name with the address under it, outside the heading', async () => {
+    const { host } = mount('manager');
+    await flush();
+    const h1 = host.querySelector('h1#branch-title')!;
+    expect(h1.textContent).toBe('Gold Landmark');
+    expect(h1.querySelector('svg[data-icon="map-pin"]')).not.toBeNull();
+    const address = host.querySelector('.branch-head .branch-address')!;
+    expect(address.textContent).toBe('1 Example St');
+    expect(h1.contains(address)).toBe(false);
+    // the pane no longer repeats either
+    expect(host.querySelector('.bp-name')).toBeNull();
+    expect(host.querySelector('.bp-address')).toBeNull();
+    expect(host.textContent!.split('Gold Landmark')).toHaveLength(2);
+    expect(host.textContent!.split('1 Example St')).toHaveLength(2);
+  });
+
+  it('the hero picture is decoration, so a screen reader hears the name once, in the heading', async () => {
+    const { host } = mount('receptionist', { branch: () => info({ background: ref('bg', 'https://s/bg') }) });
+    await flush();
+    const hero = host.querySelector('[data-testid="branch-hero"] img');
+    expect(hero).not.toBeNull();
+    expect(hero!.getAttribute('alt')).toBe('');
+  });
+
+  it('before the branch loads the heading says Branch, with no address and no pencil', async () => {
+    const { host } = mount('manager', { branch: () => new Promise(() => {}) as never });
+    await flush();
+    expect(host.querySelector('h1#branch-title')!.textContent).toBe('Branch');
+    expect(host.querySelector('.branch-address')).toBeNull();
+    expect(pencilByName(host, 'Edit branch page')).toBeNull();
+  });
+
+  it('after a failure the heading says Branch and there is no pencil, even for a manager', async () => {
+    const { host } = mount('manager', { handlers: { publicBranch: () => ({ ok: false, problem: { status: 500, code: 'INTERNAL', fieldErrors: [] } }) } });
+    await flush();
+    expect(host.querySelector('h1#branch-title')!.textContent).toBe('Branch');
+    expect(host.querySelector('.branch-address')).toBeNull();
+    expect(pencilByName(host, 'Edit branch page')).toBeNull();
+    expect(buttonByText(host, 'Try again')).not.toBeNull();
+  });
+
+  it("under Gold's the logo sits at the header's end with no text alternative; under GymBro there is none", async () => {
+    const golds = mount('receptionist', { brand: 'golds' });
+    await flush();
+    const logo = golds.host.querySelector<HTMLImageElement>('.branch-head [data-testid="chain-logo"]')!;
+    expect(logo).not.toBeNull();
+    expect(logo.tagName).toBe('IMG');
+    expect(logo.getAttribute('alt')).toBe('');
+    expect(logo.getAttribute('src')).toMatch(/golds-logo/);
+    expect(golds.host.querySelector('h1')!.contains(logo)).toBe(false);
+    cleanup();
+    const gymbro = mount('receptionist', { brand: 'gymbro' });
+    await flush();
+    expect(gymbro.host.querySelector('[data-testid="chain-logo"]')).toBeNull();
+  });
+
+  it("the manager's pencil is the header's last item, after the logo, and not inside the heading", async () => {
+    const { host } = mount('manager', { brand: 'golds' });
+    await flush();
+    const pencil = pencilByName(host, 'Edit branch page')!;
+    expect(pencil).not.toBeNull();
+    const head = host.querySelector('.branch-head')!;
+    expect(head.contains(pencil)).toBe(true);
+    expect(host.querySelector('h1')!.contains(pencil)).toBe(false);
+    const logo = head.querySelector('[data-testid="chain-logo"]')!;
+    expect(logo.compareDocumentPosition(pencil) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(head.querySelector('.branch-head-end')!.lastElementChild).toBe(pencil);
+    await click(pencil);
+    await flush();
+    expect(document.body.textContent).toContain('Edit Branch Page'); // the info editor's title
+  });
+
+  it('an open staff card hides the branch pencil, so the only pencil is the card one, and Back brings it again', async () => {
+    const { host } = mount('manager');
+    await flush();
+    await click(row(host, 'S1'));
+    await flush();
+    expect(pencilByName(host, 'Edit card')).not.toBeNull();
+    expect(pencilByName(host, 'Edit branch page')).toBeNull();
+    await click(buttonByText(host, 'Branch'));
+    await flush();
+    expect(pencilByName(host, 'Edit branch page')).not.toBeNull();
+  });
+
+  it('the header row places its end group by reading direction, never by a physical side', () => {
+    // jsdom has no layout, so the RTL mirror (pencil at the far left in Hebrew) is held by the CSS itself.
+    const rules = [...branchCss.matchAll(/(\.branch-(?:head[\w-]*|title|address))\s*\{([^}]*)\}/g)];
+    expect(rules.map(([, selector]) => selector)).toEqual(
+      expect.arrayContaining(['.branch-head', '.branch-head-title', '.branch-head-end', '.branch-title', '.branch-address']),
+    );
+    for (const [, selector, body] of rules) {
+      expect(body, selector).not.toMatch(/\b(left|right)\b|-(left|right)\s*:/);
+    }
+    expect(branchCss).toMatch(/\.branch-head-end\s*\{[^}]*margin-inline-start:\s*auto/);
+  });
+
+  it("the logo and pencil sit at the header's top, centred on the name's first line, not on the block", () => {
+    // jsdom has no layout, so the alignment is held by the CSS itself (D541: the pencil is in the corner).
+    const head = /\.branch-head\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(head).toMatch(/align-items:\s*flex-start/);
+    expect(head).not.toMatch(/align-items:\s*center/);
+    expect(head).toMatch(/--branch-end-size:\s*40px/);
+    expect(head).toMatch(/--branch-title-line:\s*calc\(1\.5 \* var\(--step-1\)\)/);
+    // the end group drops by half of what the first line lacks of the 40px icons; the name drops by the opposite half
+    const end = /\.branch-head-end\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(end).toMatch(/margin-block-start:\s*max\(0px,\s*calc\(\(var\(--branch-title-line\) - var\(--branch-end-size\)\) \/ 2\)\)/);
+    const title = /\.branch-title\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(title).toMatch(/line-height:\s*var\(--branch-title-line\)/);
+    // ...but only beside the badge or the pencil: with an empty end group (GymBro look, no editor) it starts at the top
+    expect(title).not.toMatch(/margin-block-start/);
+    const beside = /\.branch-head:has\(> \.branch-head-end:not\(:empty\)\) \.branch-title\s*\{([^}]*)\}/.exec(branchCss)?.[1];
+    expect(beside).toMatch(/margin-block-start:\s*max\(0px,\s*calc\(\(var\(--branch-end-size\) - var\(--branch-title-line\)\) \/ 2\)\)/);
+  });
+
+  it('the address wraps rather than being cut, since the page shows it nowhere else', () => {
+    const rule = /\.branch-address\s*\{([^}]*)\}/.exec(branchCss);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).not.toMatch(/white-space:\s*nowrap|text-overflow:\s*ellipsis/);
+  });
+
+  it('a long name and address scroll inside a block capped at 40% of the section, so the body keeps the rest', () => {
+    // jsdom has no layout, so the cap is held by the CSS itself. A percentage would not resolve on a flex item in
+    // an auto-height header, so the section's own height (never below its 360px minimum) is a custom property.
+    const section = /\.branch\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(section).toMatch(/--branch-block-size:\s*max\(360px,\s*calc\(100dvh - var\(--titlebar-height\) - 2 \* var\(--space-xxl\)\)\)/);
+    expect(section).toMatch(/block-size:\s*var\(--branch-block-size\)/);
+    const title = /\.branch-head-title\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(title).toMatch(/max-block-size:\s*calc\(var\(--branch-block-size\) \* 0\.4\)/);
+    expect(title).toMatch(/overflow-y:\s*auto/);
+    // the logo and the pencil stay in view: their group neither scrolls nor clips
+    const end = /\.branch-head-end\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(end).not.toMatch(/overflow|max-block-size/);
+  });
+
+  it('a 300-character address renders in full under the title block, never cut in the DOM', async () => {
+    const long = `${'Long Street Name '.repeat(18)}`.slice(0, 300);
+    expect(long).toHaveLength(300);
+    const { host } = mount('manager', { branch: () => info({ address_en: long }) });
+    await flush();
+    const address = host.querySelector('.branch-head-title .branch-address')!;
+    expect(address).not.toBeNull();
+    expect(address.textContent).toBe(long);
+    expect(host.querySelector('.branch-head-title h1#branch-title')).not.toBeNull();
+    expect(host.querySelector('.branch-head-end')!.contains(address)).toBe(false);
+  });
+
+  it('editors keep Gallery and Map location in the pane; others have neither', async () => {
+    const m = mount('manager');
+    await flush();
+    const pane = m.host.querySelector('.bp')!;
+    expect(pane.contains(buttonByText(m.host, 'Gallery'))).toBe(true);
+    expect(pane.contains(buttonByText(m.host, 'Map location'))).toBe(true);
+    expect(buttonByText(m.host, 'Edit branch page')).toBeNull(); // the old wide button is gone
+    cleanup();
+    const r = mount('receptionist');
+    await flush();
+    expect(buttonByText(r.host, 'Gallery')).toBeNull();
+    expect(buttonByText(r.host, 'Map location')).toBeNull();
+    expect(r.host.querySelector('.bp-edit')).toBeNull();
   });
 
   it("the team list shows each person's role and photo fallback initials", async () => {
@@ -230,7 +393,7 @@ describe('branch section', () => {
   it('the manager sees Edit on the branch and on every card; a trainer only on their own', async () => {
     const m = mount('manager');
     await flush();
-    expect(buttonByText(m.host, 'Edit branch page')).not.toBeNull();
+    expect(pencilByName(m.host, 'Edit branch page')).not.toBeNull();
     expect(buttonByText(m.host, 'Gallery')).not.toBeNull();
     expect(buttonByText(m.host, 'Map location')).not.toBeNull();
     for (const id of ['S1', 'S2']) {
@@ -243,7 +406,7 @@ describe('branch section', () => {
 
     const t = mount('trainer', { own: 'S1' });
     await flush();
-    expect(buttonByText(t.host, 'Edit branch page')).toBeNull();
+    expect(pencilByName(t.host, 'Edit branch page')).toBeNull();
     await click(row(t.host, 'S1'));
     await flush();
     expect(pencilByName(t.host, 'Edit card')).not.toBeNull();
@@ -266,7 +429,9 @@ describe('branch section', () => {
     ] as const) {
       const m = mount(role);
       await flush();
-      expect(buttonByText(m.host, 'Edit branch page') !== null, `${role} edit`).toBe(edit);
+      expect(pencilByName(m.host, 'Edit branch page') !== null, `${role} edit`).toBe(edit);
+      expect(buttonByText(m.host, 'Gallery') !== null, `${role} gallery`).toBe(edit);
+      expect(buttonByText(m.host, 'Map location') !== null, `${role} location`).toBe(edit);
       await click(row(m.host, 'S2'));
       await flush();
       expect(buttonByText(m.host, 'Manage visibility') !== null, `${role} visibility`).toBe(!['receptionist', 'trainer', 'consultant'].includes(role));

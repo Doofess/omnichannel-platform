@@ -6,6 +6,8 @@ import { useLocale } from '../app/Providers';
 import type { StaffRole } from '../app/actingRole';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { ChainLogo } from '../ui/ChainLogo';
+import { EditButton } from '../ui/EditButton';
 import { RemoteImage } from '../ui/RemoteImage';
 import { Spinner } from '../ui/Spinner';
 import { BranchDialogs, type BranchAction } from './BranchDialogs';
@@ -20,8 +22,10 @@ import { TitleIcon } from '../ui/TitleIcon';
 
 /**
  * Branch (D261, as Members): the team list on one side and, beside it, the branch page, or the card of the person
- * chosen (the phone's Branch tab and team card screen). Hours are left out (D257). Edit buttons only set the open
- * action; `BranchDialogs` is the seam the editors fill. The server stays the authority on who may edit.
+ * chosen (the phone's Branch tab and team card screen). Hours are left out (D257). The header row is the phone's title
+ * bar (D540, D541): the branch's name with its address under it, then the company's badge and, for an editor once the
+ * branch has loaded, the round pencil. Edit buttons only set the open action; `BranchDialogs` is the seam the editors
+ * fill. The server stays the authority on who may edit.
  */
 export function BranchPage({ branchId, role, staff }: { branchId: string; role: StaffRole | null; staff: StaffPowers }) {
   const { t, lang } = useLocale();
@@ -90,23 +94,15 @@ export function BranchPage({ branchId, role, staff }: { branchId: string; role: 
     pane = (
       <article className="bp" data-testid="branch-page">
         <div className="bp-hero" data-testid="branch-hero">
-          <RemoteImage media={info.background} keep alt={he ? info.name_he : info.name_en} fallback={null} onExpired={branchExpired} />
+          {/* Decoration, as on the phone: the heading above already names the branch. */}
+          <RemoteImage media={info.background} keep alt="" fallback={null} onExpired={branchExpired} />
         </div>
-        <header className="bp-head">
-          <div>
-            <h2 className="bp-name">{he ? info.name_he : info.name_en}</h2>
-            <p className="bp-address">{he ? info.address_he : info.address_en}</p>
+        {canEditInfo ? (
+          <div className="bp-edit">
+            <Button icon="edit" onClick={() => setAction({ kind: 'editGallery' })}>{t('branchEdit.gallery')}</Button>
+            <Button icon="edit" onClick={() => setAction({ kind: 'editLocation' })}>{t('branchEdit.location')}</Button>
           </div>
-          {canEditInfo ? (
-            <div className="bp-edit">
-              <Button variant="primary" icon="edit" onClick={() => setAction({ kind: 'editInfo' })}>
-                {t('branch.edit')}
-              </Button>
-              <Button icon="edit" onClick={() => setAction({ kind: 'editGallery' })}>{t('branchEdit.gallery')}</Button>
-              <Button icon="edit" onClick={() => setAction({ kind: 'editLocation' })}>{t('branchEdit.location')}</Button>
-            </div>
-          ) : null}
-        </header>
+        ) : null}
         <ContactActions info={info} />
         <Gallery items={info.gallery} onImageExpired={branchExpired} />
       </article>
@@ -128,10 +124,22 @@ export function BranchPage({ branchId, role, staff }: { branchId: string; role: 
 
   return (
     <section className="branch" aria-labelledby="branch-title">
-      <h1 id="branch-title" className="branch-title page-title">
-        <TitleIcon name="map-pin" />
-        {t('tabs.branch')}
-      </h1>
+      <header className="branch-head">
+        <div className="branch-head-title">
+          <h1 id="branch-title" className="branch-title page-title">
+            <TitleIcon name="map-pin" />
+            {info ? (he ? info.name_he : info.name_en) : t('tabs.branch')}
+          </h1>
+          {info ? <p className="branch-address">{he ? info.address_he : info.address_en}</p> : null}
+        </div>
+        <div className="branch-head-end">
+          <ChainLogo />
+          {/* Only beside the branch page: an open card has its own pencil, and two identical pencils would read as one. */}
+          {info && canEditInfo && picked === null ? (
+            <EditButton label={t('branch.edit')} onClick={() => setAction({ kind: 'editInfo' })} />
+          ) : null}
+        </div>
+      </header>
       <div className="branch-body">
         {role ? (
           <div className="branch-side">
