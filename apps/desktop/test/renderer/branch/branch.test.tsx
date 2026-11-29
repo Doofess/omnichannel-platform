@@ -225,7 +225,10 @@ describe('branch section', () => {
     expect(end).toMatch(/margin-block-start:\s*max\(0px,\s*calc\(\(var\(--branch-title-line\) - var\(--branch-end-size\)\) \/ 2\)\)/);
     const title = /\.branch-title\s*\{([^}]*)\}/.exec(branchCss)![1]!;
     expect(title).toMatch(/line-height:\s*var\(--branch-title-line\)/);
-    expect(title).toMatch(/margin-block-start:\s*max\(0px,\s*calc\(\(var\(--branch-end-size\) - var\(--branch-title-line\)\) \/ 2\)\)/);
+    // ...but only beside the badge or the pencil: with an empty end group (GymBro look, no editor) it starts at the top
+    expect(title).not.toMatch(/margin-block-start/);
+    const beside = /\.branch-head:has\(> \.branch-head-end:not\(:empty\)\) \.branch-title\s*\{([^}]*)\}/.exec(branchCss)?.[1];
+    expect(beside).toMatch(/margin-block-start:\s*max\(0px,\s*calc\(\(var\(--branch-end-size\) - var\(--branch-title-line\)\) \/ 2\)\)/);
   });
 
   it('the address wraps rather than being cut, since the page shows it nowhere else', () => {

@@ -2,6 +2,7 @@ package dev.omni.pilot.ui.glass
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,8 @@ internal val TitleIconName = SemanticsPropertyKey<String>("TitleIconName")
  * height its screen allows (40% of the screen, see `Screen`); when the text is taller than that the screen sets [scrollText]
  * and the text scrolls inside the bar, so nothing is cut and the page under the bar always shows. The icons and the actions
  * stay put while the text scrolls, and in a bar with a subtitle they sit at the top, each centred on the title's first line
- * (measured from its layout, so it holds at any font scale), while every other bar keeps them centred. [scrollText] is off
+ * (the height of the title's first line, measured in composition with the title's own style, so it holds at any font
+ * scale and is right in the first frame), while every other bar keeps them centred. [scrollText] is off
  * by default and only the screen knows when the text overflows: a bar whose text fits has no scroll modifier, so a drag that
  * starts on its title reaches the page. Without a subtitle the title keeps one line, with an ellipsis.
  */
@@ -62,10 +64,18 @@ fun GlassTopBar(
 ) {
     val c = LocalOmniColors.current
     val textPadding = if (subtitle != null) 8.dp else 0.dp
-    // The title's first line height in px, read from its own layout (so it holds at any font scale, linear or not). Only a bar
-    // with a subtitle uses it; it is read in the layout phase below, so a new value re-lays-out the bar without recomposing it.
-    val firstLineHeight = remember { mutableFloatStateOf(0f) }
-    val onFirstLine: Modifier = if (subtitle == null) Modifier else Modifier.onFirstLine(textPadding) { firstLineHeight.floatValue }
+    // The title's first line height in px, worked out in composition from its text style, so the icons are placed right in the first
+    // frame (a value read back from the title's layout arrives after the icons are measured). The style's lineHeight alone is not
+    // it: the first line is as tall as the font needs when that is more than the style's line height (at the Large font a 28 sp
+    // line comes out at 33 px), so the title is measured once on one line, with the same style and density as the text itself.
+    // That follows the font scale (nonlinear included) and the font the title's own glyphs use (Hebrew falls back to another),
+    // and it does not depend on the width the column gets later. Only a bar with a subtitle needs it.
+    val titleStyle = MaterialTheme.typography.titleLarge
+    val measurer = rememberTextMeasurer()
+    val firstLineHeight = if (subtitle == null) 0f else remember(title, titleStyle, measurer) {
+        measurer.measure(title, titleStyle, softWrap = false, maxLines = 1).let { it.getLineBottom(0) - it.getLineTop(0) }
+    }
+    val onFirstLine: Modifier = if (subtitle == null) Modifier else Modifier.onFirstLine(textPadding, firstLineHeight)
     Row(
         modifier.fillMaxWidth().glassSurface(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
             .windowInsetsPadding(WindowInsets.statusBars).heightIn(min = TopBarHeight).padding(horizontal = 8.dp),
@@ -95,13 +105,10 @@ fun GlassTopBar(
         Column(textColumn.padding(horizontal = 8.dp, vertical = textPadding)) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleLarge,
+                style = titleStyle,
                 color = c.text,
                 maxLines = if (subtitle != null) Int.MAX_VALUE else 1,
                 overflow = if (subtitle != null) TextOverflow.Clip else TextOverflow.Ellipsis,
-                onTextLayout = if (subtitle == null) null else { layout ->
-                    if (layout.lineCount > 0) firstLineHeight.floatValue = layout.getLineBottom(0) - layout.getLineTop(0)
-                },
                 modifier = Modifier.testTag("top-bar-title").semantics { heading() },
             )
             if (subtitle != null) {
@@ -113,18 +120,23 @@ fun GlassTopBar(
                 )
             }
         }
-        // The actions move as one group, each centred in it, so the badge and the pencil share one centre line.
-        if (subtitle == null) actions() else Row(onFirstLine, verticalAlignment = Alignment.CenterVertically) { actions() }
+        // The actions move as one group, each centred in it, so the badge and the pencil share one centre line. The 8 dp between
+        // them is the group's, so it exists only between two actions that are both shown (the badge is absent under GymBro).
+        if (subtitle == null) actions() else Row(
+            onFirstLine,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { actions() }
     }
 }
 
 /**
  * Puts the child's vertical centre on the centre of the title's first line, in a bar whose text column has [topPadding] above
- * the title: the child sits [topPadding] + half the line height - half its own height from the top, never above the top. The
- * line height is read inside the layout pass, so a change of it re-lays-out the bar and does not recompose it.
+ * the title: the child sits [topPadding] + half the line height - half its own height from the top, never above the top.
+ * [firstLineHeight] is in px and known before layout, so the child is placed right in the first pass.
  */
-private fun Modifier.onFirstLine(topPadding: Dp, firstLineHeight: () -> Float): Modifier = layout { measurable, constraints ->
+private fun Modifier.onFirstLine(topPadding: Dp, firstLineHeight: Float): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
-    val offset = (topPadding.toPx() + firstLineHeight() / 2f - placeable.height / 2f).coerceAtLeast(0f).roundToInt()
+    val offset = (topPadding.toPx() + firstLineHeight / 2f - placeable.height / 2f).coerceAtLeast(0f).roundToInt()
     layout(placeable.width, placeable.height + offset) { placeable.placeRelative(0, offset) }
 }

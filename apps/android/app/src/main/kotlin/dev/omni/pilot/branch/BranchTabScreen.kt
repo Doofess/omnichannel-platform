@@ -2,7 +2,6 @@ package dev.omni.pilot.branch
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -14,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.dp
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.K
@@ -62,7 +60,7 @@ fun BranchTabScreen(
             actions = {
                 ChainLogo()
                 if (info != null && edit != null) {
-                    EditButton(str(K.BRANCH_EDIT), edit.info, Modifier.padding(start = 8.dp).testTag("branch-edit-open-info"))
+                    EditButton(str(K.BRANCH_EDIT), edit.info, Modifier.testTag("branch-edit-open-info"))
                 }
             },
         ) {

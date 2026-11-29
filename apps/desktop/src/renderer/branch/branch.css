@@ -45,10 +45,14 @@
 }
 .branch-title {
   margin: 0;
-  margin-block-start: max(0px, calc((var(--branch-end-size) - var(--branch-title-line)) / 2));
   font-size: var(--step-1);
   line-height: var(--branch-title-line);
   overflow-wrap: anywhere;
+}
+/* The name drops only beside the badge or the pencil: with an empty end group (the GymBro look, no editor) it starts at
+   the top, like every other page title. */
+.branch-head:has(> .branch-head-end:not(:empty)) .branch-title {
+  margin-block-start: max(0px, calc((var(--branch-end-size) - var(--branch-title-line)) / 2));
 }
 /* Muted, lined up with the name's first letter: the pin's width (1.2em of the heading) plus the heading's gap. It wraps rather
    than being cut, because the page shows the address nowhere else. */

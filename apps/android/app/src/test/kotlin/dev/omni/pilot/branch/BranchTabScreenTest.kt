@@ -30,6 +30,8 @@ import dev.omni.pilot.shell.LocalOpenMenu
 import dev.omni.pilot.testing.dialogBack
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.ui.theme.Brand
+import dev.omni.pilot.ui.theme.LocalBrand
 import java.time.LocalDate
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -71,6 +73,7 @@ class BranchTabScreenTest {
         lang: Lang = Lang.he,
         background: Boolean = false,
         menu: Boolean = false,
+        brand: Brand? = null,
         json: (String) -> String = { it },
     ) {
         val body = BranchFixtures.json().let {
@@ -79,16 +82,16 @@ class BranchTabScreenTest {
             if (background) it.replace("\"background\":null", "\"background\":${BranchFixtures.media("bg")}") else it
         }.let(json)
         fake.on("GET", BranchFixtures.PATH, Answer.ok(body))
-        showWith(edit, lang, menu)
+        showWith(edit, lang, menu, brand)
     }
 
-    /** The tab over whatever the fake already answers for the branch. */
-    private fun showWith(edit: BranchEditActions? = null, lang: Lang = Lang.he, menu: Boolean = false) {
+    /** The tab over whatever the fake already answers for the branch; [brand] null keeps the theme's own (Gold's in tests). */
+    private fun showWith(edit: BranchEditActions? = null, lang: Lang = Lang.he, menu: Boolean = false, brand: Brand? = null) {
         fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa"), BranchFixtures.teamRow("s2", "Avi")))
         val branch = BranchModel(fake.api, "b1", { 0L }, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
         val team = TeamModel(fake.api, StaffFixtures.acting(fake, ActingRole.member), { 0L })
         rule.setOmni(lang) {
-            CompositionLocalProvider(LocalOpenMenu provides if (menu) ({}) else null) {
+            CompositionLocalProvider(LocalOpenMenu provides if (menu) ({}) else null, LocalBrand provides (brand ?: LocalBrand.current)) {
                 BranchTabScreen(
                     branch = branch, team = team, lang = lang, today = today, images = images, links = links,
                     onOpenCard = { opened += it },
@@ -213,6 +216,26 @@ class BranchTabScreenTest {
         val pencil = bounds("branch-edit-open-info")
         assertTrue(pencil.left >= bounds("chain-logo").right)
         assertTrue(bounds("screen-top-bar").right - pencil.right <= dp(16))
+    }
+
+    // Review round 10: the 8 dp between the badge and the pencil belongs to the two of them; without a badge the pencil sits
+    // against the text column, whose own 8 dp end padding is the only gap (it used to be 16).
+    @Test fun `under GymBro the pencil has no badge and sits one 8 dp gap from the title's end, not two`() {
+        show(edit = BranchEditActions(info = {}), lang = Lang.en, brand = Brand.gymbro)
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        rule.waitForIdle()
+        assertFalse(exists("chain-logo"))
+        val column = bounds("top-bar-text")
+        // The column's bounds include its own 8 dp end padding, so its content ends 8 dp inside them.
+        val gap = bounds("branch-edit-open-info").left - (column.right - dp(8))
+        assertEquals("the gap from the text column's content end to the pencil is ${gap / rule.density.density} dp", dp(8), gap, dp(1))
+    }
+
+    @Test fun `under Gold's the badge and the pencil are 8 dp apart`() {
+        show(edit = BranchEditActions(info = {}), lang = Lang.en)
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        rule.waitForIdle()
+        assertEquals(dp(8), bounds("branch-edit-open-info").left - bounds("chain-logo").right, dp(1))
     }
 
     @Test fun `a tap on the pencil opens the edit page`() {

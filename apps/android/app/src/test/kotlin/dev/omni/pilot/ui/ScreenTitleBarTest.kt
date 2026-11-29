@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -103,6 +104,26 @@ class ScreenTitleBarTest {
         val bar = bounds("screen-top-bar")
         val action = bounds("a")
         assertEquals((bar.top + bar.bottom) / 2, (action.top + action.bottom) / 2, 1f)
+    }
+
+    // Review round 10: the first line's height comes from the title's text style before layout, not from its layout result, so
+    // the icons are on the first line in the very frame the subtitle appears (they used to jump one frame later). A 24 dp action
+    // (not 40) so a miss shows: placed at the top it would sit 10 dp above the first line's centre.
+    @Test fun `in the first frame after a subtitle appears the action is already on the title's first line`() {
+        var subtitle by mutableStateOf<String?>(null)
+        rule.setOmni(Lang.en) {
+            Screen(title = "Name", subtitle = subtitle, actions = { Box(Modifier.size(24.dp).testTag("a")) }) { first() }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        subtitle = "Address"
+        rule.runOnUiThread { Snapshot.sendApplyNotifications() }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals("Address", rule.onNodeWithTag("top-bar-subtitle", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single().text)
+        val layout = layoutOf("top-bar-title")
+        val firstLineCentre = bounds("top-bar-title").top + (layout.getLineTop(0) + layout.getLineBottom(0)) / 2
+        val action = bounds("a")
+        assertEquals("the action's centre is on the first line in the first frame", firstLineCentre, (action.top + action.bottom) / 2, dp(2))
     }
 
     @Test fun `in Hebrew actions sit at the left end of the bar`() {
