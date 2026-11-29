@@ -3557,6 +3557,11 @@
       "path": "docs/superpowers/plans/2026-11-29-branch-page-title.md",
       "bytes": 19721,
       "sha256": "f8d7f8f029ee34e68d58e2589ccf2af41ac0fba76ad31d2e055249e91edd0bda"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-29-first-last-names.md",
+      "bytes": 56731,
+      "sha256": "bee267d5b1219f00c6aa89b71c84d8c2e2be8f617d5870cdf5bcd55dd5831069"
     }
   ]
 }
