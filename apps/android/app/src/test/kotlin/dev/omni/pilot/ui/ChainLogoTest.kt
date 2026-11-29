@@ -35,4 +35,9 @@ class ChainLogoTest {
         rule.setOmni { CompositionLocalProvider(LocalBrand provides Brand.gymbro) { ChainLogo() } }
         assertEquals(0, rule.onAllNodesWithTag("chain-logo", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
+
+    @Test fun `outside OmniTheme the look is GymBro, so no company's badge shows`() {
+        rule.setContent { ChainLogo() }
+        assertEquals(0, rule.onAllNodesWithTag("chain-logo", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
 }
