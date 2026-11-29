@@ -25,11 +25,13 @@ export type EditNamesDialogProps = {
 };
 
 /**
- * Staff edit a member's details (L16, D467): the Hebrew and English names, gender and birth date, through `usePersonForm`, which
+ * Staff edit a member's details (L16, D467): the first and last names in Hebrew and in English (Q1, D542), gender and birth date,
+ * through `usePersonForm`, which
  * the staff card shares (S06: nothing opens this window for staff any more, but the staff subject still works). No email or home
  * address field: after the first sign-in only the person changes those. Gated by the caller (`members.edit_names` on the
- * member page, `staff.admin` within rank on a staff row). Both name fields start from the stored names; an emptied one is
- * sent as null and an unchanged name is not checked again, so a legacy name stays. One confirm sends the names first, when
+ * member page, `staff.admin` within rank on a staff row). The four name fields start from the stored parts; an emptied one is
+ * sent as null and an unchanged part is not checked again, so a stored one-word name stays while its language is untouched
+ * and editing it asks for the last name. One confirm sends the names first, when
  * they changed, then the gender and birth date with the version the names call answered; a part that did not change is not
  * sent. The second call has its own key, derived from the first, so a lost answer retries both under the same keys. After a
  * VERSION_CONFLICT the page reads the person again, the input stays and the next press sends the new version.
@@ -66,10 +68,8 @@ export function EditNamesDialog({ branchId, role, subject, onConflict, onDone, o
         {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
         <NameFields
           testIdPrefix="edit-names"
-          he={f.nameHe}
-          en={f.nameEn}
-          onHe={f.onHe}
-          onEn={f.onEn}
+          value={f.names}
+          onChange={f.onName}
           shown={f.shown}
           rule="oneOf"
         />

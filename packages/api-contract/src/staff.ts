@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { STAFF_ROLES } from '@omni/booking-domain';
-import { PersonName } from './members.js';
+import { PersonName, PersonNamePart } from './members.js';
 import { HomeAddressInput, PHONE_E164 } from './requests.js';
 import { Gender } from './details.js';
 import { HomeAddress } from './localities.js';
@@ -99,6 +99,15 @@ export const StaffRow = z.object({
    * such key. Last so that the generated Kotlin constructor keeps its order; optional so that an older server still parses.
    */
   details_hidden: z.literal(true).optional(),
+  /**
+   * Q1 (D542): the first and last names in Hebrew and in English, each left out when empty; `name_he` and `name_en` stay the
+   * composed full names. Last so that the generated Kotlin constructor keeps its order; optional so that an older server
+   * still parses.
+   */
+  first_name_he: z.string().optional(),
+  last_name_he: z.string().optional(),
+  first_name_en: z.string().optional(),
+  last_name_en: z.string().optional(),
 });
 export type StaffRow = z.output<typeof StaffRow>;
 
@@ -135,6 +144,14 @@ export const CreateStaffBody = z.strictObject({
    * (user decision, 2026-11-25); a call without a date leaves the stored one.
    */
   started_on: z.string().optional(),
+  /**
+   * Q1 (D542): the first and last names, as at member registration. A language that has any part needs both (NAME_INVALID,
+   * checked by hand); a language with neither part falls back to its `name_he` or `name_en`, split at its first space.
+   */
+  first_name_he: PersonNamePart.optional(),
+  last_name_he: PersonNamePart.optional(),
+  first_name_en: PersonNamePart.optional(),
+  last_name_en: PersonNamePart.optional(),
 });
 export type CreateStaffBody = z.output<typeof CreateStaffBody>;
 
@@ -162,13 +179,18 @@ export const StaffRolesBody = z
 export type StaffRolesBody = z.output<typeof StaffRolesBody>;
 
 /**
- * Change a staff member's two names (L16, D442): staff.admin, within the actor's reach. Both fields are sent; null clears
- * one, and at least one must stay (NAME_INVALID, checked by hand).
+ * Change a staff member's names (L16, D442, Q1 D542): staff.admin, within the actor's reach. The fields are read as in
+ * `UpdateMemberNamesBody`: the parts of a language when either is sent, else its legacy full name, else the stored names.
+ * A language with any part needs both, and at least one language must stay (NAME_INVALID, checked by hand).
  */
 export const UpdateStaffNamesBody = z.strictObject({
-  name_he: z.string().nullable(),
-  name_en: z.string().nullable(),
+  name_he: z.string().nullable().optional(),
+  name_en: z.string().nullable().optional(),
   expected_version: z.number().int().min(1),
+  first_name_he: z.string().nullable().optional(),
+  last_name_he: z.string().nullable().optional(),
+  first_name_en: z.string().nullable().optional(),
+  last_name_en: z.string().nullable().optional(),
 });
 export type UpdateStaffNamesBody = z.output<typeof UpdateStaffNamesBody>;
 

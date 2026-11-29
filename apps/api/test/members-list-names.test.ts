@@ -102,4 +102,25 @@ describe('member list names (L16)', () => {
     expect(seen).toEqual(expected.map((r) => r['id'])); // no skips, same order
     expect(seen).toHaveLength(5);
   });
+
+  it('orders_by_first_then_last_name (Q1, answer 4)', async () => {
+    // A branch of its own, so the five names above keep their pages. The full name is "first last": Dan Levi sorts before
+    // Dana Adler only when the space is not ignored; if this fails, the order needs an explicit (first, last) key.
+    const own = await seedBranch();
+    const viewer = await seedStaffActor(own, 'manager', { write: true });
+    await owner`update app.app_accounts set preferred_language = 'en' where id = ${viewer.accountId}`;
+    const ids: Record<string, string> = {};
+    for (const name of ['Dana Cohen', 'Dan Levi', 'Dana Adler']) {
+      const m = await seedMember(own);
+      await setNames(m.customerId, null, name);
+      ids[name] = m.memberId;
+    }
+    const res = await app.request(`/api/v1/branches/${own.branchId}/members?limit=100`, {
+      headers: { authorization: `Bearer ${await tokenFor(viewer)}`, 'x-acting-role': 'manager' },
+    });
+    const body = (await res.json()) as Json;
+    expect(res.status, JSON.stringify(body)).toBe(200);
+    expect((body['data'] as Json[]).map((r) => r['display_name'])).toEqual(['Dan Levi', 'Dana Adler', 'Dana Cohen']);
+    expect((body['data'] as Json[]).map((r) => r['id'])).toEqual([ids['Dan Levi'], ids['Dana Adler'], ids['Dana Cohen']]);
+  });
 });

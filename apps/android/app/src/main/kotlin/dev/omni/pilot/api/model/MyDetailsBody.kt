@@ -5,11 +5,15 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class MyDetailsBody(
-    val name_he: String?,
-    val name_en: String?,
+    val name_he: String? = null,
+    val name_en: String? = null,
     val gender: Gender,
     val birth_date: String,
     val email: String?,
     val home_address: HomeAddressInput?,
     val expected_version: Int,
+    val first_name_he: String? = null,
+    val last_name_he: String? = null,
+    val first_name_en: String? = null,
+    val last_name_en: String? = null,
 )

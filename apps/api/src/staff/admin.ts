@@ -18,7 +18,7 @@ import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
 import { ClientMoveConfirmationRequiredError, pgConstraint, pgSqlState } from '../http/problem.js';
-import { checkedNames } from '../members/names.js';
+import { checkedParts, fullNamesOf, partsOf, type PartFields } from '../members/names.js';
 import { whoIs, type Who } from '../members/status.js';
 import { addressFromBody, addressOfStored, assertAddressComplete, assertAddressValid } from './address.js';
 
@@ -55,6 +55,10 @@ type RowSet = {
   display_name: string;
   name_he: string | null;
   name_en: string | null;
+  first_name_he: string | null;
+  last_name_he: string | null;
+  first_name_en: string | null;
+  last_name_en: string | null;
   phone_e164: string | null;
   state: string;
   version: number;
@@ -77,6 +81,7 @@ type RowSet = {
 async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
   const rows = await tx.execute<RowSet>(sql`
     select sm.id::text as staff_id, sm.staff_number, app.shown_name(sm.name_he, sm.name_en) as display_name, sm.name_he, sm.name_en, sm.phone_e164, sm.state, sm.version::int as version,
+           sm.first_name_he, sm.last_name_he, sm.first_name_en, sm.last_name_en,
            sm.gender, sc.birth_date::text as birth_date, sc.started_on::text as started_on, sc.email, sc.home_address, g.role,
            coalesce(sc.phone_verified, false) as phone_verified, coalesce(sc.details_hidden, false) as details_hidden,
            not app.staff_access_on(sm.id, app.ctx_branch()) as access_off
@@ -109,6 +114,11 @@ async function loadRows(tx: Tx, staffId: string | null): Promise<StaffRow[]> {
           : { birth_date: r.birth_date, email: r.email, home_address: r.home_address }),
         access: r.access_off ? 'off' : 'on',
         phone_verified: r.phone_verified,
+        // Q1 (D542): each part that is not empty.
+        ...(r.first_name_he === null ? {} : { first_name_he: r.first_name_he }),
+        ...(r.last_name_he === null ? {} : { last_name_he: r.last_name_he }),
+        ...(r.first_name_en === null ? {} : { first_name_en: r.first_name_en }),
+        ...(r.last_name_en === null ? {} : { last_name_en: r.last_name_en }),
       };
       out.set(r.staff_id, row);
     }
@@ -394,13 +404,18 @@ export async function createStaff(
   const client = await liveClientOf(tx, actor, body.phone_e164);
   assertMoveAllowed(client, body.move_client);
   const id = randomUUID();
-  const names = checkedNames(body, undefined, { allowNone: true }); // D466: no name is fine; the legacy display_name is placed by its letters; the sync trigger keeps display_name
+  // D466: no name is fine. Q1: first and last in each language; a legacy full name is split at its first space and the
+  // legacy display_name placed by its letters. The sync trigger keeps the composed names and display_name.
+  const parts = checkedParts(body, undefined, { allowNone: true });
+  const names = fullNamesOf(parts);
   // A savepoint turns the unique violation of a concurrent create of the same phone into the business answer.
   try {
     await tx.transaction(async (sp) => {
       await sp.execute(sql`
-        insert into app.staff_members (id, organization_id, display_name, name_he, name_en, state, phone_e164, started_on)
+        insert into app.staff_members (id, organization_id, display_name, name_he, name_en, first_name_he, last_name_he,
+                                       first_name_en, last_name_en, state, phone_e164, started_on)
         values (${id}::uuid, ${who.org}::uuid, ${names.name_he ?? names.name_en}, ${names.name_he}, ${names.name_en},
+                ${parts.first_name_he}, ${parts.last_name_he}, ${parts.first_name_en}, ${parts.last_name_en},
                 'invited', ${body.phone_e164}, ${body.started_on ?? null}::date)`);
     });
   } catch (err) {
@@ -488,8 +503,8 @@ export async function changeStaffRoles(
 }
 
 /**
- * Changes a staff member's two names (D442): staff.admin, within the actor's reach and rank, the version of the staff row,
- * and a `staff.names` audit row with the names before and after. Setting what is stored changes nothing and writes no
+ * Changes a staff member's names (D442, Q1): staff.admin, within the actor's reach and rank, the version of the staff row,
+ * and a `staff.names` audit row with the four parts before and after. Setting what is stored changes nothing and writes no
  * audit row. A person outside this branch is NOT_FOUND.
  */
 export async function updateStaffNames(
@@ -505,17 +520,28 @@ export async function updateStaffNames(
 
   if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
 
-  const [stored] = await tx.execute<{ name_he: string | null; name_en: string | null }>(sql`
-    select name_he, name_en from app.staff_members where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
-  const before = { name_he: stored?.name_he ?? null, name_en: stored?.name_en ?? null };
-  const names = checkedNames(body, before);
-  if (names.name_he === before.name_he && names.name_en === before.name_en) return loadRow(tx, staffId);
+  const [stored] = await tx.execute<PartFields>(sql`
+    select first_name_he, last_name_he, first_name_en, last_name_en
+    from app.staff_members where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
+  const before = partsOf(stored ?? {});
+  const after = checkedParts(body, before);
+  if (
+    after.first_name_he === before.first_name_he &&
+    after.last_name_he === before.last_name_he &&
+    after.first_name_en === before.first_name_en &&
+    after.last_name_en === before.last_name_en
+  ) {
+    return loadRow(tx, staffId);
+  }
 
+  // The four parts are written; the sync trigger composes name_he, name_en and display_name.
   await tx.execute(sql`
-    update app.staff_members set name_he = ${names.name_he}, name_en = ${names.name_en}
+    update app.staff_members
+       set first_name_he = ${after.first_name_he}, last_name_he = ${after.last_name_he},
+           first_name_en = ${after.first_name_en}, last_name_en = ${after.last_name_en}
     where organization_id = ${who.org}::uuid and id = ${staffId}::uuid`);
   const data = await loadRow(tx, staffId);
-  await audit(tx, actor, who, { staffId, action: 'staff.names', before, after: names, reason: null, operationId });
+  await audit(tx, actor, who, { staffId, action: 'staff.names', before, after, reason: null, operationId });
   return data;
 }
 

@@ -29,14 +29,19 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.AddressDraft
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
-import dev.omni.pilot.ui.NAME_MAX
+import dev.omni.pilot.ui.NamePart
+import dev.omni.pilot.ui.NameParts
+import dev.omni.pilot.ui.NamePartsCheck
+import dev.omni.pilot.ui.NamePartsDraft
+import dev.omni.pilot.ui.NamesNeed
 import dev.omni.pilot.ui.PageNotReloaded
 import dev.omni.pilot.ui.PersonDetails
 import dev.omni.pilot.ui.addressChanged
 import dev.omni.pilot.ui.addressErrors
 import dev.omni.pilot.ui.birthDateFromIso
 import dev.omni.pilot.ui.birthDateToIso
-import dev.omni.pilot.ui.checkNames
+import dev.omni.pilot.ui.checkNameParts
+import dev.omni.pilot.ui.splitFullName
 import dev.omni.pilot.ui.toDraft
 import dev.omni.pilot.ui.toValues
 import dev.omni.pilot.ui.phoneForEditing
@@ -57,6 +62,9 @@ sealed interface NamesSubject {
     val displayName: String
     val nameHe: String?
     val nameEn: String?
+
+    /** The stored first and last name of each language (Hebrew, English), from the response's parts; an answer without parts is split from the full name. */
+    val stored: Pair<NameParts, NameParts>
     val gender: String?
     val birthDate: String?
     val version: Int
@@ -77,6 +85,7 @@ sealed interface NamesSubject {
         override val displayName get() = member.display_name
         override val nameHe get() = member.name_he
         override val nameEn get() = member.name_en
+        override val stored get() = storedParts(member.first_name_he, member.last_name_he, member.name_he) to storedParts(member.first_name_en, member.last_name_en, member.name_en)
         override val gender get() = member.gender
         override val birthDate get() = member.birth_date
         override val version get() = member.version
@@ -87,6 +96,7 @@ sealed interface NamesSubject {
         override val displayName get() = row.display_name
         override val nameHe get() = row.name_he
         override val nameEn get() = row.name_en
+        override val stored get() = storedParts(row.first_name_he, row.last_name_he, row.name_he) to storedParts(row.first_name_en, row.last_name_en, row.name_en)
         override val gender get() = row.gender
         override val birthDate get() = row.birth_date
         override val version get() = row.version
@@ -98,19 +108,20 @@ sealed interface NamesSubject {
     }
 }
 
+private fun storedParts(first: String?, last: String?, full: String?): NameParts =
+    if (first == null && last == null) splitFullName(full) else NameParts(first, last)
+
 /**
- * What the details window holds. [heError] and [enError] are `names.*Letters` keys, [missing] says the names were emptied to
+ * What the details window holds. [names] are the four typed parts and [nameErrors] the `names.*` key under a part, [missing] says the names were emptied to
  * nothing, [gender] is the chosen wire value (null: none), [birthDate] the typed `DD/MM/YYYY` text and [birthError] a
  * `details.birthDateInvalid` key. [error] is an errorRef (an API code such as `NAME_INVALID` or `VERSION_CONFLICT`) shown
  * as a banner.
  */
 data class EditNamesState(
-    val nameHe: String = "",
-    val nameEn: String = "",
+    val names: NamePartsDraft = NamePartsDraft(),
     val gender: String? = null,
     val birthDate: String = "",
-    val heError: String? = null,
-    val enError: String? = null,
+    val nameErrors: Map<NamePart, String> = emptyMap(),
     val missing: Boolean = false,
     val birthError: String? = null,
     val startedOn: String = "",
@@ -143,8 +154,8 @@ data class EditNamesState(
  * `VERSION_CONFLICT` (the staff list reads the person again, so a names step that was saved is not sent twice); a member's
  * window has none.
  *
- * Both name fields start from the stored names; an emptied field is sent as null, and a name that is unchanged is not checked
- * again (a legacy name stays, and a person registered without a name can still get a gender). Pressing the chosen gender again
+ * The four name parts start from the stored parts; an emptied part is sent as null, and a part that is unchanged is not checked
+ * again (a stored one-word name stays while its language is untouched, and a person registered without a name can still get a gender). Pressing the chosen gender again
  * clears it, and a cleared field is sent as an explicit null. Nothing changed closes the window without a call.
  *
  * [subject] reads the page's or the list's current copy of the person (null: it is gone and the window closes), so after a
@@ -184,12 +195,13 @@ class EditNamesModel(
      * is measured against until [follow] has moved the field too).
      */
     private data class Opened(
-        val nameHe: String, val nameEn: String, val gender: String?, val birthDate: String, val startedOnText: String, val startedOn: String?,
+        val names: NamePartsDraft, val gender: String?, val birthDate: String, val startedOnText: String, val startedOn: String?,
         val email: String, val address: AddressDraft, val phone: String,
     )
 
     private fun openedOf(p: NamesSubject?) = Opened(
-        nameHe = p?.nameHe.orEmpty(), nameEn = p?.nameEn.orEmpty(), gender = p?.gender?.takeIf { it in PersonDetails.GENDERS },
+        names = p?.stored.let { NamePartsDraft(it?.first?.first.orEmpty(), it?.first?.last.orEmpty(), it?.second?.first.orEmpty(), it?.second?.last.orEmpty()) },
+        gender = p?.gender?.takeIf { it in PersonDetails.GENDERS },
         birthDate = birthDateFromIso(p?.birthDate), startedOnText = birthDateFromIso(p?.startedOn), startedOn = p?.startedOn,
         email = if (contact) p?.email.orEmpty() else "", address = if (contact) p?.homeAddress.toDraft(lang) else AddressDraft.Empty,
         phone = if (phoneEditable) p?.phone?.let(::phoneForEditing).orEmpty() else "",
@@ -204,7 +216,7 @@ class EditNamesModel(
     private val _state = MutableStateFlow(
         opened.let {
             EditNamesState(
-                nameHe = it.nameHe, nameEn = it.nameEn, gender = it.gender, birthDate = it.birthDate, startedOn = it.startedOnText,
+                names = it.names, gender = it.gender, birthDate = it.birthDate, startedOn = it.startedOnText,
                 email = it.email, address = it.address, phone = it.phone,
             )
         },
@@ -217,7 +229,7 @@ class EditNamesModel(
     private data class Details(val gender: String?, val birth: String?, val startedOn: String?, val email: String?, val address: HomeAddressInput?, val clearAddress: Boolean)
 
     /** What one confirm sends: the names part and the details part, each null when it did not change (both null: nothing to send). */
-    private class Edit(val names: Pair<String?, String?>?, val details: Details?, val version: Int, val phone: PhoneStep? = null) {
+    private class Edit(val names: NamePartsCheck?, val details: Details?, val version: Int, val phone: PhoneStep? = null) {
         val empty: Boolean get() = names == null && details == null && phone == null
     }
 
@@ -293,11 +305,25 @@ class EditNamesModel(
         phoneStepRunning = false
         idCheckNeeded = false
         var version = edit.version
-        edit.names?.let { (he, en) ->
+        edit.names?.let { n ->
             version = if (isMember) {
-                api.updateMemberNames(acting.branchId, acting.role, id, UpdateMemberNamesBody(he, en, version), Mutation(key)).version
+                api.updateMemberNames(
+                    acting.branchId, acting.role, id,
+                    UpdateMemberNamesBody(
+                        expected_member_version = version, first_name_he = n.he.first, last_name_he = n.he.last,
+                        first_name_en = n.en.first, last_name_en = n.en.last,
+                    ),
+                    Mutation(key),
+                ).version
             } else {
-                api.updateStaffNames(acting.branchId, acting.role, id, UpdateStaffNamesBody(he, en, version), Mutation(key)).version
+                api.updateStaffNames(
+                    acting.branchId, acting.role, id,
+                    UpdateStaffNamesBody(
+                        expected_version = version, first_name_he = n.he.first, last_name_he = n.he.last,
+                        first_name_en = n.en.first, last_name_en = n.en.last,
+                    ),
+                    Mutation(key),
+                ).version
             }
             // The names are saved even if the details call fails: the page reads them now.
             if (isMember) MemberChanges.changed(id)
@@ -358,8 +384,7 @@ class EditNamesModel(
         if (now == was) return@synchronized
         _state.update { s ->
             s.copy(
-                nameHe = if (s.nameHe == was.nameHe) now.nameHe else s.nameHe,
-                nameEn = if (s.nameEn == was.nameEn) now.nameEn else s.nameEn,
+                names = NamePart.entries.fold(s.names) { d, p -> if (s.names[p] == was.names[p]) d.with(p, now.names[p]) else d },
                 gender = if (s.gender == was.gender) now.gender else s.gender,
                 birthDate = if (s.birthDate == was.birthDate) now.birthDate else s.birthDate,
                 startedOn = if (s.startedOn == was.startedOnText) now.startedOnText else s.startedOn,
@@ -380,9 +405,8 @@ class EditNamesModel(
         write.inputsChanged()
     }
 
-    fun setNameHe(text: String) = edit { it.copy(nameHe = text.take(NAME_MAX), heError = null, missing = false) }
-
-    fun setNameEn(text: String) = edit { it.copy(nameEn = text.take(NAME_MAX), enError = null, missing = false) }
+    /** Types into one name part (cut to 50); the error under that part goes away. */
+    fun setName(part: NamePart, text: String) = edit { it.copy(names = it.names.typed(part, text), nameErrors = it.nameErrors - part, missing = false) }
 
     /** Picks the gender; picking the chosen one again clears it. A value that is not one of the four is ignored. */
     fun setGender(value: String) {
@@ -425,7 +449,10 @@ class EditNamesModel(
      * with (or [follow] last moved it to), not the reloaded subject.
      */
     private inner class Measure(val current: NamesSubject, val s: EditNamesState) {
-        val namesChanged = s.nameHe.trim() != current.nameHe.orEmpty().trim() || s.nameEn.trim() != current.nameEn.orEmpty().trim()
+        val storedHe = current.stored.first
+        val storedEn = current.stored.second
+        val namesChanged = s.names.firstHe.trim() != storedHe.first.orEmpty().trim() || s.names.lastHe.trim() != storedHe.last.orEmpty().trim() ||
+            s.names.firstEn.trim() != storedEn.first.orEmpty().trim() || s.names.lastEn.trim() != storedEn.last.orEmpty().trim()
 
         val birthTyped = s.birthDate.trim()
         val birthIso = if (birthTyped.isEmpty()) null else birthDateToIso(birthTyped)
@@ -464,7 +491,7 @@ class EditNamesModel(
         val s = _state.value
         val m = Measure(current, s)
 
-        val names = checkNames(s.nameHe, s.nameEn, current.nameHe, current.nameEn)
+        val names = checkNameParts(s.names, m.storedHe, m.storedEn, NamesNeed.One)
         val birthBad = m.birthChanged && m.birthTyped.isNotEmpty() && (m.birthIso == null || !PersonDetails.isBirthDate(m.birthIso, today()))
         val startedError = when {
             !m.startedChanged -> null
@@ -488,7 +515,7 @@ class EditNamesModel(
         if (namesBad || birthBad || startedError != null || emailError != null || addressFound.isNotEmpty() || phoneBad) {
             _state.update {
                 it.copy(
-                    heError = if (namesBad) names.heError else it.heError, enError = if (namesBad) names.enError else it.enError,
+                    nameErrors = if (namesBad) NamePart.entries.mapNotNull { p -> names.errorKey(p)?.let { k -> p to k } }.toMap() else it.nameErrors,
                     missing = namesBad && names.missing, birthError = if (birthBad) K.DETAILS_BIRTH_DATE_INVALID else null,
                     startedError = startedError, emailError = emailError, addressErrors = addressFound, address = resolved,
                     phoneError = if (phoneBad) PHONE_INVALID else null,
@@ -512,7 +539,7 @@ class EditNamesModel(
         val detailsChanged = m.genderChanged || m.birthChanged || m.startedChanged || m.emailChanged || resolvedChanged
         val addressBody = if (resolvedChanged) resolved.body() else null
         return Edit(
-            names = if (m.namesChanged) names.nameHe to names.nameEn else null,
+            names = if (m.namesChanged) names else null,
             details = if (detailsChanged) {
                 Details(
                     s.gender, m.birthIso, if (m.startedChanged) m.startedIso else null, if (m.emailChanged) m.email else null,

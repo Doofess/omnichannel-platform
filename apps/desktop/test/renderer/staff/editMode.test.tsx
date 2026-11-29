@@ -69,10 +69,14 @@ const ready = (host: ParentNode) => vi.waitFor(() => expect(host.querySelectorAl
 const openRow = (host: ParentNode, id: string) => click(tag(rowOf(host, id), 'staff-row-head'));
 
 const NAME_HE = 'דנה מאמנת';
+const HE_PARTS = { first_name_he: 'דנה', last_name_he: 'מאמנת' };
 const EDITED = (over: Partial<StaffRow> = {}): StaffRow =>
   row('s2', 12, 'Dana Coach', ['trainer', 'receptionist'], {
     name_he: NAME_HE,
     name_en: 'Dana Coach',
+    ...HE_PARTS,
+    first_name_en: 'Dana',
+    last_name_en: 'Coach',
     gender: 'female',
     birth_date: '1990-03-07',
     started_on: '2024-06-25',
@@ -99,7 +103,8 @@ async function editing(handlers: Record<string, Handler> = {}, lists: StaffRow[]
 }
 const save = (panel: HTMLElement) => tag(panel, 'staff-save') as HTMLButtonElement;
 const detailsBody = (call: ReturnType<typeof vi.fn>, n = 0) => calls(call, 'updateStaffDetails')[n]![3] as Record<string, unknown>;
-const typeEn = (panel: HTMLElement, v: string) => typeInto(input(panel, 'edit-names-en'), v);
+/** Types the English last name: the first name stays Dana (Q1, D542). */
+const typeEn = (panel: HTMLElement, v: string) => typeInto(input(panel, 'edit-names-last-en'), v);
 
 /** The list is read again the way a window focus does it (TanStack Query refetches a stale query on `visibilitychange`). */
 const readAgain = async (call: ReturnType<typeof vi.fn>, reads: number) => {
@@ -120,17 +125,19 @@ describe('the open card, edit mode (S06, D512)', () => {
     expect(save(panel()).disabled).toBe(true);
     expect(save(panel()).textContent).toBe('Save');
     expect(tag(panel(), 'staff-cancel').textContent).toBe('Cancel');
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     expect(save(panel()).disabled).toBe(false);
-    await typeEn(panel(), 'Dana Coach');
+    await typeEn(panel(), 'Coach');
     expect(save(panel()).disabled).toBe(true);
   });
 
   it('the fields turn into inputs under their labels; phone and branches stay text', async () => {
     const { panel } = await editing();
     for (const [k, id] of [
-      ['name-he', 'edit-names-he'],
-      ['name-en', 'edit-names-en'],
+      ['name-he', 'edit-names-first-he'],
+      ['name-he', 'edit-names-last-he'],
+      ['name-en', 'edit-names-first-en'],
+      ['name-en', 'edit-names-last-en'],
       ['birth', 'edit-details-birth-date'],
       ['started', 'edit-details-started-on'],
       ['email', 'staff-email'],
@@ -140,21 +147,34 @@ describe('the open card, edit mode (S06, D512)', () => {
     expect(tag(tag(panel(), 'staff-field-gender'), 'edit-details-gender-female').getAttribute('aria-pressed')).toBe('true');
     expect(tag(tag(panel(), 'staff-field-address'), 'staff-address-street')).toBeTruthy();
     for (const k of ['phone', 'branches']) expect(tag(panel(), `staff-field-${k}`).querySelector('input'), k).toBeNull();
-    expect(input(panel(), 'edit-names-he').value).toBe(NAME_HE);
+    expect(input(panel(), 'edit-names-first-he').value).toBe('דנה');
+    expect(input(panel(), 'edit-names-last-he').value).toBe('מאמנת');
     expect(input(panel(), 'staff-email').value).toBe('dana@example.test');
   });
 
   it('Save sends names, then details with the version the names call answered and the :details key', async () => {
     const { panel, call } = await editing({ updateStaffNames: saved({ version: 4 }), updateStaffDetails: saved({ version: 5 }) });
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(tag(panel(), 'edit-details-gender-male'));
     await click(save(panel()));
     await vi.waitFor(() => expect(calls(call, 'updateStaffDetails')).toHaveLength(1));
     const names = calls(call, 'updateStaffNames')[0]!;
-    expect(names.slice(1, 4)).toEqual(['b1', 's2', { name_he: NAME_HE, name_en: 'Dana C', expected_version: 3 }]);
+    expect(names.slice(1, 4)).toEqual(['b1', 's2', { ...HE_PARTS, first_name_en: 'Dana', last_name_en: 'C', expected_version: 3 }]);
     const details = calls(call, 'updateStaffDetails')[0]!;
     expect(details[3]).toEqual({ gender: 'male', birth_date: '1990-03-07', expected_version: 4 });
     expect(idemKey(details)).toBe(`${idemKey(names)}:details`);
+  });
+
+  it('edit mode sends the four parts', async () => {
+    const { panel, call } = await editing({ updateStaffNames: saved({ version: 4 }) });
+    await typeInto(input(panel(), 'edit-names-first-he'), 'דנית');
+    await typeEn(panel(), 'Cohen');
+    await click(save(panel()));
+    await vi.waitFor(() => expect(calls(call, 'updateStaffNames')).toHaveLength(1));
+    const body = calls(call, 'updateStaffNames')[0]![3] as Record<string, unknown>;
+    expect(body).toEqual({ first_name_he: 'דנית', last_name_he: 'מאמנת', first_name_en: 'Dana', last_name_en: 'Cohen', expected_version: 3 });
+    expect(body).not.toHaveProperty('name_he');
+    expect(body).not.toHaveProperty('name_en');
   });
 
   it('the address goes in the details body only when changed, and then without the email key', async () => {
@@ -188,7 +208,7 @@ describe('the open card, edit mode (S06, D512)', () => {
   });
 
   it('the own row has no email or address input, keeps them as text, and sends neither key', async () => {
-    const own = row('s1', 1, 'Mia Boss', ['manager'], { version: 1, name_en: 'Mia', email: 'mia@example.test' });
+    const own = row('s1', 1, 'Mia Boss', ['manager'], { version: 1, name_en: 'Mia Boss', first_name_en: 'Mia', last_name_en: 'Boss', email: 'mia@example.test' });
     const m = mount('manager', { updateStaffNames: () => ({ ...own, version: 2 }) }, [[own, EDITED(), ROWS()[2]!]]);
     await ready(m.host);
     await openRow(m.host, 's1');
@@ -197,7 +217,7 @@ describe('the open card, edit mode (S06, D512)', () => {
     expect(panel.querySelector('[data-testid="staff-email"]')).toBeNull();
     expect(panel.querySelector('[data-testid^="staff-address"]')).toBeNull();
     expect(tag(panel, 'staff-field-email').textContent).toContain('mia@example.test');
-    await typeEn(panel, 'Mia B');
+    await typeEn(panel, 'B');
     await click(save(panel));
     await vi.waitFor(() => expect(calls(m.call, 'updateStaffNames')).toHaveLength(1));
     expect(calls(m.call, 'updateStaffDetails')).toHaveLength(0);
@@ -245,7 +265,7 @@ describe('the open card, edit mode (S06, D512)', () => {
 
   it('success ends edit mode, keeps the row open, reads the list again and shows Details saved', async () => {
     const { host, panel, call } = await editing({ updateStaffNames: saved({ version: 4 }) });
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(save(panel()));
     await vi.waitFor(() => expect(host.textContent).toContain('Details saved'));
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
@@ -260,10 +280,10 @@ describe('the open card, edit mode (S06, D512)', () => {
 
   it('a refusal keeps edit mode and the draft, shows the failure in a banner inside the card and reads the list again', async () => {
     const { panel, call } = await editing({ updateStaffNames: () => problem('FORBIDDEN', 403) });
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(save(panel()));
     await vi.waitFor(() => expect(panel().querySelector('[role="alert"], .banner')).not.toBeNull());
-    expect(input(panel(), 'edit-names-en').value).toBe('Dana C');
+    expect(input(panel(), 'edit-names-last-en').value).toBe('C');
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
     expect(panel().querySelector('[data-testid="staff-save"]')).not.toBeNull();
   });
@@ -274,10 +294,10 @@ describe('the open card, edit mode (S06, D512)', () => {
       { updateStaffNames: () => (n++ === 0 ? problem('VERSION_CONFLICT') : EDITED({ version: 8 })) },
       [LIST(), LIST({ version: 7 })],
     );
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(save(panel()));
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
-    expect(input(panel(), 'edit-names-en').value).toBe('Dana C');
+    expect(input(panel(), 'edit-names-last-en').value).toBe('C');
     await click(save(panel()));
     await vi.waitFor(() => expect(calls(call, 'updateStaffNames')).toHaveLength(2));
     expect((calls(call, 'updateStaffNames')[1]![3] as { expected_version: number }).expected_version).toBe(7);
@@ -290,9 +310,9 @@ describe('the open card, edit mode (S06, D512)', () => {
         updateStaffNames: saved({ version: 4 }),
         updateStaffDetails: () => (n++ === 0 ? problem('DETAILS_INCOMPLETE', 400) : EDITED({ version: 6 })),
       },
-      [LIST(), LIST({ version: 4, name_en: 'Dana C' })],
+      [LIST(), LIST({ version: 4, name_en: 'Dana C', last_name_en: 'C' })],
     );
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(tag(panel(), 'edit-details-gender-male'));
     await click(save(panel()));
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
@@ -308,7 +328,7 @@ describe('the open card, edit mode (S06, D512)', () => {
       { changeStaffRoles: () => EDITED({ version: 7, roles: ['trainer'] }), updateStaffNames: saved({ version: 8 }) },
       [LIST(), LIST({ version: 7, roles: ['trainer'] })],
     );
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(tag(panel(), 'staff-roles'));
     const w = dialog(host);
     await click(chip(w, 'receptionist'));
@@ -317,7 +337,7 @@ describe('the open card, edit mode (S06, D512)', () => {
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
     await vi.waitFor(() => expect(host.textContent).toContain('Roles updated'));
-    expect(input(panel(), 'edit-names-en').value).toBe('Dana C');
+    expect(input(panel(), 'edit-names-last-en').value).toBe('C');
     await click(save(panel()));
     await vi.waitFor(() => expect(calls(call, 'updateStaffNames')).toHaveLength(1));
     expect((calls(call, 'updateStaffNames')[0]![3] as { expected_version: number }).expected_version).toBe(7);
@@ -325,7 +345,7 @@ describe('the open card, edit mode (S06, D512)', () => {
 
   it('the person now outranks the viewer after a read: edit mode ends, the draft is dropped, the card stays open without a pencil', async () => {
     const { host, panel } = await editing({ updateStaffNames: () => problem('VERSION_CONFLICT') }, [LIST(), LIST({ roles: ['manager'], version: 9 })], 'vice_manager');
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(save(panel()));
     await vi.waitFor(() => expect(panel().querySelector('[data-testid="staff-save"]')).toBeNull());
     expect(panel().querySelector('[data-testid="staff-edit"]')).toBeNull();
@@ -335,7 +355,7 @@ describe('the open card, edit mode (S06, D512)', () => {
 
   it('the person leaves the list while edited: the row closes and edit mode ends', async () => {
     const { host, panel } = await editing({ updateStaffNames: () => problem('VERSION_CONFLICT') }, [LIST(), [ROWS()[0]!, ROWS()[2]!]]);
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(save(panel()));
     await vi.waitFor(() => expect(host.querySelector('[data-staff="s2"]')).toBeNull());
     expect(host.querySelector('[data-testid="staff-row-open"]')).toBeNull();
@@ -351,7 +371,7 @@ describe('the open card, edit mode (S06, D512)', () => {
 
   it('Cancel with a change asks; Keep editing returns to the draft, Discard changes drops it', async () => {
     const { host, panel } = await editing();
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(tag(panel(), 'staff-cancel'));
     expect(tag(host, 'staff-discard')).toBeTruthy();
     expect(dialog(host).textContent).toContain('Discard the changes?');
@@ -359,13 +379,13 @@ describe('the open card, edit mode (S06, D512)', () => {
     expect(tag(host, 'staff-discard-confirm').textContent).toBe('Discard changes');
     await click(tag(host, 'staff-discard-keep'));
     expect(host.querySelector('[data-testid="staff-discard"]')).toBeNull();
-    expect(input(panel(), 'edit-names-en').value).toBe('Dana C');
+    expect(input(panel(), 'edit-names-last-en').value).toBe('C');
     await click(tag(panel(), 'staff-cancel'));
     await click(tag(host, 'staff-discard-confirm'));
     expect(panel().querySelector('[data-testid="staff-save"]')).toBeNull();
     expect(tag(panel(), 'staff-field-name-en').textContent).toContain('Dana Coach');
     await click(tag(panel(), 'staff-edit'));
-    expect(input(panel(), 'edit-names-en').value).toBe('Dana Coach');
+    expect(input(panel(), 'edit-names-last-en').value).toBe('Coach');
   });
 
   it('Escape with nothing changed leaves at once; with a change it asks', async () => {
@@ -373,7 +393,7 @@ describe('the open card, edit mode (S06, D512)', () => {
     await key('Escape');
     expect(panel().querySelector('[data-testid="staff-save"]')).toBeNull();
     await click(tag(panel(), 'staff-edit'));
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await key('Escape');
     expect(host.querySelector('[data-testid="staff-discard"]')).not.toBeNull();
     expect(panel().querySelector('[data-testid="staff-save"]')).not.toBeNull();
@@ -381,17 +401,17 @@ describe('the open card, edit mode (S06, D512)', () => {
 
   it('Escape while a window is open does not touch edit mode', async () => {
     const { host, panel } = await editing();
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(tag(panel(), 'staff-roles'));
     expect(dialog(host)).toBeTruthy();
     await key('Escape');
     expect(host.querySelector('[data-testid="staff-discard"]')).toBeNull();
-    expect(input(panel(), 'edit-names-en').value).toBe('Dana C');
+    expect(input(panel(), 'edit-names-last-en').value).toBe('C');
   });
 
   it('the heading with a change asks first; Discard changes then collapses the card', async () => {
     const { host, panel } = await editing();
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(tag(panel(), 'staff-panel-head'));
     expect(host.querySelector('[data-testid="staff-row-open"]')).not.toBeNull();
     await click(tag(host, 'staff-discard-confirm'));
@@ -407,7 +427,7 @@ describe('the open card, edit mode (S06, D512)', () => {
 
   it("another row's head with a change asks first; Keep editing stays, Discard changes opens that row", async () => {
     const { host, panel } = await editing();
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(tag(rowOf(host, 's3'), 'staff-row-head'));
     await click(tag(host, 'staff-discard-keep'));
     expect(panelOf(host, 's2')).toBeTruthy();
@@ -450,7 +470,7 @@ describe('the open card, edit mode (S06, D512)', () => {
 
   it('the sign-out window asks with the name, sends one revoke with the reason, shows the feedback and keeps the draft', async () => {
     const { host, panel, call } = await editing({ revokeStaffSessions: () => ({ revoked: 1 }) });
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(tag(panel(), 'staff-revoke-sessions'));
     const w = dialog(host);
     expect(w.textContent).toContain('Sign Dana Coach out of this branch on all devices?');
@@ -459,7 +479,7 @@ describe('the open card, edit mode (S06, D512)', () => {
     await vi.waitFor(() => expect(calls(call, 'revokeStaffSessions')).toHaveLength(1));
     expect(calls(call, 'revokeStaffSessions')[0]!.slice(1, 4)).toEqual(['b1', 's2', { reason: 'Lost phone' }]);
     await vi.waitFor(() => expect(host.textContent).toContain('Dana Coach was signed out of this branch on all devices.'));
-    expect(input(panel(), 'edit-names-en').value).toBe('Dana C');
+    expect(input(panel(), 'edit-names-last-en').value).toBe('C');
     expect(panel().querySelector('[data-testid="staff-save"]')).not.toBeNull();
   });
 
@@ -497,13 +517,13 @@ describe('a list read again while editing: untouched fields follow the stored va
   });
 
   it('someone else changed the English name, the viewer typed the Hebrew one: the names body carries both, the English as stored now', async () => {
-    const { panel, call } = await editing({ updateStaffNames: saved({ version: 5 }) }, [LIST(), LIST({ version: 4, name_en: 'Dana Cohen' })]);
+    const { panel, call } = await editing({ updateStaffNames: saved({ version: 5 }) }, [LIST(), LIST({ version: 4, name_en: 'Dana Cohen', last_name_en: 'Cohen' })]);
     await readAgain(call, 2);
-    await vi.waitFor(() => expect(input(panel(), 'edit-names-en').value).toBe('Dana Cohen'));
-    await typeInto(input(panel(), 'edit-names-he'), 'דנה כהן');
+    await vi.waitFor(() => expect(input(panel(), 'edit-names-last-en').value).toBe('Cohen'));
+    await typeInto(input(panel(), 'edit-names-last-he'), 'כהן');
     await click(save(panel()));
     await vi.waitFor(() => expect(calls(call, 'updateStaffNames')).toHaveLength(1));
-    expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ name_he: 'דנה כהן', name_en: 'Dana Cohen', expected_version: 4 });
+    expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ first_name_he: 'דנה', last_name_he: 'כהן', first_name_en: 'Dana', last_name_en: 'Cohen', expected_version: 4 });
   });
 
   it('someone else changed the gender, the viewer typed only an email: the details body carries the stored gender', async () => {
@@ -536,13 +556,13 @@ describe('a list read again while editing: untouched fields follow the stored va
   });
 
   it('a field the viewer typed keeps the typed text across the read and is sent', async () => {
-    const { panel, call } = await editing({ updateStaffNames: saved({ version: 5 }) }, [LIST(), LIST({ version: 4, name_en: 'Dana Cohen' })]);
-    await typeEn(panel(), 'Dana C');
+    const { panel, call } = await editing({ updateStaffNames: saved({ version: 5 }) }, [LIST(), LIST({ version: 4, name_en: 'Dana Cohen', last_name_en: 'Cohen' })]);
+    await typeEn(panel(), 'C');
     await readAgain(call, 2);
-    expect(input(panel(), 'edit-names-en').value).toBe('Dana C');
+    expect(input(panel(), 'edit-names-last-en').value).toBe('C');
     await click(save(panel()));
     await vi.waitFor(() => expect(calls(call, 'updateStaffNames')).toHaveLength(1));
-    expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ name_he: NAME_HE, name_en: 'Dana C', expected_version: 4 });
+    expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ ...HE_PARTS, first_name_en: 'Dana', last_name_en: 'C', expected_version: 4 });
   });
 });
 
@@ -550,7 +570,7 @@ describe('the discard question and a save that succeeds', () => {
   it('a save that succeeds while the question is open closes the question and leaves the card in the read view', async () => {
     let release: (v: unknown) => void = () => {};
     const { host, panel } = await editing({ updateStaffNames: () => new Promise((r) => (release = r)) });
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(save(panel()));
     await key('Escape');
     expect(tag(host, 'staff-discard')).toBeTruthy();
@@ -615,7 +635,7 @@ describe('the phone in the staff card (S07, D513)', () => {
 
   it('Save with a changed number of a signed-in person opens the question; its confirm is off until the tick is on; confirming sends names, details, then the number with id_checked true and the reason staff_card', async () => {
     const { host, panel, call } = await phoneEditing({ updateStaffNames: saved({ version: 4 }), updateStaffDetails: saved({ version: 5 }), recoverAccount: recovered });
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await click(tag(panel(), 'edit-details-gender-male'));
     await typeInto(phoneInput(panel()), '050-111-9999');
     await click(save(panel()));
@@ -674,7 +694,7 @@ describe('the phone in the staff card (S07, D513)', () => {
 
   it('a refused number keeps edit mode, the typed number and the error by the field, and the list is read again', async () => {
     const { host, panel, call } = await phoneEditing({ updateStaffNames: saved({ version: 4 }), recoverAccount: () => problem('STAFF_PHONE_TAKEN') });
-    await typeEn(panel(), 'Dana C');
+    await typeEn(panel(), 'C');
     await typeInto(phoneInput(panel()), '050-111-9999');
     await click(save(panel()));
     await tick(host);

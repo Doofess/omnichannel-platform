@@ -185,7 +185,8 @@ class MembersScreenTest {
         showAs(ActingRole.receptionist)
         tap("members-register")
         rule.waitUntil(5_000) { exists("register-dialog") }
-        type("register-name-en", "Dana Levi")
+        type("register-name-first-en", "Dana")
+        type("register-name-last-en", "Levi")
         type("register-phone", "0521234567")
         type("register-client", "12345")
         press("register-continue")

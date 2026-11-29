@@ -17,6 +17,7 @@ import {
   seedProvider,
   seedStaffActor,
 } from './support/fixtures.js';
+import { STANDARD_FILE, importEnv, seedImportWorld, stageValidateApprove, writeFile } from './support/imports.js';
 
 // Member importer, migration A: staging rows that may be skeletons, package rows, imported couples, the
 // import_used ledger entry and the applied audit row. 2026-03-01 is a plain date; nothing here depends on it.
@@ -112,6 +113,49 @@ describe('import_rows staging shape', () => {
       select convalidated from pg_constraint
       where conname = 'import_rows_state_data_check' and conrelid = 'app.import_rows'::regclass`;
     expect(c?.['convalidated']).toBe(true);
+  });
+});
+
+describe('import_rows name parts (template v4, D544)', () => {
+  it('stages_name_parts', async () => {
+    // The standard file with its names as the four v4 columns; row 6 (1237) is left out by its invalid phone.
+    const w = await seedImportWorld();
+    const std = STANDARD_FILE(w);
+    const parts: Record<string, Record<string, string>> = {
+      '01234': { first_name_he: 'אנה מריה', last_name_he: 'כהן', first_name_en: 'Anna Maria', last_name_en: 'Cohen' },
+      '1235': { first_name_he: 'דנה', last_name_he: 'בן דוד' },
+      '1236': { first_name_en: 'Maya', last_name_en: 'Katz' },
+      '1237': { first_name_he: 'רון', last_name_he: 'לוי' },
+      '1238': { first_name_he: 'נועה', last_name_he: 'בדיקה' },
+    };
+    const members = std.members.map(({ full_name: _drop, ...rest }) => ({ ...rest, ...parts[String(rest['client_id'])] }));
+    const { id } = await stageValidateApprove(w, importEnv(w.dir), await writeFile(w, members, std.packages));
+
+    const staged = await owner`
+      select row_number, state, first_name_he, last_name_he, first_name_en, last_name_en, name_he, name_en, display_name
+        from app.import_rows where batch_id = ${id} order by row_number`;
+    expect(staged.map((r) => Object.values(r))).toEqual([
+      [3, 'valid', 'אנה מריה', 'כהן', 'Anna Maria', 'Cohen', 'אנה מריה כהן', 'Anna Maria Cohen', 'אנה מריה כהן'],
+      [4, 'valid', 'דנה', 'בן דוד', null, null, 'דנה בן דוד', null, 'דנה בן דוד'],
+      [5, 'valid', null, null, 'Maya', 'Katz', null, 'Maya Katz', 'Maya Katz'],
+      // an excluded row holds no name, parts included
+      [6, 'error', null, null, null, null, null, null, null],
+      [7, 'valid', 'נועה', 'בדיקה', null, null, 'נועה בדיקה', null, 'נועה בדיקה'],
+    ]);
+    const [batch] = await owner`select template_version from app.import_batches where id = ${id}`;
+    expect(batch?.['template_version']).toBe(4);
+  });
+
+  it('a_one_part_language_leaves_the_row_out_with_a_display_name_issue', async () => {
+    const w = await seedImportWorld();
+    const std = STANDARD_FILE(w);
+    const members = std.members.map((m, i) =>
+      i === 0 ? { ...m, full_name: undefined, first_name_he: 'דנה' } : m,
+    );
+    const { id } = await stageValidateApprove(w, importEnv(w.dir), await writeFile(w, members, std.packages));
+    const [row] = await owner`
+      select state, issues, first_name_he, display_name from app.import_rows where batch_id = ${id} and row_number = 3`;
+    expect(row).toEqual({ state: 'error', issues: [{ field: 'display_name', code: 'missing' }], first_name_he: null, display_name: null });
   });
 });
 

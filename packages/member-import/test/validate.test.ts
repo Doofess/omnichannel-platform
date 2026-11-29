@@ -21,6 +21,10 @@ describe('validateWorkbook', () => {
         clientId: A,
         nameHe: 'מנוי בדיקה א',
         nameEn: null,
+        firstNameHe: 'מנוי',
+        lastNameHe: 'בדיקה א',
+        firstNameEn: null,
+        lastNameEn: null,
         gender: 'male',
         birthDate: '1990-05-15',
         email: null,
@@ -313,6 +317,29 @@ describe('probeKeys', () => {
 describe('validateWorkbook: names in two languages (L16, D443, D444)', () => {
   const names = (v: ReturnType<typeof validateWorkbook>) => v.members.map((m) => [m.nameHe, m.nameEn]);
 
+  it('v4_english_only_row', () => {
+    // D544: the four part columns; the report name and the staged full name are the joined parts
+    const v = validateWorkbook(
+      raw([member({ full_name: undefined, first_name_en: 'Anna Maria', last_name_en: 'Cohen' })], [pkg()]),
+      ctx(),
+    );
+    expect(v.excluded).toEqual([]);
+    expect(v.members[0]).toMatchObject({
+      nameHe: null,
+      nameEn: 'Anna Maria Cohen',
+      firstNameHe: null,
+      lastNameHe: null,
+      firstNameEn: 'Anna Maria',
+      lastNameEn: 'Cohen',
+    });
+  });
+
+  it('v4_a_language_with_one_part_is_missing_and_the_row_is_left_out', () => {
+    const v = validateWorkbook(raw([member({ full_name: undefined, first_name_he: 'דנה', phone: '12345' })], []), ctx());
+    expect(v.members).toEqual([]);
+    expect(excludedMember(v, A)).toMatchObject({ fullName: null, issues: [issue('display_name', 'missing'), issue('phone_e164', 'invalid')] });
+  });
+
   it('v2_english_only_row', () => {
     const v = validateWorkbook(raw([memberV2({ name_he: undefined, name_en: 'Dana Levi' })], [pkg()]), ctx());
     expect(v.excluded).toEqual([]);
@@ -343,7 +370,7 @@ describe('validateWorkbook: names in two languages (L16, D443, D444)', () => {
   });
 
   it('v2_a_name_in_a_third_script_is_an_issue', () => {
-    const v = validateWorkbook(raw([memberV2({ name_he: undefined, name_en: 'دانا' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: undefined, name_en: 'دانا ليفي' })], []), ctx());
     expect(memberIssues(v, A)).toEqual([issue('display_name', 'invalid')]);
   });
 
@@ -364,10 +391,10 @@ describe('validateWorkbook: names in two languages (L16, D443, D444)', () => {
     expect(names(v)).toEqual([['דנה לוי', 'Dana Levi']]);
   });
 
-  it('v2_a_name_of_120_letters_passes_and_121_is_an_issue', () => {
-    const ok120 = validateWorkbook(raw([memberV2({ name_he: undefined, name_en: 'a'.repeat(120) })], []), ctx());
-    expect(names(ok120)).toEqual([[null, 'a'.repeat(120)]]);
-    const v = validateWorkbook(raw([memberV2({ name_he: 'א'.repeat(121) })], []), ctx());
+  it('v4_parts_of_50_letters_pass_and_51_is_an_issue', () => {
+    const ok50 = validateWorkbook(raw([memberV2({ name_he: undefined, name_en: `${'a'.repeat(50)} ${'b'.repeat(50)}` })], []), ctx());
+    expect(names(ok50)).toEqual([[null, `${'a'.repeat(50)} ${'b'.repeat(50)}`]]);
+    const v = validateWorkbook(raw([memberV2({ name_he: `${'א'.repeat(51)} לוי` })], []), ctx());
     expect(memberIssues(v, A)).toEqual([issue('display_name', 'invalid')]);
   });
 
@@ -377,7 +404,7 @@ describe('validateWorkbook: names in two languages (L16, D443, D444)', () => {
   });
 
   it('v2_one_good_name_does_not_hide_a_bad_other_one', () => {
-    const v = validateWorkbook(raw([memberV2({ name_he: 'דנה לוי', name_en: 'דנה' })], []), ctx());
+    const v = validateWorkbook(raw([memberV2({ name_he: 'דנה לוי', name_en: 'דנה לוי' })], []), ctx());
     expect(v.members).toEqual([]);
     expect(memberIssues(v, A)).toEqual([issue('display_name', 'invalid')]);
   });

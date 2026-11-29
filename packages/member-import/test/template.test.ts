@@ -4,16 +4,16 @@ import { loadWorkbook } from '../src/xlsx-io.js';
 import { readWorkbook } from '../src/reader.js';
 import { writeTemplate } from '../src/template.js';
 import { PACKAGE_COLUMNS, SHEET, TEMPLATE_DATA_ROWS } from '../src/template-v1.js';
-import { MEMBER_COLUMNS_V3 as MEMBER_COLUMNS } from '../src/template-v3.js';
+import { MEMBER_COLUMNS_V4 as MEMBER_COLUMNS } from '../src/template-v4.js';
 
 const load = loadWorkbook;
 
 const rowValues = (ws: ExcelJS.Worksheet, row: number, n: number): unknown[] =>
   Array.from({ length: n }, (_, i) => ws.getCell(row, i + 1).value);
 
-describe('template v3', () => {
-  it('the_template_reads_back_as_an_empty_version_3_workbook', async () => {
-    expect(await readWorkbook(await writeTemplate())).toEqual({ templateVersion: 3, members: [], packages: [] });
+describe('template v4', () => {
+  it('the_template_reads_back_as_an_empty_version_4_workbook', async () => {
+    expect(await readWorkbook(await writeTemplate())).toEqual({ templateVersion: 4, members: [], packages: [] });
   });
 
   it('the_template_sets_rtl_frozen_views_text_formats_and_dropdowns', async () => {
@@ -45,29 +45,32 @@ describe('template v3', () => {
 
     const info = wb.getWorksheet(SHEET.info)!;
     expect(info.getCell('A1').value).toBe('גרסת תבנית');
-    expect(info.getCell('B1').value).toBe(3);
+    expect(info.getCell('B1').value).toBe(4);
   });
 
-  it('the_template_has_a_hebrew_name_column_and_an_english_name_column_and_no_full_name', async () => {
+  it('writes_v4_with_four_name_columns', async () => {
+    // D544: first and last in Hebrew, then first and last in English, in place of the two full-name columns
     const wb = await load(await writeTemplate());
     const members = wb.getWorksheet(SHEET.members)!;
     const keys = rowValues(members, 2, MEMBER_COLUMNS.length);
-    expect(keys).toContain('name_he');
-    expect(keys).toContain('name_en');
-    expect(keys).not.toContain('full_name');
-    const he = keys.indexOf('name_he') + 1;
-    const en = keys.indexOf('name_en') + 1;
-    expect(members.getCell(1, he).value).toBe('שם מלא בעברית');
-    expect(members.getCell(1, en).value).toBe('שם מלא באנגלית');
-    expect(members.getColumn(he).numFmt).toBe('@');
-    expect(members.getColumn(en).numFmt).toBe('@');
+    for (const old of ['name_he', 'name_en', 'full_name']) expect(keys).not.toContain(old);
+    const he = keys.indexOf('first_name_he');
+    expect(he).toBeGreaterThanOrEqual(0);
+    expect(keys.slice(he, he + 4)).toEqual(['first_name_he', 'last_name_he', 'first_name_en', 'last_name_en']);
+    expect(rowValues(members, 1, MEMBER_COLUMNS.length).slice(he, he + 4)).toEqual([
+      'שם פרטי בעברית',
+      'שם משפחה בעברית',
+      'שם פרטי באנגלית',
+      'שם משפחה באנגלית',
+    ]);
+    for (let c = he + 1; c <= he + 4; c++) expect(members.getColumn(c).numFmt).toBe('@');
   });
 
-  it('v3 writer has gender, birth_date, email after name_en', async () => {
+  it('v4 writer has gender, birth_date, email after last_name_en', async () => {
     const wb = await load(await writeTemplate());
     const members = wb.getWorksheet(SHEET.members)!;
     const keys = rowValues(members, 2, MEMBER_COLUMNS.length + 1);
-    const en = keys.indexOf('name_en');
+    const en = keys.indexOf('last_name_en');
     expect(keys.slice(en + 1, en + 4)).toEqual(['gender', 'birth_date', 'email']);
     expect(rowValues(members, 1, MEMBER_COLUMNS.length).slice(en + 1, en + 4)).toEqual(['מגדר', 'תאריך לידה', 'אימייל']);
     const col = (key: string): number => keys.indexOf(key) + 1;

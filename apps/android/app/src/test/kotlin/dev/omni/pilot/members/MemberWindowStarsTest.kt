@@ -87,8 +87,7 @@ class MemberWindowStarsTest {
         val other = MemberFixtures.meFor(ActingRole.manager).let { me -> me.copy(branches = me.branches.map { it.copy(member_id = "the-actor") }) }
         showPage(ActingRole.manager, me = other)
         open("member-edit-names", "edit-names-dialog")
-        star("edit-names-he").assertStarred()
-        star("edit-names-en").assertStarred()
+        for (part in listOf("first-he", "last-he", "first-en", "last-en")) star("edit-names-$part").assertStarred()
         star("edit-details-birth-date").assertNotStarred()
     }
 

@@ -2,7 +2,7 @@ import type { StringKey } from '@omni/strings';
 import { formatPhone, todayLocal } from '@omni/client-core';
 import { tenure } from '@omni/client-core/details';
 import { sortRoles } from '@omni/client-core/staff';
-import { NAME_MAX, START_DATE_MIN, latestStartDate, type StaffRow } from '@omni/api-contract';
+import { START_DATE_MIN, latestStartDate, type StaffRow } from '@omni/api-contract';
 import type { ReactNode } from 'react';
 import { useLocale } from '../app/Providers';
 import { useDateText } from '../calendar/dates';
@@ -14,6 +14,7 @@ import { Button } from '../ui/Button';
 import { EditButton } from '../ui/EditButton';
 import { DateField, GenderChips } from '../ui/GenderBirthFields';
 import { HomeAddressFields } from '../ui/HomeAddressFields';
+import { NameFields } from '../ui/NameFields';
 import { RemoteImage } from '../ui/RemoteImage';
 import { RoleLine } from '../ui/RoleWord';
 import { PhoneField } from '../ui/PhoneField';
@@ -163,41 +164,11 @@ export function StaffPanel({
             {unverified}
           </>
         ) : null;
+      // One slot per language, as in the read view: that language's row of first and last name (Q1, D542); the "one is required" line follows the English row.
       case 'name-he':
-        return (
-          <TextField
-            label={t('names.he')}
-            data-testid="edit-names-he"
-            dir="rtl"
-            autoComplete="off"
-            maxLength={NAME_MAX}
-            value={f.nameHe}
-            required={f.nameEn.trim() === ''}
-            onChange={(e) => f.onHe(e.target.value)}
-            {...(f.shown?.heError ? { error: t(f.shown.heError) } : {})}
-          />
-        );
+        return <NameFields testIdPrefix="edit-names" only="he" value={f.names} onChange={f.onName} shown={f.shown} rule="oneOf" hint={false} />;
       case 'name-en':
-        return (
-          <>
-            <TextField
-              label={t('names.en')}
-              data-testid="edit-names-en"
-              dir="ltr"
-              autoComplete="off"
-              maxLength={NAME_MAX}
-              value={f.nameEn}
-              required={f.nameHe.trim() === ''}
-              onChange={(e) => f.onEn(e.target.value)}
-              {...(f.shown?.enError ? { error: t(f.shown.enError) } : {})}
-            />
-            {f.shown?.missing ? (
-              <p className="field-error" data-testid="names-missing" role="alert">
-                {t('names.oneRequired')}
-              </p>
-            ) : null}
-          </>
-        );
+        return <NameFields testIdPrefix="edit-names" only="en" value={f.names} onChange={f.onName} shown={f.shown} rule="oneOf" hint={false} />;
       case 'gender':
         return <GenderChips testIdPrefix="edit-details" gender={f.gender} onGender={f.onGender} />;
       case 'birth':

@@ -18,6 +18,7 @@ export * from './observances.js';
 export * from './localities.js';
 export * from './desktop.js';
 export * from './names.js';
+export * from './name-parts.js';
 export * from './details.js';
 export * from './devices.js';
 export * from './imports.js';

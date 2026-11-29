@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { StringKey } from '@omni/strings';
-import { checkNames, phoneForEditing, readPhoneField, todayLocal, type NameCheck } from '@omni/client-core';
+import { checkNameParts, inputOf, namePartsChanged, phoneForEditing, readPhoneField, todayLocal, type NamePartsCheck, type NamePartsInput, type PartKey } from '@omni/client-core';
 import { isBirthDate, isEmail, type Gender } from '@omni/client-core/details';
 import { isStartDate, type Locality, type Member, type StaffRow } from '@omni/api-contract';
 import { addressErrors, bodyOf, draftOf, sameAddress, withExactCity, type AddressDraft, type AddressErrors } from '../account/address';
@@ -19,18 +19,22 @@ export type NamesSubject = { kind: 'member'; member: Member } | { kind: 'staff';
 const idOf = (s: NamesSubject) => (s.kind === 'member' ? s.member.id : s.row.staff_id);
 const versionOf = (s: NamesSubject | null) => (s === null ? -1 : s.kind === 'member' ? s.member.version : s.row.version);
 const personOf = (s: NamesSubject | null): Partial<StaffRow & Member> => (s === null ? {} : s.kind === 'member' ? s.member : s.row) as Partial<StaffRow & Member>;
-type Values = { nameHe: string; nameEn: string; gender: Gender | null; birth: string; started: string; email: string; address: AddressDraft; phone: string };
+type Values = { names: NamePartsInput; gender: Gender | null; birth: string; started: string; email: string; address: AddressDraft; phone: string };
 /** The phone as the field shows it: the stored number in local form; a member has none. */
 const phoneText = (s: NamesSubject | null) => (s?.kind === 'staff' && s.row.phone_e164 ? phoneForEditing(s.row.phone_e164) : '');
 const PHONE_BAD: Failure = { kind: 'problem', code: 'PHONE_INVALID', problem: { status: 400, code: 'PHONE_INVALID', fieldErrors: [] } };
 const sameDraft = (a: AddressDraft, b: AddressDraft) => a.cityCode === b.cityCode && a.cityText === b.cityText && a.street === b.street && a.houseNumber === b.houseNumber;
+const PART_KEYS: readonly PartKey[] = ['firstHe', 'lastHe', 'firstEn', 'lastEn'];
+const sameNames = (a: NamePartsInput, b: NamePartsInput) => PART_KEYS.every((k) => a[k] === b[k]);
 const sameValues = (a: Values, b: Values) =>
-  a.nameHe === b.nameHe && a.nameEn === b.nameEn && a.gender === b.gender && a.birth === b.birth && a.started === b.started && a.email === b.email && a.phone === b.phone && sameDraft(a.address, b.address);
+  sameNames(a.names, b.names) && a.gender === b.gender && a.birth === b.birth && a.started === b.started && a.email === b.email && a.phone === b.phone && sameDraft(a.address, b.address);
 const GENDER_VALUES: readonly string[] = ['male', 'female', 'other', 'prefer_not_to_say'];
 const storedGender = (g: string | null | undefined): Gender | null => (g && GENDER_VALUES.includes(g) ? (g as Gender) : null);
 
+/** The four parts as the names call carries them (Q1, D542): always all four keys, an empty one as null. */
+type PartFields = { first_name_he: string | null; last_name_he: string | null; first_name_en: string | null; last_name_en: string | null };
 type Body = {
-  names: { name_he: string | null; name_en: string | null } | null;
+  names: PartFields | null;
   details: { gender: Gender | null; birth_date: string | null; started_on?: string; email?: string; home_address?: ReturnType<typeof bodyOf> } | null;
   /** The number change (S07, D513): sent last, through the recoveries route. `idChecked` is the answer to the question on Save. */
   phone: { e164: string; idChecked: boolean } | null;
@@ -57,10 +61,10 @@ export type PersonFormOptions = {
 };
 
 /**
- * The form of a person's details (L16, D467, S06): the Hebrew and English names, gender and birth date, for staff also the
- * start date and (for another person's card) the email and the home address. One validation and one save order for the
- * names window and the staff card. Both name fields start from the stored names; an emptied one is sent as null and an
- * unchanged name is not checked again, so a legacy name stays. One confirm sends the names first, when they changed, then
+ * The form of a person's details (L16, D467, S06): the names (a first and a last name in Hebrew and in English, Q1 D542), gender
+ * and birth date, for staff also the start date and (for another person's card) the email and the home address. One validation
+ * and one save order for the names window and the staff card. The four name fields start from the stored parts; an emptied one is
+ * sent as null and an unchanged part is not checked again, so a stored one-word name stays while its language is untouched. One confirm sends the names first, when they changed, then
  * the details with the version the names call answered; a part that did not change is not sent. The second call has its own
  * key, derived from the first, so a lost answer retries both under the same keys. After a VERSION_CONFLICT the page reads
  * the person again, the input stays and the next press sends the new version. Whenever the person is read again, a field the
@@ -74,8 +78,7 @@ export function usePersonForm({ branchId, role, subject, contact = false, canPho
   const initial = (s: NamesSubject | null) => {
     const p = personOf(s);
     return {
-      nameHe: p.name_he ?? '',
-      nameEn: p.name_en ?? '',
+      names: inputOf(p),
       gender: storedGender(p.gender),
       birth: p.birth_date ?? '',
       started: s?.kind === 'staff' ? (s.row.started_on ?? '') : '',
@@ -88,15 +91,14 @@ export function usePersonForm({ branchId, role, subject, contact = false, canPho
   // The value each field opened with, or was last moved to (the stored values at that time). The draft is compared with it to
   // tell a field the viewer typed from one they did not touch; "changed" below is measured against the person as last read.
   const [opened, setOpened] = useState(first);
-  const [nameHe, setNameHe] = useState(first.nameHe);
-  const [nameEn, setNameEn] = useState(first.nameEn);
+  const [names, setNames] = useState(first.names);
   const [gender, setGender] = useState<Gender | null>(first.gender);
   const [birth, setBirth] = useState(first.birth);
   // Staff only (D510). A row from an older server has no started_on: read as none.
   const [started, setStarted] = useState(first.started);
   const [startedPartial, setStartedPartial] = useState(false);
   const [startedError, setStartedError] = useState<StringKey | null>(null);
-  const [shown, setShown] = useState<NameCheck | null>(null);
+  const [shown, setShown] = useState<NamePartsCheck | null>(null);
   const [birthBad, setBirthBad] = useState(false);
   // A half-typed date reads '' but is not a cleared field: it is refused, never sent as null.
   const [birthPartial, setBirthPartial] = useState(false);
@@ -121,8 +123,10 @@ export function usePersonForm({ branchId, role, subject, contact = false, canPho
   // same rule. A half-typed date counts as typed. Adjusting state while rendering is React's way to derive state from a prop.
   const now = subject === null ? null : initial(subject);
   if (now !== null && !sameValues(opened, now)) {
-    if (nameHe === opened.nameHe) setNameHe(now.nameHe);
-    if (nameEn === opened.nameEn) setNameEn(now.nameEn);
+    // Each part on its own: one the viewer did not touch takes the stored value, one that was typed keeps its text.
+    if (PART_KEYS.some((k) => names[k] === opened.names[k] && names[k] !== now.names[k])) {
+      setNames((cur) => Object.fromEntries(PART_KEYS.map((k) => [k, cur[k] === opened.names[k] ? now.names[k] : cur[k]])) as NamePartsInput);
+    }
     if (gender === opened.gender) setGender(now.gender);
     if (birth === opened.birth && !birthPartial) setBirth(now.birth);
     if (started === opened.started && !startedPartial) setStarted(now.started);
@@ -186,8 +190,7 @@ export function usePersonForm({ branchId, role, subject, contact = false, canPho
     return last!;
   });
 
-  const storedNames = { he: person.name_he ?? null, en: person.name_en ?? null };
-  const namesChanged = nameHe.trim() !== (storedNames.he ?? '').trim() || nameEn.trim() !== (storedNames.en ?? '').trim();
+  const namesChanged = namePartsChanged(names, person);
   const birthValue = birth.trim() === '' ? null : birth.trim();
   const birthChanged = birthValue !== (person.birth_date ?? null);
   const startChanged = staff && started.trim() !== opened.started;
@@ -222,7 +225,7 @@ export function usePersonForm({ branchId, role, subject, contact = false, canPho
       }
       return;
     }
-    const check = checkNames({ he: nameHe, en: nameEn }, storedNames);
+    const check = checkNameParts(names, person, 'one');
     // Names are checked only when they changed, so a member registered without a name can still get a gender.
     setShown(namesChanged ? check : null);
     const bad = birthPartial || (birthChanged && birthValue !== null && !isBirthDate(birthValue, todayLocal().toString()));
@@ -268,7 +271,9 @@ export function usePersonForm({ branchId, role, subject, contact = false, canPho
       return;
     }
     const r = await submit({
-      names: namesChanged ? { name_he: check.name_he, name_en: check.name_en } : null,
+      names: namesChanged
+        ? { first_name_he: check.first_name_he, last_name_he: check.last_name_he, first_name_en: check.first_name_en, last_name_en: check.last_name_en }
+        : null,
       details: detailsChanged
         ? {
             gender,
@@ -291,8 +296,7 @@ export function usePersonForm({ branchId, role, subject, contact = false, canPho
   /** Starts the form again from `s` (the staff card's pencil): every field from the stored values, no error. */
   const restart = (s: NamesSubject) => {
     const v = initial(s);
-    setNameHe(v.nameHe);
-    setNameEn(v.nameEn);
+    setNames(v.names);
     setGender(v.gender);
     setBirth(v.birth);
     setStarted(v.started);
@@ -315,10 +319,8 @@ export function usePersonForm({ branchId, role, subject, contact = false, canPho
   };
 
   return {
-    nameHe,
-    nameEn,
-    onHe: (v: string) => (setNameHe(v), setShown(null)),
-    onEn: (v: string) => (setNameEn(v), setShown(null)),
+    names,
+    onName: (k: PartKey, v: string) => (setNames((cur) => ({ ...cur, [k]: v })), setShown(null)),
     shown,
     gender,
     onGender: setGender,

@@ -1,8 +1,8 @@
 /**
  * Member import template, version 1 (spec §1): its Members sheet has one `full_name` column. The reader refuses a version 1
  * file (`template_outdated`, `reader.ts`). Row 1 holds the Hebrew labels, row 2 the keys, data starts at row 3. The sheet
- * names, the Packages sheet and the other member columns defined here are what versions 2 and 3 build on (`template-v2.ts`,
- * and `template-v3.ts`, the only version the writer produces and the reader reads).
+ * names, the Packages sheet and the other member columns defined here are what versions 2 to 4 build on (`template-v2.ts`,
+ * `template-v3.ts`, and `template-v4.ts`, the only version the writer produces and the reader reads).
  */
 
 export const SHEET = { info: 'מידע', members: 'חברים', packages: 'חבילות' } as const;

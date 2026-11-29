@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GREETING_ICON, greetingKey, msToNextGreeting } from '../../../src/renderer/desk/greeting';
+import { GREETING_ICON, greetingKey, greetingName, msToNextGreeting } from '../../../src/renderer/desk/greeting';
 
 const at = (iso: string) => new Date(iso);
 const H = 3_600_000;
@@ -40,4 +40,14 @@ describe('msToNextGreeting', () => {
   it('from 23:30 is five and a half hours', () => expect(msToNextGreeting(at('2026-12-01T21:30:00.000Z'))).toBe(5.5 * H));
   it('from 03:00 is two hours', () => expect(msToNextGreeting(at('2026-12-01T01:00:00.000Z'))).toBe(2 * H));
   it('is strictly positive at a boundary', () => expect(msToNextGreeting(at('2026-07-01T02:00:00.000Z'))).toBe(7 * H));
+});
+
+describe('greetingName (Q1, D542)', () => {
+  it('greetingName is the staff first name or null', () => {
+    expect(greetingName({ staff_first_name: 'אנה מריה' })).toBe('אנה מריה');
+    expect(greetingName({ staff_first_name: '  Dana ' })).toBe('Dana');
+    expect(greetingName({})).toBeNull();
+    expect(greetingName({ staff_first_name: '   ' })).toBeNull();
+    expect(greetingName(undefined)).toBeNull();
+  });
 });

@@ -122,6 +122,10 @@ interface MemberOut {
   name: string | null;
   nameHe: string | null;
   nameEn: string | null;
+  firstNameHe: string | null;
+  lastNameHe: string | null;
+  firstNameEn: string | null;
+  lastNameEn: string | null;
   gender: Gender | null;
   birthDate: string | null;
   email: string | null;
@@ -165,6 +169,10 @@ function memberOut(m: IncludedMember): MemberOut {
     name: nameIn(m.nameHe, m.nameEn, 'he'),
     nameHe: m.nameHe,
     nameEn: m.nameEn,
+    firstNameHe: m.firstNameHe,
+    lastNameHe: m.lastNameHe,
+    firstNameEn: m.firstNameEn,
+    lastNameEn: m.lastNameEn,
     gender: m.gender,
     birthDate: m.birthDate,
     email: m.email,
@@ -188,6 +196,10 @@ function excludedMember(rowNumber: number, issues: string): MemberOut {
     name: null,
     nameHe: null,
     nameEn: null,
+    firstNameHe: null,
+    lastNameHe: null,
+    firstNameEn: null,
+    lastNameEn: null,
     gender: null,
     birthDate: null,
     email: null,
@@ -264,6 +276,7 @@ export async function writeValidation(tx: Tx, ctx: OperatorContext, batchId: str
     update app.import_rows r
        set state = x.state, issues = x.issues::jsonb, external_member_key = x.key, display_name = x.name,
            name_he = x.name_he, name_en = x.name_en,
+           first_name_he = x.fh, last_name_he = x.lh, first_name_en = x.fe, last_name_en = x.le,
            gender = x.gender, birth_date = x.birth_date::date, email = x.email,
            phone_e164 = x.phone, active = x.active::boolean, membership_expires_on = x.mexp::date,
            trainer_external_key = x.tkey, mapped_trainer_staff_id = x.tstaff::uuid,
@@ -277,6 +290,10 @@ export async function writeValidation(tx: Tx, ctx: OperatorContext, batchId: str
              ${text(tx, members.map((m) => m.name))}::text[],
              ${text(tx, members.map((m) => m.nameHe))}::text[],
              ${text(tx, members.map((m) => m.nameEn))}::text[],
+             ${text(tx, members.map((m) => m.firstNameHe))}::text[],
+             ${text(tx, members.map((m) => m.lastNameHe))}::text[],
+             ${text(tx, members.map((m) => m.firstNameEn))}::text[],
+             ${text(tx, members.map((m) => m.lastNameEn))}::text[],
              ${text(tx, members.map((m) => m.gender))}::text[],
              ${text(tx, members.map((m) => m.birthDate))}::text[],
              ${text(tx, members.map((m) => m.email))}::text[],
@@ -288,7 +305,8 @@ export async function writeValidation(tx: Tx, ctx: OperatorContext, batchId: str
              ${text(tx, members.map((m) => m.consultantKey))}::text[],
              ${text(tx, members.map((m) => m.consultantStaffId))}::text[],
              ${text(tx, members.map((m) => m.partnerKey))}::text[])
-           as x (rn, state, issues, key, name, name_he, name_en, gender, birth_date, email, phone, active, mexp, tkey, tstaff, ckey, cstaff, pkey)
+           as x (rn, state, issues, key, name, name_he, name_en, fh, lh, fe, le, gender, birth_date, email, phone, active, mexp,
+                 tkey, tstaff, ckey, cstaff, pkey)
      where r.batch_id = ${batchId}::uuid and r.row_number = x.rn`;
   if (mrows.count !== members.length) throw new Error('the staged member rows do not match the file');
 
@@ -389,6 +407,10 @@ export async function loadDigestInput(tx: Tx, batchId: string): Promise<DigestIn
       key: string;
       name_he: string | null;
       name_en: string | null;
+      first_name_he: string | null;
+      last_name_he: string | null;
+      first_name_en: string | null;
+      last_name_en: string | null;
       gender: Gender | null;
       birth_date: string | null;
       email: string | null;
@@ -402,7 +424,8 @@ export async function loadDigestInput(tx: Tx, batchId: string): Promise<DigestIn
       pkey: string | null;
     }[]
   >`
-    select row_number, external_member_key as key, name_he, name_en, gender,
+    select row_number, external_member_key as key, name_he, name_en,
+           first_name_he, last_name_he, first_name_en, last_name_en, gender,
            to_char(birth_date, 'YYYY-MM-DD') as birth_date, email, phone_e164 as phone, active,
            to_char(membership_expires_on, 'YYYY-MM-DD') as mexp, trainer_external_key as tkey,
            mapped_trainer_staff_id::text as tstaff, consultant_external_key as ckey,
@@ -415,6 +438,10 @@ export async function loadDigestInput(tx: Tx, batchId: string): Promise<DigestIn
     clientId: r.key,
     nameHe: r.name_he,
     nameEn: r.name_en,
+    firstNameHe: r.first_name_he,
+    lastNameHe: r.last_name_he,
+    firstNameEn: r.first_name_en,
+    lastNameEn: r.last_name_en,
     gender: r.gender,
     birthDate: r.birth_date,
     email: r.email,

@@ -9,7 +9,7 @@ import {
   gender,
   localDate,
   packageKind,
-  personNames,
+  personNameParts,
   phone,
   shekelsToAgorot,
   wholeNumber,
@@ -193,46 +193,58 @@ describe('shekelsToAgorot', () => {
   ])('%j', (cell, expected) => expect(shekelsToAgorot(cell)).toEqual(expected));
 });
 
-describe('personNames', () => {
-  const cells = (h: string | undefined, e: string | undefined) => ({
-    name_he: h === undefined ? blank : t(h),
-    name_en: e === undefined ? blank : t(e),
+describe('personNameParts (template v4, D544)', () => {
+  type Cell = string | CellRead | undefined;
+  const c = (v: Cell): CellRead => (v === undefined ? blank : typeof v === 'string' ? t(v) : v);
+  const cells = (fh: Cell, lh: Cell, fe: Cell, le: Cell) => ({
+    first_name_he: c(fh),
+    last_name_he: c(lh),
+    first_name_en: c(fe),
+    last_name_en: c(le),
   });
-  const names = (name_he: string | null, name_en: string | null) => ok({ name_he, name_en });
-  const codes = (...c: ('missing' | 'malformed' | 'invalid')[]) => ({ ok: false, codes: c });
+  const parts = (fh: string | null, lh: string | null, fe: string | null, le: string | null) =>
+    ok({ first_name_he: fh, last_name_he: lh, first_name_en: fe, last_name_en: le });
+  const codes = (...x: ('missing' | 'malformed' | 'invalid')[]) => ({ ok: false, codes: x });
 
-  it('ignores_a_full_name_cell', () => {
-    expect(personNames({ full_name: t('דנה'), name_he: blank, name_en: blank })).toEqual(codes('missing'));
-  });
-
-  it('takes_each_name_in_its_own_field', () => {
-    expect(personNames(cells('דנה לוי', undefined))).toEqual(names('דנה לוי', null));
-    expect(personNames(cells(undefined, 'Dana Levi'))).toEqual(names(null, 'Dana Levi'));
-    expect(personNames(cells('דנה לוי', 'Dana Levi'))).toEqual(names('דנה לוי', 'Dana Levi'));
-    expect(personNames(cells('ג׳ו כהן', "O'Brien-Smith"))).toEqual(names('ג׳ו כהן', "O'Brien-Smith"));
-  });
-
-  it('trims_and_treats_blank_text_as_empty', () => {
-    expect(personNames(cells('  דנה  ', undefined))).toEqual(names('דנה', null));
-    expect(personNames(cells('   ', 'Dana'))).toEqual(names(null, 'Dana'));
-    expect(personNames(cells(undefined, undefined))).toEqual(codes('missing'));
-    expect(personNames(cells('  ', ' '))).toEqual(codes('missing'));
-    expect(personNames({})).toEqual(codes('missing'));
+  it('v4_two_complete_languages', () => {
+    expect(personNameParts(cells('דנה', 'לוי', 'Dana', 'Levi'))).toEqual(parts('דנה', 'לוי', 'Dana', 'Levi'));
+    // a two-word first name and a compound last name stay whole in their cells
+    expect(personNameParts(cells('אנה מריה', 'כהן', undefined, undefined))).toEqual(parts('אנה מריה', 'כהן', null, null));
+    expect(personNameParts(cells(undefined, undefined, 'Joe', "O'Brien-Smith"))).toEqual(parts(null, null, 'Joe', "O'Brien-Smith"));
+    expect(personNameParts(cells('  דנה ', ' בן דוד ', '   ', undefined))).toEqual(parts('דנה', 'בן דוד', null, null));
   });
 
-  it('refuses_the_wrong_script_in_a_field', () => {
-    expect(personNames(cells('Dana', undefined))).toEqual(codes('invalid'));
-    expect(personNames(cells('דנה Levi', undefined))).toEqual(codes('invalid'));
-    expect(personNames(cells(undefined, 'דנה'))).toEqual(codes('invalid'));
-    expect(personNames(cells('1234', undefined))).toEqual(codes('invalid'));
-    expect(personNames(cells(undefined, 'دانا'))).toEqual(codes('invalid'));
-    expect(personNames(cells('דנה', 'דנה'))).toEqual(codes('invalid'));
+  it('v4_one_part_is_missing', () => {
+    // a language with any part needs both (D542)
+    expect(personNameParts(cells('דנה', undefined, undefined, undefined))).toEqual(codes('missing'));
+    expect(personNameParts(cells(undefined, 'לוי', 'Dana', 'Levi'))).toEqual(codes('missing'));
+    expect(personNameParts(cells('דנה', 'לוי', undefined, 'Levi'))).toEqual(codes('missing'));
+    // no language at all is missing too, and old full-name cells are not read
+    expect(personNameParts(cells(undefined, undefined, undefined, undefined))).toEqual(codes('missing'));
+    expect(personNameParts({ name_he: t('דנה לוי'), full_name: t('דנה לוי') })).toEqual(codes('missing'));
+    expect(personNameParts({})).toEqual(codes('missing'));
   });
 
-  it('refuses_a_name_over_120_characters_and_cells_that_are_not_text', () => {
-    expect(personNames(cells(undefined, 'a'.repeat(120)))).toEqual(names(null, 'a'.repeat(120)));
-    expect(personNames(cells(undefined, 'a'.repeat(121)))).toEqual(codes('invalid'));
-    expect(personNames({ name_he: n(5), name_en: blank })).toEqual(codes('malformed'));
-    expect(personNames({ name_he: n(5), name_en: t('דנה') })).toEqual(codes('malformed', 'invalid'));
+  it('v4_latin_in_hebrew_last_name_is_invalid', () => {
+    expect(personNameParts(cells('דנה', 'Levi', undefined, undefined))).toEqual(codes('invalid'));
+    expect(personNameParts(cells(undefined, undefined, 'Dana', 'לוי'))).toEqual(codes('invalid'));
+    expect(personNameParts(cells('1234', 'לוי', undefined, undefined))).toEqual(codes('invalid'));
+    expect(personNameParts(cells(undefined, undefined, 'دانا', 'Levi'))).toEqual(codes('invalid'));
+    // a missing part and a wrong script are both reported, once each
+    expect(personNameParts(cells('Dana', undefined, 'Dana', 'Levi'))).toEqual(codes('invalid', 'missing'));
+  });
+
+  it('v4_part_over_50_is_invalid', () => {
+    expect(personNameParts(cells(undefined, undefined, 'a'.repeat(50), 'b'.repeat(50)))).toEqual(
+      parts(null, null, 'a'.repeat(50), 'b'.repeat(50)),
+    );
+    expect(personNameParts(cells(undefined, undefined, 'a'.repeat(51), 'Levi'))).toEqual(codes('invalid'));
+    expect(personNameParts(cells('דנה', 'ל'.repeat(51), undefined, undefined))).toEqual(codes('invalid'));
+  });
+
+  it('v4_a_cell_that_is_not_text_is_malformed', () => {
+    expect(personNameParts(cells(n(5), 'לוי', undefined, undefined))).toEqual(codes('malformed'));
+    expect(personNameParts(cells(n(5), undefined, 'Dana', 'Levi'))).toEqual(codes('malformed'));
+    expect(personNameParts(cells({ kind: 'error' }, undefined, 'Dana', 'לוי'))).toEqual(codes('malformed', 'invalid'));
   });
 });

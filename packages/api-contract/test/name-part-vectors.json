@@ -1,0 +1,274 @@
+{
+  "split": [
+    { "in": "דנה בן דוד", "first": "דנה", "last": "בן דוד" },
+    { "in": "  Ben  ", "first": "Ben", "last": null },
+    { "in": "דנה  לוי", "first": "דנה", "last": "לוי" },
+    { "in": "Moshe כהן", "first": "Moshe", "last": "כהן" },
+    { "in": "", "first": null, "last": null },
+    { "in": "   ", "first": null, "last": null },
+    { "in": "Dana Levi", "first": "Dana", "last": "Levi" },
+    { "in": "אנה מריה כהן", "first": "אנה", "last": "מריה כהן" },
+    { "in": "ז'ק בן-דוד", "first": "ז'ק", "last": "בן-דוד" },
+    { "in": " Dana   Levi Cohen ", "first": "Dana", "last": "Levi Cohen" }
+  ],
+  "join": [
+    { "first": "דנה", "last": "בן דוד", "out": "דנה בן דוד" },
+    { "first": "אנה מריה", "last": "כהן", "out": "אנה מריה כהן" },
+    { "first": " Dana ", "last": " Levi ", "out": "Dana Levi" },
+    { "first": "Ben", "last": null, "out": "Ben" },
+    { "first": "Ben", "last": "  ", "out": "Ben" },
+    { "first": null, "last": "Levi", "out": null },
+    { "first": "  ", "last": "Levi", "out": null },
+    { "first": "", "last": "", "out": null },
+    { "first": null, "last": null, "out": null }
+  ],
+  "language": [
+    {
+      "lang": "he", "first": "דנה", "last": "לוי",
+      "expected": { "first": "דנה", "last": "לוי", "firstProblem": null, "lastProblem": null },
+      "why": "a Hebrew first and last name pass"
+    },
+    {
+      "lang": "en", "first": "Dana", "last": "Levi",
+      "expected": { "first": "Dana", "last": "Levi", "firstProblem": null, "lastProblem": null },
+      "why": "an English first and last name pass"
+    },
+    {
+      "lang": "he", "first": "אנה מריה", "last": "כהן",
+      "expected": { "first": "אנה מריה", "last": "כהן", "firstProblem": null, "lastProblem": null },
+      "why": "a two-word first name passes"
+    },
+    {
+      "lang": "he", "first": "  דנה  ", "last": " לוי ",
+      "expected": { "first": "דנה", "last": "לוי", "firstProblem": null, "lastProblem": null },
+      "why": "both parts are trimmed"
+    },
+    {
+      "lang": "he", "first": "דנה", "last": "",
+      "expected": { "first": "דנה", "last": null, "firstProblem": null, "lastProblem": "missing" },
+      "why": "a Hebrew first name alone needs the last name"
+    },
+    {
+      "lang": "he", "first": "", "last": "לוי",
+      "expected": { "first": null, "last": "לוי", "firstProblem": "missing", "lastProblem": null },
+      "why": "a Hebrew last name alone needs the first name"
+    },
+    {
+      "lang": "en", "first": "Dana", "last": "  ",
+      "expected": { "first": "Dana", "last": null, "firstProblem": null, "lastProblem": "missing" },
+      "why": "an English first name alone needs the last name"
+    },
+    {
+      "lang": "en", "first": "", "last": "Levi",
+      "expected": { "first": null, "last": "Levi", "firstProblem": "missing", "lastProblem": null },
+      "why": "an English last name alone needs the first name"
+    },
+    {
+      "lang": "he", "first": "", "last": "",
+      "expected": { "first": null, "last": null, "firstProblem": null, "lastProblem": null },
+      "why": "both parts empty is an absent language with no problem"
+    },
+    {
+      "lang": "en", "first": "   ", "last": " ",
+      "expected": { "first": null, "last": null, "firstProblem": null, "lastProblem": null },
+      "why": "both parts spaces only is an absent language"
+    },
+    {
+      "lang": "he", "first": "", "last": "", "stored": { "first": "דנה", "last": "לוי" },
+      "expected": { "first": null, "last": null, "firstProblem": null, "lastProblem": null },
+      "why": "clearing both parts of a stored language makes it absent"
+    },
+    {
+      "lang": "he", "first": "Dana", "last": "לוי",
+      "expected": { "first": "Dana", "last": "לוי", "firstProblem": "letters", "lastProblem": null },
+      "why": "Latin in the Hebrew first name fails the letters"
+    },
+    {
+      "lang": "he", "first": "דנה", "last": "Levi",
+      "expected": { "first": "דנה", "last": "Levi", "firstProblem": null, "lastProblem": "letters" },
+      "why": "Latin in the Hebrew last name fails the letters"
+    },
+    {
+      "lang": "en", "first": "דנה", "last": "Levi",
+      "expected": { "first": "דנה", "last": "Levi", "firstProblem": "letters", "lastProblem": null },
+      "why": "Hebrew in the English first name fails the letters"
+    },
+    {
+      "lang": "en", "first": "Dana", "last": "לוי",
+      "expected": { "first": "Dana", "last": "לוי", "firstProblem": null, "lastProblem": "letters" },
+      "why": "Hebrew in the English last name fails the letters"
+    },
+    {
+      "lang": "he", "first": "1234", "last": "לוי",
+      "expected": { "first": "1234", "last": "לוי", "firstProblem": "letters", "lastProblem": null },
+      "why": "digits alone fail the letters"
+    },
+    {
+      "lang": "he", "first": "Moshe", "last": "כהן", "stored": { "first": "Moshe", "last": "כהן" },
+      "expected": { "first": "Moshe", "last": "כהן", "firstProblem": null, "lastProblem": null },
+      "why": "an unchanged stored Latin first name in Hebrew is not checked again"
+    },
+    {
+      "lang": "he", "first": "Moshe", "last": "כהן", "stored": { "first": "Moshe", "last": "לוי" },
+      "expected": { "first": "Moshe", "last": "כהן", "firstProblem": null, "lastProblem": null },
+      "why": "changing only the last part keeps the unchanged stored first part unchecked"
+    },
+    {
+      "lang": "he", "first": "Moshe", "last": "כהן",
+      "expected": { "first": "Moshe", "last": "כהן", "firstProblem": "letters", "lastProblem": null },
+      "why": "the same Latin first name with nothing stored fails the letters"
+    },
+    {
+      "lang": "he", "first": "דנה", "last": "", "stored": { "first": "דנה", "last": null },
+      "expected": { "first": "דנה", "last": null, "firstProblem": null, "lastProblem": null },
+      "why": "a stored one-word name with an empty last passes while untouched"
+    },
+    {
+      "lang": "he", "first": " דנה ", "last": " ", "stored": { "first": "דנה", "last": null },
+      "expected": { "first": "דנה", "last": null, "firstProblem": null, "lastProblem": null },
+      "why": "a stored one-word name passes after trimming"
+    },
+    {
+      "lang": "he", "first": "דנית", "last": "", "stored": { "first": "דנה", "last": null },
+      "expected": { "first": "דנית", "last": null, "firstProblem": null, "lastProblem": "missing" },
+      "why": "a changed first name of a stored one-word name needs the last name"
+    },
+    {
+      "lang": "he", "first": "דנה", "last": "לוי", "stored": { "first": "דנה", "last": null },
+      "expected": { "first": "דנה", "last": "לוי", "firstProblem": null, "lastProblem": null },
+      "why": "adding the last name to a stored one-word name passes"
+    },
+    {
+      "lang": "he", "first": "דנה", "last": "", "stored": { "first": "דנה", "last": "לוי" },
+      "expected": { "first": "דנה", "last": null, "firstProblem": null, "lastProblem": "missing" },
+      "why": "clearing the stored last name of a two-part name is missing"
+    },
+    {
+      "lang": "en", "first": "Dana", "last": "", "stored": { "first": "Dana", "last": null },
+      "expected": { "first": "Dana", "last": null, "firstProblem": null, "lastProblem": null },
+      "why": "a stored one-word English name passes while untouched"
+    },
+    {
+      "lang": "he", "first": "אבגדהוזחטיאבגדהוזחטיאבגדהוזחטיאבגדהוזחטיאבגדהוזחטיא", "last": "לוי",
+      "expected": { "first": "אבגדהוזחטיאבגדהוזחטיאבגדהוזחטיאבגדהוזחטיאבגדהוזחטיא", "last": "לוי", "firstProblem": "too_long", "lastProblem": null },
+      "why": "a 51-character Hebrew first name is too long"
+    },
+    {
+      "lang": "he", "first": "אבגדהוזחטיאבגדהוזחטיאבגדהוזחטיאבגדהוזחטיאבגדהוזחטי", "last": "לוי",
+      "expected": { "first": "אבגדהוזחטיאבגדהוזחטיאבגדהוזחטיאבגדהוזחטיאבגדהוזחטי", "last": "לוי", "firstProblem": null, "lastProblem": null },
+      "why": "a 50-character Hebrew first name passes"
+    },
+    {
+      "lang": "en", "first": "Dana", "last": "AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghijk",
+      "expected": { "first": "Dana", "last": "AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghijk", "firstProblem": null, "lastProblem": "too_long" },
+      "why": "a 51-character English last name is too long"
+    },
+    {
+      "lang": "en", "first": "Dana", "last": "AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghij",
+      "expected": { "first": "Dana", "last": "AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghij", "firstProblem": null, "lastProblem": null },
+      "why": "a 50-character English last name passes"
+    },
+    {
+      "lang": "he", "first": "AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghijk", "last": "לוי",
+      "expected": { "first": "AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghijk", "last": "לוי", "firstProblem": "too_long", "lastProblem": null },
+      "why": "too long is reported before the letters"
+    },
+    {
+      "lang": "he", "first": "ז'ק", "last": "בן-דוד",
+      "expected": { "first": "ז'ק", "last": "בן-דוד", "firstProblem": null, "lastProblem": null },
+      "why": "a geresh and a hyphen pass in Hebrew"
+    },
+    {
+      "lang": "en", "first": "O'Neil", "last": "Smith-Jones",
+      "expected": { "first": "O'Neil", "last": "Smith-Jones", "firstProblem": null, "lastProblem": null },
+      "why": "an apostrophe and a hyphen pass in English"
+    }
+  ],
+  "person": [
+    {
+      "need": "both",
+      "he": { "first": "דנה", "last": "לוי" }, "en": { "first": "Dana", "last": "Levi" },
+      "expected": { "noLanguage": false, "ok": true },
+      "why": "both languages filled meets need both"
+    },
+    {
+      "need": "both",
+      "he": { "first": "דנה", "last": "לוי" }, "en": { "first": "", "last": "" },
+      "expected": {
+        "noLanguage": false, "ok": false,
+        "en": { "first": null, "last": null, "firstProblem": "missing", "lastProblem": "missing" }
+      },
+      "why": "need both with English absent makes both English parts missing"
+    },
+    {
+      "need": "both",
+      "he": { "first": "", "last": "" }, "en": { "first": "Dana", "last": "Levi" },
+      "expected": {
+        "noLanguage": false, "ok": false,
+        "he": { "first": null, "last": null, "firstProblem": "missing", "lastProblem": "missing" }
+      },
+      "why": "need both with Hebrew absent makes both Hebrew parts missing"
+    },
+    {
+      "need": "one",
+      "he": { "first": "", "last": "" }, "en": { "first": " ", "last": "" },
+      "expected": { "noLanguage": true, "ok": false },
+      "why": "need one with both languages absent is no language"
+    },
+    {
+      "need": "one",
+      "he": { "first": "דנה", "last": "לוי" }, "en": { "first": "", "last": "" },
+      "expected": { "noLanguage": false, "ok": true },
+      "why": "need one with only Hebrew passes"
+    },
+    {
+      "need": "one",
+      "he": { "first": "", "last": "" }, "en": { "first": "Dana", "last": "Levi" },
+      "expected": { "noLanguage": false, "ok": true },
+      "why": "need one with only English passes"
+    },
+    {
+      "need": "one",
+      "he": { "first": "דנה", "last": "" }, "en": { "first": "", "last": "" },
+      "expected": {
+        "noLanguage": false, "ok": false,
+        "he": { "first": "דנה", "last": null, "firstProblem": null, "lastProblem": "missing" }
+      },
+      "why": "need one with a Hebrew first name alone needs its last name"
+    },
+    {
+      "need": "one",
+      "he": { "first": "", "last": "לוי" }, "en": { "first": "", "last": "" },
+      "expected": {
+        "noLanguage": false, "ok": false,
+        "he": { "first": null, "last": "לוי", "firstProblem": "missing", "lastProblem": null }
+      },
+      "why": "a last name alone is a started language that needs its first name, not a missing language"
+    },
+    {
+      "need": "none",
+      "he": { "first": "", "last": "" }, "en": { "first": "", "last": "" },
+      "expected": { "noLanguage": false, "ok": true },
+      "why": "need none with both languages absent passes"
+    },
+    {
+      "need": "none",
+      "he": { "first": "", "last": "" }, "en": { "first": "Dana", "last": "" },
+      "expected": { "noLanguage": false, "ok": false },
+      "why": "need none still needs both parts of a language that has one"
+    },
+    {
+      "need": "both",
+      "he": { "first": "דנה", "last": "" }, "en": { "first": "Dana", "last": "Levi" },
+      "stored": { "he": { "first": "דנה", "last": null }, "en": { "first": "Dana", "last": "Levi" } },
+      "expected": { "noLanguage": false, "ok": true },
+      "why": "a stored one-word Hebrew name does not block saving the English name"
+    },
+    {
+      "need": "one",
+      "he": { "first": "Dana", "last": "לוי" }, "en": { "first": "", "last": "" },
+      "expected": { "noLanguage": false, "ok": false },
+      "why": "a letters problem fails the person"
+    }
+  ]
+}

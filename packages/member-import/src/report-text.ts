@@ -71,7 +71,9 @@ export const genderWord = (g: Gender): string => GENDER_WORDS[GENDERS.indexOf(g)
 
 export const FIELD_LABELS: Record<ImportIssueField, string> = {
   external_member_key: member('client_id'),
-  display_name: member('full_name'),
+  // Every name problem has this one field; since template version 4 (D544) the names are four part columns, so the label
+  // names the parts rather than the version 1 "full name" column.
+  display_name: 'שם פרטי ושם משפחה',
   gender: memberV3('gender'),
   birth_date: memberV3('birth_date'),
   email: memberV3('email'),

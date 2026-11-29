@@ -96,45 +96,6 @@ class RequiredMarkTest {
         rule.onAllNodes(hasContentDescription("Label, שדה חובה", substring = true), useUnmergedTree = true).assertCountEquals(1)
     }
 
-    private fun names(rule: NameRule, he: String, en: String, heEnabled: Boolean = true) = this.rule.setOmni {
-        NameFields("n", he, en, null, null, false, {}, {}, heEnabled = heEnabled, rule = rule)
-    }
-
-    @Test fun `one of two stars both while both are blank`() {
-        names(NameRule.OneOf, "", "")
-        rule.onNodeWithTag("n-he", useUnmergedTree = true).assertStarred()
-        rule.onNodeWithTag("n-en", useUnmergedTree = true).assertStarred()
-    }
-
-    @Test fun `one of two with Hebrew filled stars the Hebrew field only, as the spec says`() {
-        names(NameRule.OneOf, "דנה", "")
-        rule.onNodeWithTag("n-he", useUnmergedTree = true).assertStarred()
-        rule.onNodeWithTag("n-en", useUnmergedTree = true).assertNotStarred()
-    }
-
-    @Test fun `both stars each field even when filled, a disabled one never`() {
-        names(NameRule.Both, "דנה", "Dana", heEnabled = false)
-        rule.onNodeWithTag("n-he", useUnmergedTree = true).assertNotStarred()
-        rule.onNodeWithTag("n-en", useUnmergedTree = true).assertStarred()
-    }
-
-    @Test fun `none stars nothing`() {
-        names(NameRule.None, "", "")
-        rule.onNodeWithTag("n-he", useUnmergedTree = true).assertNotStarred()
-        rule.onNodeWithTag("n-en", useUnmergedTree = true).assertNotStarred()
-    }
-
-    @Test fun `typing in one name removes the other star and clearing it brings it back`() {
-        rule.setOmni {
-            var he by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
-            NameFields("n", he, "", null, null, false, { he = it }, {}, rule = NameRule.OneOf)
-        }
-        rule.onNodeWithTag("n-en", useUnmergedTree = true).assertStarred()
-        rule.onNodeWithTag("n-he").performTextInput("דנה")
-        rule.onNodeWithTag("n-en", useUnmergedTree = true).assertNotStarred()
-        rule.onNodeWithTag("n-he", useUnmergedTree = true).assertStarred()
-    }
-
     @Test fun `a required birth date is starred and a locked one is not`() {
         rule.setOmni {
             BirthDateField("", {}, "Birth", modifier = Modifier.testTag("b1"), required = true)

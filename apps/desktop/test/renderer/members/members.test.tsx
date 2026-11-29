@@ -302,7 +302,8 @@ describe('member administration in the list', () => {
     });
     await flush();
     await click(must(host.querySelector('[data-testid="members-register"]'), 'Register button'));
-    await typeInto(host.querySelector('[data-testid="register-name-en"]'), 'New Person');
+    await typeInto(host.querySelector('[data-testid="register-name-first-en"]'), 'New');
+    await typeInto(host.querySelector('[data-testid="register-name-last-en"]'), 'Person');
     await typeInto(host.querySelector('[data-testid="register-phone"]'), '0521234567');
     await typeInto(host.querySelector('[data-testid="register-client"]'), '12345');
     await click(host.querySelector('[data-testid="register-continue"]'));
@@ -322,7 +323,8 @@ describe('member administration in the list', () => {
     });
     await flush();
     await click(must(host.querySelector('[data-testid="members-register"]'), 'Register button'));
-    await typeInto(host.querySelector('[data-testid="register-name-en"]'), 'New Person');
+    await typeInto(host.querySelector('[data-testid="register-name-first-en"]'), 'New');
+    await typeInto(host.querySelector('[data-testid="register-name-last-en"]'), 'Person');
     await typeInto(host.querySelector('[data-testid="register-phone"]'), '0501234567');
     await typeInto(host.querySelector('[data-testid="register-client"]'), '12345');
     await click(host.querySelector('[data-testid="register-continue"]'));
@@ -333,11 +335,11 @@ describe('member administration in the list', () => {
     await flush();
     expect(host.querySelector('[data-testid="register-dialog"]')).toBeNull();
     await click(must(host.querySelector('[data-testid="members-register"]'), 'Register button'));
-    await typeInto(host.querySelector('[data-testid="register-name-en"]'), 'Someone Else');
+    await typeInto(host.querySelector('[data-testid="register-name-first-en"]'), 'Someone');
     await act(async () => answer({ ok: true, data: { data: [dana], next_cursor: null } }));
     await flush();
     expect(host.querySelector('[data-testid="member-pane"]')).toBeNull();
-    expect((host.querySelector('[data-testid="register-name-en"]') as HTMLInputElement | null)?.value).toBe('Someone Else');
+    expect((host.querySelector('[data-testid="register-name-first-en"]') as HTMLInputElement | null)?.value).toBe('Someone');
   });
 
   it('the list reads again after an activity write', async () => {

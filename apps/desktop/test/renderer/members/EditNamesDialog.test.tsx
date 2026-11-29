@@ -23,6 +23,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A member with a Hebrew and an English name in two parts (Q1). */
+const PAIR = { name_he: 'דנה לוי', name_en: 'Dana Levi', first_name_he: 'דנה', last_name_he: 'לוי', first_name_en: 'Dana', last_name_en: 'Levi' };
 const problem = (code: string, status = 409) => ({ ok: false, problem: { status, code, fieldErrors: [] } });
 const id = (host: ParentNode, tid: string) => host.querySelector<HTMLElement>(`[data-testid="${tid}"]`);
 const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.calls.filter((c) => c[0] === method);
@@ -52,92 +54,145 @@ function mountMember(role: 'manager' | 'trainer', over: Partial<Member> = {}, ha
 
 describe('the names dialog on the member page', () => {
   it('saves the English name beside a mixed-script Hebrew name', async () => {
-    const { host, call } = mountMember('manager', { name_he: 'דנה Cohen', display_name: 'דנה Cohen' } as Partial<Member>, {
+    const { host, call } = mountMember('manager', { name_he: 'דנה Cohen', first_name_he: 'דנה', last_name_he: 'Cohen', display_name: 'דנה Cohen' } as Partial<Member>, {
       updateMemberNames: () => member({ id: 'M1', version: 4 }),
     });
     await flush();
     await click(id(host, 'member-edit-names'));
     await flush();
-    expect((id(dlg(host), 'edit-names-he') as HTMLInputElement).value).toBe('דנה Cohen');
-    await typeInto(id(dlg(host), 'edit-names-en'), 'Dana');
+    expect((id(dlg(host), 'edit-names-first-he') as HTMLInputElement).value).toBe('דנה');
+    expect((id(dlg(host), 'edit-names-last-he') as HTMLInputElement).value).toBe('Cohen');
+    await typeInto(id(dlg(host), 'edit-names-first-en'), 'Dana');
+    await typeInto(id(dlg(host), 'edit-names-last-en'), 'Cohen');
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
     const sent = calls(call, 'updateMemberNames')[0]!;
-    expect(sent.slice(1, 4)).toEqual(['b1', 'M1', { name_he: 'דנה Cohen', name_en: 'Dana', expected_member_version: 3 }]);
+    expect(sent.slice(1, 4)).toEqual([
+      'b1',
+      'M1',
+      { first_name_he: 'דנה', last_name_he: 'Cohen', first_name_en: 'Dana', last_name_en: 'Cohen', expected_member_version: 3 },
+    ]);
   });
 
-  it('stars both names while empty, drops the star on the other once one is typed, and not the gender or birth date (D503)', async () => {
+  it('saves the English name beside a one-word Hebrew name', async () => {
+    const { host, call } = mountMember('manager', { name_he: 'דנה', first_name_he: 'דנה', display_name: 'דנה' } as Partial<Member>, {
+      updateMemberNames: () => member({ id: 'M1', version: 4 }),
+    });
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    await typeInto(id(dlg(host), 'edit-names-first-en'), 'Dana');
+    await typeInto(id(dlg(host), 'edit-names-last-en'), 'Levi');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(calls(call, 'updateMemberNames')[0]![3]).toEqual({
+      first_name_he: 'דנה',
+      last_name_he: null,
+      first_name_en: 'Dana',
+      last_name_en: 'Levi',
+      expected_member_version: 3,
+    });
+  });
+
+  it('editing the one-word Hebrew name asks for its last name', async () => {
+    const { host, call } = mountMember('manager', { name_he: 'דנה', first_name_he: 'דנה', display_name: 'דנה' } as Partial<Member>, {
+      updateMemberNames: () => member({ id: 'M1', version: 4 }),
+    });
+    await flush();
+    await click(id(host, 'member-edit-names'));
+    await flush();
+    // the empty last name of the stored one-word name is starred before anything is typed
+    expectStarred(id(dlg(host), 'edit-names-last-he'));
+    await typeInto(id(dlg(host), 'edit-names-first-he'), 'דני');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(calls(call, 'updateMemberNames')).toHaveLength(0);
+    expect(id(dlg(host), 'edit-names-last-he')!.closest('.field')!.textContent).toContain('Enter a last name.');
+    await typeInto(id(dlg(host), 'edit-names-last-he'), 'לוי');
+    await click(id(dlg(host), 'edit-names-confirm'));
+    await flush();
+    expect(calls(call, 'updateMemberNames')[0]![3]).toMatchObject({ first_name_he: 'דני', last_name_he: 'לוי', first_name_en: null, last_name_en: null });
+  });
+
+  it('stars all four parts while empty, drops the stars of the other language once one is typed, and not the gender or birth date (D503)', async () => {
     const { host } = mountMember('manager');
     await flush();
     await click(id(host, 'member-edit-names'));
     await flush();
     const d = dlg(host);
-    await typeInto(id(d, 'edit-names-he'), '');
-    await typeInto(id(d, 'edit-names-en'), '');
-    expectStarred(id(d, 'edit-names-he'));
-    expectStarred(id(d, 'edit-names-en'));
-    await typeInto(id(d, 'edit-names-he'), 'דנה');
-    expectStarred(id(d, 'edit-names-he'));
-    expectNotStarred(id(d, 'edit-names-en'));
-    await typeInto(id(d, 'edit-names-he'), '');
-    expectStarred(id(d, 'edit-names-en'));
+    const part = (p: string) => id(d, `edit-names-${p}`);
+    for (const p of ['first-he', 'last-he', 'first-en', 'last-en']) expectStarred(part(p));
+    await typeInto(part('first-he'), 'דנה');
+    expectStarred(part('first-he'));
+    expectStarred(part('last-he'));
+    expectNotStarred(part('first-en'));
+    expectNotStarred(part('last-en'));
+    await typeInto(part('first-he'), '');
+    expectStarred(part('first-en'));
+    expectStarred(part('last-en'));
     expectNotStarred(id(d, 'edit-details-birth-date'));
     expect(d.querySelector('.appt-lead .field-required')).toBeNull();
   });
 
   it('sends null for a cleared field and refuses both empty', async () => {
-    const { host, call } = mountMember('manager', { name_he: 'דנה', name_en: 'Dana' } as Partial<Member>, {
+    const { host, call } = mountMember('manager', { ...PAIR } as Partial<Member>, {
       updateMemberNames: () => member({ id: 'M1', version: 4 }),
     });
     await flush();
     await click(id(host, 'member-edit-names'));
     await flush();
-    await typeInto(id(dlg(host), 'edit-names-he'), '');
-    await typeInto(id(dlg(host), 'edit-names-en'), '');
+    for (const p of ['first-he', 'last-he', 'first-en', 'last-en']) await typeInto(id(dlg(host), `edit-names-${p}`), '');
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
     expect(calls(call, 'updateMemberNames')).toHaveLength(0);
     expect(id(dlg(host), 'names-missing')).not.toBeNull();
-    await typeInto(id(dlg(host), 'edit-names-en'), 'Dana');
+    await typeInto(id(dlg(host), 'edit-names-first-en'), 'Dana');
+    await typeInto(id(dlg(host), 'edit-names-last-en'), 'Levi');
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
-    expect(calls(call, 'updateMemberNames')[0]![3]).toEqual({ name_he: null, name_en: 'Dana', expected_member_version: 3 });
+    expect(calls(call, 'updateMemberNames')[0]![3]).toEqual({
+      first_name_he: null,
+      last_name_he: null,
+      first_name_en: 'Dana',
+      last_name_en: 'Levi',
+      expected_member_version: 3,
+    });
   });
 
   it('a version conflict reads the member again and the next press sends the new version', async () => {
     let n = 0;
-    const { host, call, setLive } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>, {
+    const { host, call, setLive } = mountMember('manager', { ...PAIR } as Partial<Member>, {
       updateMemberNames: () => (n++ === 0 ? problem('VERSION_CONFLICT') : member({ id: 'M1', version: 8 })),
     });
     await flush();
     await click(id(host, 'member-edit-names'));
     await flush();
-    await typeInto(id(dlg(host), 'edit-names-en'), 'Danny');
+    await typeInto(id(dlg(host), 'edit-names-first-en'), 'Danny');
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
     setLive({ version: 7 });
-    expect((id(dlg(host), 'edit-names-en') as HTMLInputElement).value).toBe('Danny');
+    expect((id(dlg(host), 'edit-names-first-en') as HTMLInputElement).value).toBe('Danny');
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
     const sent = calls(call, 'updateMemberNames');
-    expect(sent[sent.length - 1]![3]).toMatchObject({ name_en: 'Danny', expected_member_version: 7 });
+    expect(sent[sent.length - 1]![3]).toMatchObject({ first_name_en: 'Danny', last_name_en: 'Levi', expected_member_version: 7 });
   });
 
   it('after the member is read again with another English name, an untouched English name is not sent back as the old one', async () => {
     let n = 0;
-    const { host, call, setLive } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>, {
+    const { host, call, setLive } = mountMember('manager', { ...PAIR } as Partial<Member>, {
       updateMemberDetails: () => (n++ === 0 ? problem('VERSION_CONFLICT') : member({ id: 'M1', version: 8 })),
     });
     await flush();
     await click(id(host, 'member-edit-names'));
     await flush();
-    setLive({ name_en: 'Danny', version: 7 } as Partial<Member>);
+    setLive({ name_en: 'Danny Levi', first_name_en: 'Danny', version: 7 } as Partial<Member>);
     await click(id(dlg(host), 'edit-details-gender-female'));
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
-    expect((id(dlg(host), 'edit-names-en') as HTMLInputElement).value).toBe('Danny');
+    expect((id(dlg(host), 'edit-names-first-en') as HTMLInputElement).value).toBe('Danny');
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
     expect(calls(call, 'updateMemberNames')).toHaveLength(0);
@@ -145,11 +200,11 @@ describe('the names dialog on the member page', () => {
   });
 
   it('shows NAME_INVALID in the dialog', async () => {
-    const { host } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>, { updateMemberNames: () => problem('NAME_INVALID', 400) });
+    const { host } = mountMember('manager', { ...PAIR } as Partial<Member>, { updateMemberNames: () => problem('NAME_INVALID', 400) });
     await flush();
     await click(id(host, 'member-edit-names'));
     await flush();
-    await typeInto(id(dlg(host), 'edit-names-en'), 'Danny');
+    await typeInto(id(dlg(host), 'edit-names-first-en'), 'Danny');
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
     expect(dlg(host).textContent).toContain('The name is not valid.');
@@ -193,20 +248,20 @@ describe('the details dialog on the member page (D467)', () => {
 
   it('edit details dialog sends names then details with one expected_version chain', async () => {
     const order: string[] = [];
-    const { host, call } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>, {
+    const { host, call } = mountMember('manager', { ...PAIR } as Partial<Member>, {
       updateMemberNames: () => (order.push('names'), member({ id: 'M1', version: 4 })),
       updateMemberDetails: () => (order.push('details'), member({ id: 'M1', version: 5 })),
     });
     await flush();
     await click(id(host, 'member-edit-names'));
     await flush();
-    await typeInto(id(dlg(host), 'edit-names-en'), 'Danny');
+    await typeInto(id(dlg(host), 'edit-names-first-en'), 'Danny');
     await click(id(dlg(host), 'edit-details-gender-female'));
     await typeInto(id(dlg(host), 'edit-details-birth-date'), '2000-06-15');
     await click(id(dlg(host), 'edit-names-confirm'));
     await flush();
     expect(order).toEqual(['names', 'details']);
-    expect(calls(call, 'updateMemberNames')[0]!.slice(1, 4)).toEqual(['b1', 'M1', { name_he: null, name_en: 'Danny', expected_member_version: 3 }]);
+    expect(calls(call, 'updateMemberNames')[0]!.slice(1, 4)).toEqual(['b1', 'M1', { first_name_he: 'דנה', last_name_he: 'לוי', first_name_en: 'Danny', last_name_en: 'Levi', expected_member_version: 3 }]);
     expect(calls(call, 'updateMemberDetails')[0]!.slice(1, 4)).toEqual(['b1', 'M1', { gender: 'female', birth_date: '2000-06-15', expected_version: 4 }]);
     const keys = [calls(call, 'updateMemberNames')[0]!, calls(call, 'updateMemberDetails')[0]!].map((c) => (c[c.length - 1] as { idempotencyKey: string }).idempotencyKey);
     expect(keys[0]).not.toBe(keys[1]);
@@ -262,11 +317,11 @@ describe('the details dialog on the member page (D467)', () => {
   });
 
   it('the edit dialog keeps the names hint (an edit still needs one name)', async () => {
-    const { host } = mountMember('manager', { name_en: 'Dana' } as Partial<Member>);
+    const { host } = mountMember('manager', { ...PAIR } as Partial<Member>);
     await flush();
     await click(id(host, 'member-edit-names'));
     await flush();
-    expect(dlg(host).textContent).toContain('Fill in at least one of the two.');
+    expect(dlg(host).textContent).toContain('Fill in a first and last name in at least one language.');
   });
 });
 
@@ -276,7 +331,7 @@ describe('the names dialog on a staff row', () => {
 
   it('staff row edit sends expected_version', async () => {
     const call = installApi({
-      staffList: () => ({ staff: [row('s2', 'Dana Coach', ['trainer'], { version: 5, name_he: 'דנה' }), row('s1', 'Mia Boss', ['manager'])] }),
+      staffList: () => ({ staff: [row('s2', 'Dana Coach', ['trainer'], { version: 5, name_he: 'דנה כהן', first_name_he: 'דנה', last_name_he: 'כהן' }), row('s1', 'Mia Boss', ['manager'])] }),
       updateStaffNames: () => row('s2', 'Dana Coach', ['trainer'], { version: 6 }),
     });
     const host = render(
@@ -292,16 +347,21 @@ describe('the names dialog on a staff row', () => {
     expect(host.querySelectorAll('[data-testid="staff-edit"]')).toHaveLength(1);
     await click(id(host, 'staff-edit'));
     await flush();
-    await typeInto(id(pan(host), 'edit-names-en'), 'Dana');
+    await typeInto(id(pan(host), 'edit-names-first-en'), 'Dana');
+    await typeInto(id(pan(host), 'edit-names-last-en'), 'Coach');
     await click(id(pan(host), 'staff-save'));
     await flush();
-    expect(calls(call, 'updateStaffNames')[0]!.slice(1, 4)).toEqual(['b1', 's2', { name_he: 'דנה', name_en: 'Dana', expected_version: 5 }]);
+    expect(calls(call, 'updateStaffNames')[0]!.slice(1, 4)).toEqual([
+      'b1',
+      's2',
+      { first_name_he: 'דנה', last_name_he: 'כהן', first_name_en: 'Dana', last_name_en: 'Coach', expected_version: 5 },
+    ]);
   });
 });
 
 describe('the staff edit form (D467)', () => {
   const srow = (over: Partial<StaffRow> = {}): StaffRow =>
-    ({ staff_id: 's2', staff_number: 1, display_name: 'Dana Coach', phone_e164: '+972501110000', state: 'active', roles: ['trainer'], version: 5, name_he: 'דנה', ...over }) as StaffRow;
+    ({ staff_id: 's2', staff_number: 1, display_name: 'Dana Coach', phone_e164: '+972501110000', state: 'active', roles: ['trainer'], version: 5, name_he: 'דנה כהן', first_name_he: 'דנה', last_name_he: 'כהן', ...over }) as StaffRow;
   const open = async (handlers: Record<string, Handler>, over: Partial<StaffRow> = {}) => {
     const call = installApi({ staffList: () => ({ staff: [srow(over), srow({ staff_id: 's1', roles: ['manager'], display_name: 'Mia Boss' })] }), ...handlers });
     const host = render(
@@ -339,11 +399,12 @@ describe('the staff edit form (D467)', () => {
 
   it('names then details chain the staff row version', async () => {
     const { host, call } = await open({ updateStaffNames: () => srow({ version: 6 }), updateStaffDetails: () => srow({ version: 7 }) });
-    await typeInto(id(pan(host), 'edit-names-en'), 'Dana');
+    await typeInto(id(pan(host), 'edit-names-first-en'), 'Dana');
+    await typeInto(id(pan(host), 'edit-names-last-en'), 'Coach');
     await click(id(pan(host), 'edit-details-gender-male'));
     await click(id(pan(host), 'staff-save'));
     await flush();
-    expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ name_he: 'דנה', name_en: 'Dana', expected_version: 5 });
+    expect(calls(call, 'updateStaffNames')[0]![3]).toEqual({ first_name_he: 'דנה', last_name_he: 'כהן', first_name_en: 'Dana', last_name_en: 'Coach', expected_version: 5 });
     expect(calls(call, 'updateStaffDetails')[0]![3]).toEqual({ gender: 'male', birth_date: null, expected_version: 6 });
   });
 

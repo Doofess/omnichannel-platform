@@ -58,8 +58,8 @@ class MonthGridTest {
     private val selected = LocalDate.of(2026, 10, 14)
 
     private fun at(day: String, utcHour: Int, minute: Int = 0) = "${day}T%02d:%02d:00.000Z".format(utcHour, minute)
-    private fun appt(id: String, day: String, utcHour: Int, status: String = "confirmed", member: String = "Dana", partnerMemberId: String? = null) =
-        appointment(id, startsAt = at(day, utcHour), endsAt = at(day, utcHour + 1), status = status, member = member, partnerMemberId = partnerMemberId)
+    private fun appt(id: String, day: String, utcHour: Int, status: String = "confirmed", member: String = "Dana", partnerMemberId: String? = null, first: String? = member.substringBefore(' ').ifEmpty { null }) =
+        appointment(id, startsAt = at(day, utcHour), endsAt = at(day, utcHour + 1), status = status, member = member, memberFirst = first, partnerMemberId = partnerMemberId)
     private fun tour(id: String, day: String, utcHour: Int, guest: Pair<String, String>? = "Guy" to "+972501112222"): Tour =
         OmniJson.json.decodeFromString(Tour.serializer(), ToursFixtures.tour(id = id, startsAt = at(day, utcHour), endsAt = at(day, utcHour, 10), guest = guest))
 
@@ -269,9 +269,14 @@ class MonthGridTest {
         rule.onNode(hasTestTag("month-chip-$id"), useUnmergedTree = true).fetchSemanticsNode().children
             .mapNotNull { it.config.getOrNull(SemanticsProperties.Text) }.flatten().joinToString("") { it.text }
 
-    @Test fun `with first names an appointment reads the member's first word`() {
-        show(listOf(appt("a", "2026-10-14", 7, member = "Dana Levi")), label = MonthLabel.FirstName)
-        assertEquals("Dana", lineText("a"))
+    @Test fun `with first names an appointment reads the saved first name, not a cut`() {
+        show(listOf(appt("a", "2026-10-14", 7, member = "אנה מריה כהן", first = "אנה מריה")), label = MonthLabel.FirstName)
+        assertEquals("אנה מריה", lineText("a"))
+    }
+
+    @Test fun `with first names an appointment without a saved first name reads its start time`() {
+        show(listOf(appt("a", "2026-10-14", 7, member = "Dana Levi", first = null)), label = MonthLabel.FirstName)
+        assertEquals("10:00", lineText("a"))
     }
 
     @Test fun `with first names a couples session reads the first name and a plus`() {
@@ -284,13 +289,8 @@ class MonthGridTest {
         assertEquals("◆ Noa", lineText("t"))
     }
 
-    @Test fun `with first names a no-break space ends the first name, as in the Week view's tour block`() {
-        show(
-            listOf(appt("a", "2026-10-14", 7, member = "Dana\u00A0Levi")),
-            tours = listOf(tour("t", "2026-10-14", 8, guest = "Noa\u00A0Cohen" to "+972501112222")),
-            label = MonthLabel.FirstName,
-        )
-        assertEquals("Dana", lineText("a"))
+    @Test fun `with first names a no-break space ends a tour guest's first name, as in the Week view's tour block`() {
+        show(tours = listOf(tour("t", "2026-10-14", 8, guest = "Noa\u00A0Cohen" to "+972501112222")), label = MonthLabel.FirstName)
         assertEquals("\u25C6 Noa", lineText("t"))
     }
 

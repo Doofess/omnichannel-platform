@@ -336,7 +336,7 @@ class MemberPageScreenTest {
         assertTrue(exists("member-edit-names"))
         rule.onNodeWithTag("member-edit-names").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("edit-names-dialog") }
-        assertTrue(exists("edit-names-he") && exists("edit-names-en"))
+        for (part in listOf("first-he", "last-he", "first-en", "last-en")) assertTrue(part, exists("edit-names-$part"))
     }
 
     @Test fun `a member acting as member sees no edit names action`() {

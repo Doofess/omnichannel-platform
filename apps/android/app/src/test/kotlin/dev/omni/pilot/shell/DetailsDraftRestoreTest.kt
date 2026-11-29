@@ -75,7 +75,8 @@ class DetailsDraftRestoreTest {
     private fun typeAndRestore(after: Me): StateRestorationTester {
         val tester = StateRestorationTester(rule)
         tester.show()
-        rule.onNodeWithTag("details-name-he").performScrollTo().performTextInput("דנה כהן")
+        rule.onNodeWithTag("details-name-first-he").performScrollTo().performTextInput("דנה")
+        rule.onNodeWithTag("details-name-last-he").performScrollTo().performTextInput("כהן")
         rule.waitForIdle()
         // The process died: every retained model is gone, and the screen is composed again over whoever is signed in now.
         services.release(services.retainedKeys())
@@ -87,18 +88,20 @@ class DetailsDraftRestoreTest {
 
     @Test fun `typed text survives a restore that drops the retained models`() {
         typeAndRestore(me())
-        rule.onNodeWithTag("details-name-he").performScrollTo()
-        assertEquals("דנה כהן", rule.onNodeWithTag("details-name-he").editableText())
-        assertEquals("דנה כהן", model!!.draft().nameHe)
+        rule.onNodeWithTag("details-name-first-he").performScrollTo()
+        assertEquals("דנה", rule.onNodeWithTag("details-name-first-he").editableText())
+        assertEquals("כהן", rule.onNodeWithTag("details-name-last-he").editableText())
+        assertEquals("דנה", model!!.draft().firstHe)
+        assertEquals("כהן", model!!.draft().lastHe)
     }
 
     @Test fun `a draft typed for another account is ignored after the restore`() {
         typeAndRestore(me(accountId = "a2"))
-        assertEquals("", rule.onNodeWithTag("details-name-he").performScrollTo().editableText())
+        assertEquals("", rule.onNodeWithTag("details-name-first-he").performScrollTo().editableText())
     }
 
     @Test fun `a draft typed against other details is ignored after the restore`() {
         typeAndRestore(me(version = 4))
-        assertEquals("", rule.onNodeWithTag("details-name-he").performScrollTo().editableText())
+        assertEquals("", rule.onNodeWithTag("details-name-first-he").performScrollTo().editableText())
     }
 }

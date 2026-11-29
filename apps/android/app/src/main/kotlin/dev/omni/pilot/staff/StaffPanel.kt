@@ -65,12 +65,14 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.BirthDateField
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.HomeAddressFields
-import dev.omni.pilot.ui.NameEnField
-import dev.omni.pilot.ui.NameHeField
+import dev.omni.pilot.ui.NamePart
+import dev.omni.pilot.ui.NamePartField
+import dev.omni.pilot.ui.NameRule
 import dev.omni.pilot.ui.NamesMissingLine
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.OmniPhoneField
+import dev.omni.pilot.ui.partRequired
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.LocalDate
 
@@ -166,7 +168,7 @@ private val NO_STATE = MutableStateFlow(EditNamesState())
  * (and, for another person, the home address and the email) become inputs inside the same field node, under the input's own
  * label; phone and branches stay text; the guarded controls sit in the field they belong to.
  * Tags: `staff-field-access`, `-roles`, `-phone`, `-name-he`, `-name-en`, `-gender`, `-birth`, `-started`, `-address`, `-email`,
- * `-branches`; in edit mode `edit-names-he`, `edit-names-en`, `names-missing`, `edit-details-gender-<value>`,
+ * `-branches`; in edit mode `edit-names-first-he`, `edit-names-last-he`, `edit-names-first-en`, `edit-names-last-en`, `names-missing`, `edit-details-gender-<value>`,
  * `edit-details-birth-date`, `details-started-on`, `staff-address` (and its parts), `staff-email`, `staff-roles`,
  * `staff-access-switch`, `staff-access-error`, `staff-revoke-sessions`; and, for a viewer who may change the number, `staff-phone` (the
  * input, left to right, in place of the phone text). `staff-unverified` is the tag by the phone of a number not verified yet. A row whose
@@ -237,10 +239,18 @@ internal fun StaffFields(row: StaffRow, edit: EditUi? = null) {
             if (edit != null) {
                 val form = edit.form
                 Field("staff-field-name-he", null) {
-                    NameHeField("edit-names", s.nameHe, form::setNameHe, s.heError, enabled = !s.busy, required = s.nameEn.isBlank())
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for (p in listOf(NamePart.FirstHe, NamePart.LastHe)) {
+                            NamePartField("edit-names", p, s.names[p], { form.setName(p, it) }, s.nameErrors[p], enabled = !s.busy, required = partRequired(NameRule.OneOf, s.names, p))
+                        }
+                    }
                 }
                 Field("staff-field-name-en", null) {
-                    NameEnField("edit-names", s.nameEn, form::setNameEn, s.enError, enabled = !s.busy, required = s.nameHe.isBlank())
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for (p in listOf(NamePart.FirstEn, NamePart.LastEn)) {
+                            NamePartField("edit-names", p, s.names[p], { form.setName(p, it) }, s.nameErrors[p], enabled = !s.busy, required = partRequired(NameRule.OneOf, s.names, p))
+                        }
+                    }
                     if (s.missing) NamesMissingLine()
                 }
                 Field("staff-field-gender", null) { GenderField("edit-details", s.gender, form::setGender, enabled = !s.busy) }

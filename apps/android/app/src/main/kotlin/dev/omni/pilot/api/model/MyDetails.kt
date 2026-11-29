@@ -14,4 +14,8 @@ data class MyDetails(
     val home_address: HomeAddress?,
     val missing: List<Missing>,
     val locked: List<Locked>,
+    val first_name_he: String? = null,
+    val last_name_he: String? = null,
+    val first_name_en: String? = null,
+    val last_name_en: String? = null,
 )

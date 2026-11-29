@@ -11,6 +11,8 @@ object AppointmentFixtures {
         startsAt: String = "2026-11-02T07:00:00.000Z",
         endsAt: String = "2026-11-02T08:00:00.000Z",
         member: String = "Dana",
+        /** The member's saved first name (`first_name`); null leaves the key out, as for a person registered without parts. */
+        memberFirst: String? = null,
         partner: String? = null,
         partnerMemberId: String? = null,
         provider: String = "Noa",
@@ -20,7 +22,7 @@ object AppointmentFixtures {
         actions: String = """["move","cancel"]""",
     ): Appointment = OmniJson.json.decodeFromString(
         Appointment.serializer(),
-        """{"id":"$id","branch_id":"b1","member":{"id":"m1","display_name":"$member"},"couple_id":null,"partner_member_id":${partnerMemberId?.let { "\"$it\"" } ?: "null"},
+        """{"id":"$id","branch_id":"b1","member":{"id":"m1","display_name":"$member"${memberFirst?.let { ",\"first_name\":\"$it\"" } ?: ""}},"couple_id":null,"partner_member_id":${partnerMemberId?.let { "\"$it\"" } ?: "null"},
         |"partner_display_name":${partner?.let { "\"$it\"" } ?: "null"},"provider":{"staff_id":"s1","display_name":"$provider","kind":"trainer"},
         |"type":{"id":"t1","name_he":"אימון","name_en":"Session","color":"blue"},"colour":{"key":"$colour","source":"default"},
         |"starts_at":"$startsAt","ends_at":"$endsAt","duration_minutes":60,"status":"$status",

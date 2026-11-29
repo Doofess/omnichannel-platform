@@ -112,6 +112,56 @@ describe('adding staff with names', () => {
   });
 });
 
+// Q1 (D542, D543): first and last names in both languages; the full-name fields stay as legacy input.
+const PARTS = { first_name_he: 'אנה מריה', last_name_he: 'כהן', first_name_en: 'Anna', last_name_en: 'Cohen' };
+const storedParts = async (id: string) =>
+  (await owner`select first_name_he, last_name_he, first_name_en, last_name_en, name_he, name_en, display_name
+    from app.staff_members where id = ${id}`)[0]!;
+
+describe('first and last names (Q1)', () => {
+  it('add_staff_with_parts', async () => {
+    const res = await create(w.manager, 'manager', PARTS);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']).toMatchObject({ ...PARTS, name_he: 'אנה מריה כהן', name_en: 'Anna Cohen', display_name: 'אנה מריה כהן' });
+    expect(await storedParts(res.body['data']['staff_id'])).toMatchObject({ ...PARTS, name_he: 'אנה מריה כהן', display_name: 'אנה מריה כהן' });
+  });
+
+  it('add_staff_one_part_is_name_invalid', async () => {
+    expectProblem(await create(w.manager, 'manager', { first_name_he: 'טלי' }), 400, 'NAME_INVALID');
+    expectProblem(await create(w.manager, 'manager', { first_name_en: 'Tali', last_name_en: 'כהן' }), 400, 'NAME_INVALID');
+    expectProblem(await create(w.manager, 'manager', { name_en: 'Tali' }), 400, 'NAME_INVALID');
+  });
+
+  it('patch_staff_parts', async () => {
+    const person = await trainer();
+    const id = person['staff_id'] as string;
+    const res = await patchNames(w.manager, 'manager', id, { ...PARTS, expected_version: person['version'] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ ...PARTS, name_he: 'אנה מריה כהן', display_name: 'אנה מריה כהן' });
+    expect(await storedParts(id)).toMatchObject({ ...PARTS, name_en: 'Anna Cohen' });
+    const rows = await namesAudit(id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!['before_redacted']).toEqual({ first_name_he: 'טלי', last_name_he: 'כהן', first_name_en: 'Tali', last_name_en: 'Cohen' });
+    expect(rows[0]!['after_redacted']).toEqual(PARTS);
+    // a half language is NAME_INVALID and changes nothing
+    expectProblem(
+      await patchNames(w.manager, 'manager', id, { first_name_en: 'Anna', last_name_en: null, expected_version: res.body['data']['version'] }),
+      400,
+      'NAME_INVALID',
+    );
+    expect(await storedParts(id)).toMatchObject(PARTS);
+  });
+
+  it('legacy_patch_still_works', async () => {
+    const person = await trainer();
+    const id = person['staff_id'] as string;
+    const res = await patchNames(w.manager, 'manager', id, { name_he: 'טלי בן דוד', name_en: 'Tali Ben David', expected_version: person['version'] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await storedParts(id)).toMatchObject({ first_name_he: 'טלי', last_name_he: 'בן דוד', first_name_en: 'Tali', last_name_en: 'Ben David' });
+    expectProblem(await patchNames(w.manager, 'manager', id, { name_he: 'טלי', name_en: EN, expected_version: res.body['data']['version'] }), 400, 'NAME_INVALID');
+  });
+});
+
 describe('PATCH staff/:id/names', () => {
   it('manager_renames_trainer', async () => {
     const person = await trainer();
@@ -128,8 +178,8 @@ describe('PATCH staff/:id/names', () => {
       actor_role: 'manager',
       staff: w.manager.staffId,
       reason: null,
-      before_redacted: { name_he: HE, name_en: EN },
-      after_redacted: { name_he: null, name_en: 'Tali C' },
+      before_redacted: { first_name_he: 'טלי', last_name_he: 'כהן', first_name_en: 'Tali', last_name_en: 'Cohen' },
+      after_redacted: { first_name_he: null, last_name_he: null, first_name_en: 'Tali', last_name_en: 'C' },
     });
     expect(rows[0]!['operation_id']).not.toBeNull();
   });
@@ -139,7 +189,7 @@ describe('PATCH staff/:id/names', () => {
     expectProblem(
       await patchNames(vice, 'vice_manager', w.manager.staffId, {
         name_he: null,
-        name_en: 'Renamed',
+        name_en: 'Re Named',
         expected_version: await versionOf(w.manager.staffId),
       }),
       403,
@@ -152,7 +202,7 @@ describe('PATCH staff/:id/names', () => {
   it('version_conflict', async () => {
     const person = await trainer();
     expectProblem(
-      await patchNames(w.manager, 'manager', person['staff_id'], { name_he: HE, name_en: 'Other', expected_version: person['version'] + 5 }),
+      await patchNames(w.manager, 'manager', person['staff_id'], { name_he: HE, name_en: 'Other One', expected_version: person['version'] + 5 }),
       409,
       'VERSION_CONFLICT',
     );
@@ -183,7 +233,7 @@ describe('PATCH staff/:id/names', () => {
   it('idempotent_replay', async () => {
     const person = await trainer();
     const key = randomUUID();
-    const body = { name_he: HE, name_en: 'Replay', expected_version: person['version'] };
+    const body = { name_he: HE, name_en: 'Replay Name', expected_version: person['version'] };
     const first = await patchNames(w.manager, 'manager', person['staff_id'], body, { key });
     const second = await patchNames(w.manager, 'manager', person['staff_id'], body, { key });
     expect(first.status, JSON.stringify(first.body)).toBe(200);
@@ -193,7 +243,7 @@ describe('PATCH staff/:id/names', () => {
 
   it('trainer_and_receptionist_forbidden', async () => {
     const person = await trainer();
-    const body = { name_he: HE, name_en: 'Nope', expected_version: person['version'] };
+    const body = { name_he: HE, name_en: 'No Pe', expected_version: person['version'] };
     expectProblem(await patchNames(w.trainerA, 'trainer', person['staff_id'], body), 403, 'FORBIDDEN');
     expectProblem(await patchNames(w.receptionist, 'receptionist', person['staff_id'], body), 403, 'FORBIDDEN');
   });
@@ -212,7 +262,7 @@ describe('PATCH staff/:id/names', () => {
     const other = await create(manager2, 'manager', { name_he: HE, name_en: EN, roles: ['receptionist'] }, { branch: b2 });
     expect(other.status, JSON.stringify(other.body)).toBe(201);
     const id = other.body['data']['staff_id'] as string;
-    const body = { name_he: HE, name_en: 'Elsewhere', expected_version: other.body['data']['version'] };
+    const body = { name_he: HE, name_en: 'Else Where', expected_version: other.body['data']['version'] };
     const outside = await patchNames(w.manager, 'manager', id, body);
     const missing = await patchNames(w.manager, 'manager', randomUUID(), body);
     expectProblem(outside, 404, 'NOT_FOUND');

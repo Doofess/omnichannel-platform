@@ -45,6 +45,10 @@ object MemberPageFixtures {
         age: Int? = null,
         birthDate: String? = null,
         email: String? = null,
+        firstHe: String? = null,
+        lastHe: String? = null,
+        firstEn: String? = null,
+        lastEn: String? = null,
     ): String =
         """{"id":"$id","branch_id":"b1","display_name":"$name","client_number":${clientNumber?.let { "\"$it\"" } ?: "null"},"form_of_address":${form?.let { "\"$it\"" } ?: "null"},
         |"phone_e164":"+972501234567","active":$active,"membership_expires_on":${expires?.let { "\"$it\"" } ?: "null"},
@@ -55,7 +59,7 @@ object MemberPageFixtures {
         |"couple_id":${partner?.let { "\"c1\"" } ?: "null"},
         |"partner":${partner?.let { """{"member_id":"${it.first}","display_name":"${it.second}"${partnerCouples?.let { n -> ""","couples_available":$n""" } ?: ""}}""" } ?: "null"},
         |"name_he":${nameHe?.let { "\"$it\"" } ?: "null"},"name_en":${nameEn?.let { "\"$it\"" } ?: "null"},
-        |"version":$version${gender?.let { ""","gender":"$it"""" } ?: ""}${age?.let { ""","age":$it""" } ?: ""}${birthDate?.let { ""","birth_date":"$it"""" } ?: ""}${email?.let { ""","email":"$it"""" } ?: ""}}""".trimMargin().replace("\n", "")
+        |"version":$version${gender?.let { ""","gender":"$it"""" } ?: ""}${age?.let { ""","age":$it""" } ?: ""}${birthDate?.let { ""","birth_date":"$it"""" } ?: ""}${email?.let { ""","email":"$it"""" } ?: ""}${firstHe?.let { ""","first_name_he":"$it"""" } ?: ""}${lastHe?.let { ""","last_name_he":"$it"""" } ?: ""}${firstEn?.let { ""","first_name_en":"$it"""" } ?: ""}${lastEn?.let { ""","last_name_en":"$it"""" } ?: ""}}""".trimMargin().replace("\n", "")
 
     fun member(
         trainer: String? = "s1",
@@ -71,11 +75,16 @@ object MemberPageFixtures {
         nameEn: String? = null,
         gender: String? = null,
         birthDate: String? = null,
+        firstHe: String? = null,
+        lastHe: String? = null,
+        firstEn: String? = null,
+        lastEn: String? = null,
     ): Member = OmniJson.json.decodeFromString(
         Member.serializer(),
         json(
             trainer = trainer, consultant = consultant, active = active, bookable = bookable, expires = membershipExpiresOn,
             partner = partner, form = form, version = version, clientNumber = clientNumber, nameHe = nameHe, nameEn = nameEn, gender = gender, birthDate = birthDate,
+            firstHe = firstHe, lastHe = lastHe, firstEn = firstEn, lastEn = lastEn,
         ),
     )
 }

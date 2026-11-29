@@ -35,7 +35,8 @@ const Credit = z.object({
 export const Appointment = z.object({
   id: z.string(),
   branch_id: z.string(),
-  member: z.object({ id: z.string(), display_name: z.string().optional() }),
+  /** `first_name` (Q1, D542): the member's saved first name in the viewer's language, beside `display_name`; optional. */
+  member: z.object({ id: z.string(), display_name: z.string().optional(), first_name: z.string().optional() }),
   couple_id: z.string().nullable(),
   partner_member_id: z.string().nullable(),
   partner_display_name: z.string().nullable(),

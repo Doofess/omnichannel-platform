@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
@@ -76,6 +77,8 @@ fun OmniTextField(
     required: Boolean = false,
     /** The field's trailing icon (the birth date's picker button). */
     trailing: (@Composable () -> Unit)? = null,
+    /** The keyboard's action key; the name fields use [ImeAction.Next] so the key moves on to the next field. */
+    imeAction: ImeAction = ImeAction.Unspecified,
 ) {
     val c = LocalOmniColors.current
     val outer = LocalLayoutDirection.current
@@ -133,7 +136,7 @@ fun OmniTextField(
                 { CompositionLocalProvider(LocalLayoutDirection provides outer) { Text(it, Modifier.fillMaxWidth()) } }
             },
             textStyle = LocalTextStyle.current.copy(textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content),
-            keyboardOptions = KeyboardOptions(keyboardType = if (secure) KeyboardType.Password else keyboard),
+            keyboardOptions = KeyboardOptions(keyboardType = if (secure) KeyboardType.Password else keyboard, imeAction = imeAction),
             visualTransformation = if (secure) PasswordVisualTransformation() else transformation ?: VisualTransformation.None,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = c.text,

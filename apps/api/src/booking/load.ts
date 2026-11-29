@@ -557,6 +557,8 @@ export type AppointmentRow = {
   branch_id: string;
   member_id: string;
   member_name: string | null;
+  /** The member's saved first name in the viewer's language (Q1); null when the viewer cannot read it or there is none. */
+  member_first_name: string | null;
   couple_id: string | null;
   partner_member_id: string | null;
   partner_display_name: string | null;
@@ -625,6 +627,9 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
                  where m.id = a.member_id),
                -- a partner of a couples session does not read the other's record (D225): the name comes through the definer
                (select n.display_name from app.member_partner_names(array[a.member_id]) n limit 1)) as member_name,
+      -- Q1 (D542): the saved first name in the viewer's language, for the staff month; null when not readable or nameless
+      (select app.shown_first_name(c.first_name_he, c.first_name_en) from app.member_records m
+         join app.customers c on c.id = m.customer_id where m.id = a.member_id) as member_first_name,
       a.couple_id::text as couple_id, a.partner_member_id::text as partner_member_id,
       case when a.partner_member_id is null then null
            when app.ctx_role() = 'member'

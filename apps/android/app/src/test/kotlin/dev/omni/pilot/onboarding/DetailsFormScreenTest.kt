@@ -86,22 +86,28 @@ class DetailsFormScreenTest {
 
     @Test fun `a member's form stars one of the two names, gender and birth date, and not the email`() {
         show(me(DetailsKind.member))
-        starTag("details-name-he").assertStarred()
-        starTag("details-name-en").assertStarred()
+        starTag("details-name-first-he").assertStarred()
+        starTag("details-name-last-he").assertStarred()
+        starTag("details-name-first-en").assertStarred()
+        starTag("details-name-last-en").assertStarred()
         starTag("details-gender").assertStarred()
         starTag("details-birth-date").assertStarred()
         starTag("details-email").assertNotStarred()
         // One of two: once the Hebrew name holds text, the English field loses its star.
-        rule.onNodeWithTag("details-name-he").performTextInput("דנה")
+        rule.onNodeWithTag("details-name-first-he").performTextInput("דנה")
         rule.waitForIdle()
-        starTag("details-name-en").assertNotStarred()
-        starTag("details-name-he").assertStarred()
+        starTag("details-name-first-en").assertNotStarred()
+        starTag("details-name-last-en").assertNotStarred()
+        starTag("details-name-first-he").assertStarred()
+        starTag("details-name-last-he").assertStarred()
     }
 
     @Test fun `a staff form stars both names, gender, birth date and email, and not the empty address`() {
         show(me(DetailsKind.staff, he = "דנה"))
-        starTag("details-name-he").assertStarred()
-        starTag("details-name-en").assertStarred()
+        starTag("details-name-first-he").assertStarred()
+        starTag("details-name-last-he").assertStarred()
+        starTag("details-name-first-en").assertStarred()
+        starTag("details-name-last-en").assertStarred()
         starTag("details-gender").assertStarred()
         starTag("details-birth-date").assertStarred()
         starTag("details-email").assertStarred()
@@ -131,15 +137,17 @@ class DetailsFormScreenTest {
 
     @Test fun `a locked name, gender and birth date carry no star`() {
         show(me(DetailsKind.member, locked = listOf("name_he", "gender", "birth_date"), he = "דנה", gender = Gender.female, birth = "1990-04-12"))
-        starTag("details-name-he").assertNotStarred()
+        starTag("details-name-first-he").assertNotStarred()
+        starTag("details-name-last-he").assertNotStarred()
         starTag("details-gender").assertNotStarred()
         starTag("details-birth-date").assertNotStarred()
-        starTag("details-name-en").assertNotStarred()
+        starTag("details-name-first-en").assertNotStarred()
+        starTag("details-name-last-en").assertNotStarred()
     }
 
     @Test fun `a member sees the photo, names, gender, birth date, email and save, and no staff fields`() {
         show(me(DetailsKind.member))
-        for (tag in listOf("details-photo", "details-name-he", "details-name-en", "details-gender-male", "details-gender-female", "details-gender-other", "details-gender-prefer_not_to_say", "details-birth-date", "details-email", "details-save", "sign-out")) {
+        for (tag in listOf("details-photo", "details-name-first-he", "details-name-last-he", "details-name-first-en", "details-name-last-en", "details-gender-male", "details-gender-female", "details-gender-other", "details-gender-prefer_not_to_say", "details-birth-date", "details-email", "details-save", "sign-out")) {
             assertTrue(tag, exists(tag))
         }
         assertEquals(false, exists("details-address"))
@@ -147,13 +155,13 @@ class DetailsFormScreenTest {
     }
 
     @Test fun `the member form shows the one-of-two name hint and the staff form does not`() {
-        val hint = hebrew(K.NAMES_HINT)
+        val hint = hebrew(K.NAMES_PARTS_HINT)
         show(me(DetailsKind.member))
         assertEquals(1, rule.onAllNodesWithText(hint).fetchSemanticsNodes().size)
     }
 
     @Test fun `the staff form does not show the one-of-two name hint`() {
-        val hint = hebrew(K.NAMES_HINT)
+        val hint = hebrew(K.NAMES_PARTS_HINT)
         show(me(DetailsKind.staff))
         assertEquals(0, rule.onAllNodesWithText(hint).fetchSemanticsNodes().size)
     }
@@ -184,12 +192,14 @@ class DetailsFormScreenTest {
 
     @Test fun `a locked field's tag is not enabled and the others are`() {
         show(me(DetailsKind.member, locked = listOf("name_he", "gender", "birth_date"), he = "דנה", gender = Gender.female, birth = "1990-04-12"))
-        rule.onNodeWithTag("details-name-he").assertIsNotEnabled()
+        rule.onNodeWithTag("details-name-first-he").assertIsNotEnabled()
+        rule.onNodeWithTag("details-name-last-he").assertIsNotEnabled()
         rule.onNodeWithTag("details-gender-male").assertIsNotEnabled()
         rule.onNodeWithTag("details-gender-female").assertIsNotEnabled().assertIsSelected()
         rule.onNodeWithTag("details-birth-date").assertIsNotEnabled()
         // The English name was empty, so it is still open; the email is never locked.
-        rule.onNodeWithTag("details-name-en").assertIsEnabled()
+        rule.onNodeWithTag("details-name-first-en").assertIsEnabled()
+        rule.onNodeWithTag("details-name-last-en").assertIsEnabled()
         rule.onNodeWithTag("details-email").assertIsEnabled()
     }
 
@@ -215,7 +225,7 @@ class DetailsFormScreenTest {
 
     @Test fun `a first form has every field enabled`() {
         show(me(DetailsKind.member))
-        for (tag in listOf("details-name-he", "details-name-en", "details-gender-male", "details-birth-date", "details-email")) rule.onNodeWithTag(tag).assertIsEnabled()
+        for (tag in listOf("details-name-first-he", "details-name-last-he", "details-name-first-en", "details-name-last-en", "details-gender-male", "details-birth-date", "details-email")) rule.onNodeWithTag(tag).assertIsEnabled()
     }
 
     @Test fun `choosing a gender puts the copy in its form`() {
@@ -244,14 +254,14 @@ class DetailsFormScreenTest {
             h.fake.api, me(DetailsKind.staff), "b1", DetailsUploads(h.prep, UploadBatch(MediaUploader(h.fake.api, storageClient(), "b1"))),
             { false }, h.scope, { java.time.Instant.parse("2026-11-21T09:00:00Z").toEpochMilli() },
         )
-        model.setNameHe("דנה כהן"); model.setNameEn("Dana Cohen"); model.setGender("female"); model.setBirthDate("12041990")
+        model.setName(dev.omni.pilot.ui.NamePart.FirstHe, "דנה"); model.setName(dev.omni.pilot.ui.NamePart.LastHe, "כהן"); model.setName(dev.omni.pilot.ui.NamePart.FirstEn, "Dana"); model.setName(dev.omni.pilot.ui.NamePart.LastEn, "Cohen"); model.setGender("female"); model.setBirthDate("12041990")
         model.setEmail("dana@example.com"); model.setAddress(dev.omni.pilot.ui.AddressDraft(3000, "Jerusalem", "Herzl", "12"))
         h.fake.on("PUT", "/me/details", dev.omni.pilot.testing.Answer.ok("""{"account_version":8,"details":{"kind":"staff","name_he":"דנה כהן","name_en":"Dana Cohen","gender":"female","birth_date":"1990-04-12","email":"dana@example.com","home_address":{"country":"IL","city_code":3000,"city_he":"x","city_en":null,"street":"Herzl","house_number":"12"},"missing":[],"locked":[]}}"""))
         rule.setOmni { DetailsFormScreen(model, onSignOut = {}) }
         kotlinx.coroutines.runBlocking { model.submit() }
         rule.waitForIdle()
         assertTrue(model.state.value.saved)
-        for (tag in listOf("details-name-he", "details-name-en", "details-gender-male", "details-birth-date", "details-email", "details-address-city", "details-address-street", "details-address-house", "details-certificate-add")) {
+        for (tag in listOf("details-name-first-he", "details-name-last-he", "details-name-first-en", "details-name-last-en", "details-gender-male", "details-birth-date", "details-email", "details-address-city", "details-address-street", "details-address-house", "details-certificate-add")) {
             rule.onNodeWithTag(tag).performScrollTo().assertIsNotEnabled()
         }
         // The photo buttons carry no tag: found by their text.

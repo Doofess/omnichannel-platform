@@ -229,7 +229,8 @@ class StaffScreenTest {
         tap("staff-next")
         rule.waitUntil(5_000) { shown(hebrew(K.STAFF_ROLES_REQUIRED)) }
         assertFalse(exists("staff-summary"))
-        type("staff-name-en", "Noa Levi")
+        type("staff-name-first-en", "Noa")
+        type("staff-name-last-en", "Levi")
         type("staff-phone", "12345")
         tap("staff-chip-trainer")
         tap("staff-next")
@@ -247,7 +248,8 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { exists("staff-add") }
         tap("staff-add")
         rule.waitUntil(5_000) { exists("staff-dialog") }
-        type("staff-name-en", "Noa Levi")
+        type("staff-name-first-en", "Noa")
+        type("staff-name-last-en", "Levi")
         type("staff-phone", "050-123 4567")
         type("staff-started-on", "15012020")
         tap("staff-chip-trainer")
@@ -524,7 +526,7 @@ class StaffScreenTest {
         fake.on("POST", phoneUrl, recovered)
         phoneEditor()
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         tap("edit-details-gender-female")
         put("staff-phone", "050-123-4568")
         save().assertIsEnabled().performClick()
@@ -588,7 +590,7 @@ class StaffScreenTest {
         fake.on("POST", phoneUrl, Answer.problem(409, "STAFF_PHONE_TAKEN"))
         phoneEditor(editList, listWith(avi(version = 6)))
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         put("staff-phone", "050-123-4568")
         val reads = fake.requestsTo("GET", STAFF).size
         save().performClick()
@@ -770,9 +772,9 @@ class StaffScreenTest {
         assertEquals("FloppyDiskOutline", rule.onNode(androidx.compose.ui.test.hasTestTag("button-icon") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("staff-save")), useUnmergedTree = true)
             .fetchSemanticsNode().config[dev.omni.pilot.ui.glass.TitleIconName])
         cancel().assertIsEnabled().assertTextContains(hebrew(K.COMMON_CANCEL))
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         save().assertIsEnabled()
-        put("edit-names-en", "Avi Cohen")
+        put("edit-names-last-en", "Cohen")
         save().assertIsNotEnabled()
         // Save and Cancel are the last things of the card.
         assertTrue(inCard("s2", "staff-save").fetchSemanticsNode().positionInRoot.y > inCard("s2", "staff-field-branches").fetchSemanticsNode().positionInRoot.y)
@@ -782,19 +784,21 @@ class StaffScreenTest {
         editor()
         enterEdit("s2")
         val inputs = mapOf(
-            "name-he" to "edit-names-he", "name-en" to "edit-names-en", "gender" to "edit-details-gender-male", "birth" to "edit-details-birth-date",
+            "name-he" to "edit-names-first-he", "name-en" to "edit-names-first-en", "gender" to "edit-details-gender-male", "birth" to "edit-details-birth-date",
             "started" to "details-started-on", "address" to "staff-address-street", "email" to "staff-email",
         )
         for ((field, tag) in inputs) {
             assertTrue("$tag sits in staff-field-$field", rule.onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("staff-field-$field"))).fetchSemanticsNodes().isNotEmpty())
         }
-        val labels = mapOf("name-he" to K.NAMES_HE, "name-en" to K.NAMES_EN, "gender" to K.DETAILS_GENDER, "birth" to K.DETAILS_BIRTH_DATE, "started" to K.STAFF_STARTED_ON, "address" to K.DETAILS_HOME_ADDRESS, "email" to K.DETAILS_EMAIL)
+        val labels = mapOf("name-he" to K.NAMES_FIRST_HE, "name-en" to K.NAMES_FIRST_EN, "gender" to K.DETAILS_GENDER, "birth" to K.DETAILS_BIRTH_DATE, "started" to K.STAFF_STARTED_ON, "address" to K.DETAILS_HOME_ADDRESS, "email" to K.DETAILS_EMAIL)
         for ((field, key) in labels) assertTrue("label of $field", inField(field, hebrew(key)))
         for (field in listOf("phone", "branches")) {
             assertFalse("no input in $field", rule.onAllNodes(hasSetTextAction() and hasAnyAncestor(hasTestTag("staff-field-$field"))).fetchSemanticsNodes().isNotEmpty())
         }
-        assertEquals("אבי כהן", text("edit-names-he"))
-        assertEquals("Avi Cohen", text("edit-names-en"))
+        assertEquals("אבי", text("edit-names-first-he"))
+        assertEquals("כהן", text("edit-names-last-he"))
+        assertEquals("Avi", text("edit-names-first-en"))
+        assertEquals("Cohen", text("edit-names-last-en"))
         assertEquals("17/05/1990", text("edit-details-birth-date"))
         assertEquals("25/08/2024", text("details-started-on"))
         assertTrue(text("staff-email") == "avi@example.test")
@@ -807,14 +811,15 @@ class StaffScreenTest {
         fake.on("PATCH", detailsUrl, saveAnswer(7))
         editor()
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         tap("edit-details-gender-female")
         save().performClick()
         waitForWrite(detailsUrl)
         val names = sent(namesUrl).single()
         val details = sent(detailsUrl).single()
         assertEquals(5, bodyOf(names)["expected_version"]!!.jsonPrimitive.content.toInt())
-        assertEquals("Avi C", bodyOf(names)["name_en"]!!.jsonPrimitive.content)
+        assertEquals("Avi", bodyOf(names)["first_name_en"]!!.jsonPrimitive.content)
+        assertEquals("C", bodyOf(names)["last_name_en"]!!.jsonPrimitive.content)
         assertEquals(6, bodyOf(details)["expected_version"]!!.jsonPrimitive.content.toInt())
         assertEquals("female", bodyOf(details)["gender"]!!.jsonPrimitive.content)
         assertEquals("the details call has its own key, derived from the first", names.headers["idempotency-key"] + ":details", details.headers["idempotency-key"])
@@ -928,7 +933,7 @@ class StaffScreenTest {
     @Test fun `a name with no letters shows the names rule and sends nothing`() {
         editor()
         enterEdit("s2")
-        put("edit-names-he", "12345")
+        put("edit-names-first-he", "12345")
         save().performClick()
         rule.waitUntil(5_000) { inField("name-he", hebrew(K.NAMES_HE_LETTERS)) }
         assertEquals(0, sent(detailsUrl).size + sent(namesUrl).size)
@@ -995,13 +1000,13 @@ class StaffScreenTest {
         fake.on("PATCH", detailsUrl, Answer.problem(422, "DETAILS_INCOMPLETE"), saveAnswer(7))
         editor(ActingRole.manager, editList, reloaded(6, nameEn = "Avi C"))
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         tap("edit-details-gender-female")
         save().performClick()
         rule.waitUntil(5_000) { has("s2", "staff-edit-error") && fake.requestsTo("GET", STAFF).size >= 2 }
         rule.waitForIdle()
         assertTrue(editing("s2"))
-        assertEquals("Avi C", text("edit-names-en"))
+        assertEquals("C", text("edit-names-last-en"))
         save().performClick()
         waitForWrite(detailsUrl, 2)
         assertEquals("the names are not sent twice", 1, sent(namesUrl).size)
@@ -1013,12 +1018,12 @@ class StaffScreenTest {
         fake.on("PATCH", namesUrl, saveAnswer(10))
         val model = editor(ActingRole.manager, editList, reloaded(9))
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         reloadList(model)
         rule.waitUntil(5_000) { fake.requestsTo("GET", STAFF).size >= 2 }
         rule.waitForIdle()
         assertTrue(editing("s2"))
-        assertEquals("Avi C", text("edit-names-en"))
+        assertEquals("C", text("edit-names-last-en"))
         save().performClick()
         waitForWrite(namesUrl)
         assertEquals(9, bodyOf(sent(namesUrl).single())["expected_version"]!!.jsonPrimitive.content.toInt())
@@ -1027,12 +1032,12 @@ class StaffScreenTest {
     @Test fun `an expired picture that reads the list again keeps edit mode and the draft`() {
         val model = editor(ActingRole.manager, editList, reloaded(9))
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { model.onMediaExpired() }
         rule.waitUntil(5_000) { fake.requestsTo("GET", STAFF).size >= 2 }
         rule.waitForIdle()
         assertTrue(editing("s2"))
-        assertEquals("Avi C", text("edit-names-en"))
+        assertEquals("C", text("edit-names-last-en"))
     }
 
     @Test fun `a confirmed access window keeps the draft and Save then uses the new version`() {
@@ -1041,14 +1046,14 @@ class StaffScreenTest {
         fake.on("PATCH", namesUrl, saveAnswer(9))
         editor(ActingRole.manager, editList, reloaded(8))
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         tap("staff-access-switch")
         rule.waitUntil(5_000) { exists("staff-access-dialog") }
         tap("staff-access-turn-off")
         rule.waitUntil(5_000) { fake.requestsTo("GET", STAFF).size >= 2 }
         rule.waitForIdle()
         assertTrue(editing("s2"))
-        assertEquals("Avi C", text("edit-names-en"))
+        assertEquals("C", text("edit-names-last-en"))
         save().performClick()
         waitForWrite(namesUrl)
         assertEquals(8, bodyOf(sent(namesUrl).single())["expected_version"]!!.jsonPrimitive.content.toInt())
@@ -1072,7 +1077,7 @@ class StaffScreenTest {
     @Test fun `the person promoted above the viewer during a read ends edit mode, drops the draft and leaves the card open without a pencil`() {
         val model = editor(ActingRole.manager, editList, reloaded(6, roles = listOf("area_manager")), editList)
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         reloadList(model)
         rule.waitUntil(5_000) { !editing("s2") }
         rule.waitForIdle()
@@ -1082,13 +1087,13 @@ class StaffScreenTest {
         reloadList(model)
         rule.waitUntil(5_000) { has("s2", "staff-edit") }
         enterEdit("s2")
-        assertEquals("the old draft is gone", "Avi Cohen", text("edit-names-en"))
+        assertEquals("the old draft is gone", "Cohen", text("edit-names-last-en"))
     }
 
     @Test fun `the person leaving the list while edited closes the row and ends edit mode`() {
         val model = editor(ActingRole.manager, editList, StaffFixtures.list(ownRow, bossRow), editList)
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         reloadList(model)
         rule.waitUntil(5_000) { !exists("staff-row-s2") }
         assertFalse(exists("staff-save"))
@@ -1111,7 +1116,7 @@ class StaffScreenTest {
     @Test fun `Cancel with a change asks, Keep returns to the draft and Discard drops it`() {
         editor()
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         cancel().performClick()
         rule.waitUntil(5_000) { exists("staff-discard") }
         assertTrue(within("staff-discard", hebrew(K.STAFF_DISCARD_TITLE)) || shown(hebrew(K.STAFF_DISCARD_TITLE)))
@@ -1120,7 +1125,7 @@ class StaffScreenTest {
         tap("staff-discard-keep")
         rule.waitUntil(5_000) { !exists("staff-discard") }
         assertTrue(editing("s2"))
-        assertEquals("Avi C", text("edit-names-en"))
+        assertEquals("C", text("edit-names-last-en"))
         cancel().performClick()
         rule.waitUntil(5_000) { exists("staff-discard") }
         tap("staff-discard-confirm")
@@ -1129,13 +1134,13 @@ class StaffScreenTest {
         assertTrue(has("s2", "staff-row-open"))
         assertEquals(0, sent(namesUrl).size + sent(detailsUrl).size)
         enterEdit("s2")
-        assertEquals("Avi Cohen", text("edit-names-en"))
+        assertEquals("Cohen", text("edit-names-last-en"))
     }
 
     @Test fun `Back in edit mode with a change asks the discard question`() {
         editor()
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         back()
         rule.waitUntil(5_000) { exists("staff-discard") }
         assertTrue(editing("s2"))
@@ -1159,7 +1164,7 @@ class StaffScreenTest {
     @Test fun `the heading with a change asks first, and Discard then collapses the card`() {
         editor()
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         panelHead("s2").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("staff-discard") }
         assertTrue(has("s2", "staff-row-open"))
@@ -1180,14 +1185,14 @@ class StaffScreenTest {
     @Test fun `another row's head with a change asks first, Keep stays and Discard opens that row`() {
         editor()
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         rule.onNodeWithTag("staff-list").performScrollToNode(hasTestTag("staff-row-s9"))
         head("s9").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("staff-discard") }
         tap("staff-discard-keep")
         rule.waitUntil(5_000) { !exists("staff-discard") }
         assertTrue(editing("s2"))
-        assertEquals("Avi C", text("edit-names-en"))
+        assertEquals("C", text("edit-names-last-en"))
         rule.onNodeWithTag("staff-list").performScrollToNode(hasTestTag("staff-row-s9"))
         head("s9").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("staff-discard") }
@@ -1264,7 +1269,7 @@ class StaffScreenTest {
         showWith(ActingRole.manager, *allPerms)
         rule.waitUntil(5_000) { exists("staff-row-s2") }
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         tap("staff-revoke-sessions")
         rule.waitUntil(5_000) { exists("revoke-dialog") }
         type("revoke-reason", "Left the company")
@@ -1272,7 +1277,7 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { !exists("revoke-dialog") }
         assertEquals(1, fake.requestsTo("POST", "$STAFF/s2/sessions/revoke").size)
         assertTrue(editing("s2"))
-        assertEquals("Avi C", text("edit-names-en"))
+        assertEquals("C", text("edit-names-last-en"))
     }
 
     // ---- the two gaps of the read view ----
@@ -1331,7 +1336,8 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { exists("staff-add") }
         tap("staff-add")
         rule.waitUntil(5_000) { exists("staff-dialog") }
-        type("staff-name-en", "Noa Levi")
+        type("staff-name-first-en", "Noa")
+        type("staff-name-last-en", "Levi")
         type("staff-phone", "050-123 4567")
         type("staff-started-on", "15012020")
         tap("staff-chip-trainer")
@@ -1426,8 +1432,7 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { exists("staff-dialog") }
         rule.onNodeWithTag("staff-phone", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("staff-roles-label", useUnmergedTree = true).assertStarred()
-        rule.onNodeWithTag("staff-name-he", useUnmergedTree = true).assertNotStarred()
-        rule.onNodeWithTag("staff-name-en", useUnmergedTree = true).assertNotStarred()
+        for (part in listOf("first-he", "last-he", "first-en", "last-en")) rule.onNodeWithTag("staff-name-$part", useUnmergedTree = true).assertNotStarred()
     }
 
     @Test fun `change roles stars the roles and the reason`() {
@@ -1832,7 +1837,7 @@ class StaffScreenTest {
     @Test fun `the discard question closes when the person leaves the list while it is open, and the next Back is not swallowed`() {
         val model = editor(ActingRole.manager, editList, StaffFixtures.list(ownRow, bossRow), editList)
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         panelHead("s2").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("staff-discard") }
         reloadList(model)
@@ -1862,7 +1867,7 @@ class StaffScreenTest {
     @Test fun `a row that left the list before Discard was answered is not left open, and Back is not held for it`() {
         val model = editor(ActingRole.manager, editList, StaffFixtures.list(ownRow, editRow))
         enterEdit("s2")
-        put("edit-names-en", "Avi C")
+        put("edit-names-last-en", "C")
         rule.onNodeWithTag("staff-list").performScrollToNode(hasTestTag("staff-row-s9"))
         head("s9").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("staff-discard") }

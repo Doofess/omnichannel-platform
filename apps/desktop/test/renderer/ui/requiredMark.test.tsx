@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { NamePartsInput } from '@omni/client-core';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
@@ -17,11 +18,12 @@ const HE = { language: 'he', form_of_address: null } as const;
 const inHe = (ui: React.ReactNode) => render(<Providers me={HE}>{ui}</Providers>);
 const byId = (host: HTMLElement, id: string) => host.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)!;
 
+const NONE = { firstHe: '', lastHe: '', firstEn: '', lastEn: '' };
 function Names({ rule }: { rule: 'oneOf' | 'both' }) {
-  const [he, setHe] = useState('');
-  const [en, setEn] = useState('');
-  return <NameFields testIdPrefix="n" he={he} en={en} onHe={setHe} onEn={setEn} shown={null} rule={rule} />;
+  const [value, setValue] = useState<NamePartsInput>(NONE);
+  return <NameFields testIdPrefix="n" value={value} onChange={(k, v) => setValue((cur) => ({ ...cur, [k]: v }))} shown={null} rule={rule} />;
 }
+const PARTS = ['first-he', 'last-he', 'first-en', 'last-en'];
 
 describe('the required mark', () => {
   it('a_required_text_field_has_one_hidden_star_and_no_html_required', () => {
@@ -63,28 +65,30 @@ describe('the required mark', () => {
     expectNotStarred(host.querySelector<HTMLElement>('[data-testid="v"]'));
   });
 
-  it('one_of_two_names_lose_the_star_on_the_other_field_while_one_has_text', async () => {
+  it('one_of_two_languages_lose_the_stars_on_the_other_language_while_one_has_text', async () => {
     const host = inHe(<Names rule="oneOf" />);
-    expectStarred(byId(host, 'n-he'));
-    expectStarred(byId(host, 'n-en'));
-    await typeInto(byId(host, 'n-he'), 'דנה');
-    expectNotStarred(byId(host, 'n-en'));
-    expectStarred(byId(host, 'n-he'));
-    await typeInto(byId(host, 'n-he'), '');
-    expectStarred(byId(host, 'n-en'));
+    for (const p of PARTS) expectStarred(byId(host, `n-${p}`));
+    await typeInto(byId(host, 'n-first-he'), 'דנה');
+    expectNotStarred(byId(host, 'n-first-en'));
+    expectNotStarred(byId(host, 'n-last-en'));
+    // a language that has text needs both of its parts
+    expectStarred(byId(host, 'n-first-he'));
+    expectStarred(byId(host, 'n-last-he'));
+    await typeInto(byId(host, 'n-first-he'), '');
+    for (const p of PARTS) expectStarred(byId(host, `n-${p}`));
   });
 
-  it('both_names_are_starred_when_filled_under_the_both_rule', async () => {
+  it('all_four_names_are_starred_when_empty_under_the_both_rule', () => {
     const host = inHe(<Names rule="both" />);
-    await typeInto(byId(host, 'n-he'), 'דנה');
-    await typeInto(byId(host, 'n-en'), 'Dana');
-    expectStarred(byId(host, 'n-he'));
-    expectStarred(byId(host, 'n-en'));
+    for (const p of PARTS) expectStarred(byId(host, `n-${p}`));
   });
 
-  it('names_have_no_star_by_default', () => {
-    const host = inHe(<NameFields testIdPrefix="n" he="" en="" onHe={() => {}} onEn={() => {}} shown={null} />);
-    expectNotStarred(byId(host, 'n-he'));
-    expectNotStarred(byId(host, 'n-en'));
+  it('names_have_no_star_by_default_until_a_language_has_text', async () => {
+    const host = inHe(<NameFields testIdPrefix="n" value={{ ...NONE, firstEn: 'Dana' }} onChange={() => {}} shown={null} />);
+    expectNotStarred(byId(host, 'n-first-he'));
+    expectNotStarred(byId(host, 'n-last-he'));
+    // a started language needs both parts
+    expectStarred(byId(host, 'n-first-en'));
+    expectStarred(byId(host, 'n-last-en'));
   });
 });

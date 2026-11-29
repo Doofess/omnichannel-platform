@@ -21,10 +21,13 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
-import dev.omni.pilot.ui.NAME_MAX
+import dev.omni.pilot.ui.NamePart
+import dev.omni.pilot.ui.NamePartsDraft
+import dev.omni.pilot.ui.NamesNeed
 import dev.omni.pilot.ui.PersonDetails
 import dev.omni.pilot.ui.birthDateToIso
-import dev.omni.pilot.ui.checkNames
+import dev.omni.pilot.ui.checkNameParts
+import dev.omni.pilot.ui.joinName
 import dev.omni.pilot.ui.shownName
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
@@ -47,8 +50,8 @@ import kotlinx.coroutines.launch
  * answer was the hidden earlier card of a number that came back from the staff pool (D500), not a new one.
  */
 data class RegisterMemberState(
-    val nameHe: String = "",
-    val nameEn: String = "",
+    val names: NamePartsDraft = NamePartsDraft(),
+    val nameErrors: Map<NamePart, String> = emptyMap(),
     val phone: String = "",
     val clientNumber: String = "",
     val gender: String? = null,
@@ -57,9 +60,6 @@ data class RegisterMemberState(
     val birthError: String? = null,
     val emailError: String? = null,
     val activateNow: Boolean = false,
-    val heError: String? = null,
-    val enError: String? = null,
-    val namesMissing: Boolean = false,
     val phoneError: Boolean = false,
     val clientNumberError: String? = null,
     val confirming: Boolean = false,
@@ -72,7 +72,7 @@ data class RegisterMemberState(
     val restored: Boolean = false,
 ) {
     /** The name the confirmation shows: the viewer's language, the other one when that is empty. */
-    fun shownName(lang: Lang): String = shownName(nameHe, nameEn, lang)
+    fun shownName(lang: Lang): String = shownName(joinName(names.firstHe, names.lastHe), joinName(names.firstEn, names.lastEn), lang)
 }
 
 private const val CLIENT_NUMBER_INVALID = "CLIENT_NUMBER_INVALID"
@@ -169,9 +169,8 @@ class RegisterMemberModel(
         registerWrite.inputsChanged()
     }
 
-    fun setNameHe(text: String) = edit { it.copy(nameHe = text.take(NAME_MAX), heError = null, namesMissing = false) }
-
-    fun setNameEn(text: String) = edit { it.copy(nameEn = text.take(NAME_MAX), enError = null, namesMissing = false) }
+    /** Types into one name part (cut to 50); the error under that part goes away. */
+    fun setName(part: NamePart, text: String) = edit { it.copy(names = it.names.typed(part, text), nameErrors = it.nameErrors - part) }
 
     fun setPhone(text: String) = edit { it.copy(phone = text, phoneError = false, existing = false, existingNotFound = false, error = null) }
 
@@ -209,18 +208,17 @@ class RegisterMemberModel(
     fun next() {
         val s = _state.value
         if (s.registered != null || s.busy || finished.get()) return
-        val names = checkNames(s.nameHe, s.nameEn)
+        val names = checkNameParts(s.names, need = NamesNeed.None)
         val badPhone = normalizePhone(s.phone.trim()) == null
         val badClient = !CLIENT_NUMBER.matches(s.clientNumber)
         val badBirth = birthIso(s.birthDate) == BAD_BIRTH
         val badEmail = s.email.isNotBlank() && !PersonDetails.isEmail(s.email)
-        val namesOk = names.heError == null && names.enError == null
         _state.update {
             it.copy(
-                heError = names.heError, enError = names.enError, namesMissing = false, phoneError = badPhone, clientNumberError = if (badClient) CLIENT_NUMBER_INVALID else null,
+                nameErrors = NamePart.entries.mapNotNull { p -> names.errorKey(p)?.let { k -> p to k } }.toMap(), phoneError = badPhone, clientNumberError = if (badClient) CLIENT_NUMBER_INVALID else null,
                 birthError = if (badBirth) K.DETAILS_BIRTH_DATE_INVALID else null, emailError = if (badEmail) K.DETAILS_EMAIL_INVALID else null,
                 existing = false, existingNotFound = false, error = null,
-                confirming = namesOk && !badPhone && !badClient && !badBirth && !badEmail,
+                confirming = names.ok && !badPhone && !badClient && !badBirth && !badEmail,
             )
         }
     }
@@ -325,15 +323,15 @@ class RegisterMemberModel(
         val s = _state.value
         if (!s.confirming) return null
         val phone = normalizePhone(s.phone.trim()) ?: return null
-        val names = checkNames(s.nameHe, s.nameEn)
-        if (names.heError != null || names.enError != null || !CLIENT_NUMBER.matches(s.clientNumber)) return null
+        val names = checkNameParts(s.names, need = NamesNeed.None)
+        if (!names.ok || !CLIENT_NUMBER.matches(s.clientNumber)) return null
         val birth = birthIso(s.birthDate)
         if (birth == BAD_BIRTH) return null
         val email = s.email.trim().ifEmpty { null }
         if (email != null && !PersonDetails.isEmail(email)) return null
         return RegisterMemberBody(
             phone_e164 = phone, client_number = s.clientNumber,
-            name_he = names.nameHe, name_en = names.nameEn,
+            first_name_he = names.he.first, last_name_he = names.he.last, first_name_en = names.en.first, last_name_en = names.en.last,
             gender = s.gender?.let { w -> Gender.entries.first { it.name == w } }, birth_date = birth, email = email,
         )
     }

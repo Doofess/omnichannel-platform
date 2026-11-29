@@ -23,6 +23,10 @@ const filled: MyDetails = {
   kind: 'staff',
   name_he: 'דנה לוי',
   name_en: 'Dana Levi',
+  first_name_he: 'דנה',
+  last_name_he: 'לוי',
+  first_name_en: 'Dana',
+  last_name_en: 'Levi',
   gender: 'female',
   birth_date: '1990-02-03',
   email: 'dana@example.test',
@@ -30,6 +34,7 @@ const filled: MyDetails = {
   missing: [],
   locked: [],
 };
+const PARTS = { first_name_he: 'דנה', last_name_he: 'לוי', first_name_en: 'Dana', last_name_en: 'Levi' };
 const me = (details: MyDetails): Me =>
   ({
     account_id: 'a1',
@@ -96,11 +101,14 @@ const settle = () => act(async () => void (await new Promise((r) => setTimeout(r
 const byId = (host: HTMLElement, id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLInputElement;
 const calls = (name: string) => call.mock.calls.filter((c) => c[0] === name);
 const save = (host: HTMLElement) => byId(host, 'details-save');
-const FIELDS = ['details-name-he', 'details-name-en', 'details-birth-date', 'details-email', 'details-city', 'details-street', 'details-house-number'];
+const NAME_IDS = ['details-name-first-he', 'details-name-last-he', 'details-name-first-en', 'details-name-last-en'];
+const FIELDS = [...NAME_IDS, 'details-birth-date', 'details-email', 'details-city', 'details-street', 'details-house-number'];
 
 async function fillAll(host: HTMLElement) {
-  await typeInto(byId(host, 'details-name-he'), 'דנה לוי');
-  await typeInto(byId(host, 'details-name-en'), 'Dana Levi');
+  await typeInto(byId(host, 'details-name-first-he'), 'דנה');
+  await typeInto(byId(host, 'details-name-last-he'), 'לוי');
+  await typeInto(byId(host, 'details-name-first-en'), 'Dana');
+  await typeInto(byId(host, 'details-name-last-en'), 'Levi');
   await click(byId(host, 'details-gender-female'));
   await typeInto(byId(host, 'details-birth-date'), '1990-02-03');
   await typeInto(byId(host, 'details-email'), 'dana@example.test');
@@ -123,11 +131,31 @@ async function fillAddress(host: HTMLElement) {
 }
 
 describe('staff details form', () => {
+  it('staff fill four parts in two rows', async () => {
+    const host = mount(empty);
+    await flush();
+    const rows = [...host.querySelectorAll('.name-row')];
+    expect(rows).toHaveLength(2);
+    // Hebrew first, English second; in each row the first name comes before the last name and each input has its own direction
+    expect([...rows[0]!.querySelectorAll('input')].map((i) => i.getAttribute('data-testid'))).toEqual(['details-name-first-he', 'details-name-last-he']);
+    expect([...rows[1]!.querySelectorAll('input')].map((i) => i.getAttribute('data-testid'))).toEqual(['details-name-first-en', 'details-name-last-en']);
+    expect(rows[0]!.querySelectorAll('input[dir="rtl"]')).toHaveLength(2);
+    expect(rows[1]!.querySelectorAll('input[dir="ltr"]')).toHaveLength(2);
+    await fillAll(host);
+    await click(save(host));
+    const body = calls('putMyDetails')[0]![1] as Record<string, unknown>;
+    expect(body).toMatchObject(PARTS);
+    expect(body).not.toHaveProperty('name_he');
+    expect(body).not.toHaveProperty('name_en');
+  });
+
   it('prefills from me.details', async () => {
     const host = mount(filled);
     await flush();
-    expect(byId(host, 'details-name-he').value).toBe('דנה לוי');
-    expect(byId(host, 'details-name-en').value).toBe('Dana Levi');
+    expect(byId(host, 'details-name-first-he').value).toBe('דנה');
+    expect(byId(host, 'details-name-last-he').value).toBe('לוי');
+    expect(byId(host, 'details-name-first-en').value).toBe('Dana');
+    expect(byId(host, 'details-name-last-en').value).toBe('Levi');
     expect(byId(host, 'details-gender-female').getAttribute('aria-pressed')).toBe('true');
     expect(byId(host, 'details-gender-male').getAttribute('aria-pressed')).toBe('false');
     expect(byId(host, 'details-birth-date').value).toBe('1990-02-03');
@@ -144,7 +172,9 @@ describe('staff details form', () => {
     await flush();
     await click(save(host));
     expect(calls('putMyDetails')).toHaveLength(0);
-    expect(host.textContent).toContain('Fill in a name in Hebrew and in English.');
+    // each language is a first and a last name, and both languages are needed: every part says what it lacks
+    expect(host.textContent!.split('Enter a first name.').length - 1).toBe(2);
+    expect(host.textContent!.split('Enter a last name.').length - 1).toBe(2);
     // gender, birth date and email each say they are required; the address is optional (D507)
     expect(host.textContent!.split('This field is required.').length - 1).toBe(3);
     // one at a time: a form with only the email missing still refuses
@@ -317,7 +347,16 @@ describe('staff details form', () => {
 
   it('a version conflict takes the fresh locked fields', async () => {
     let n = 0;
-    const fresh: MyDetails = { ...filled, name_he: 'דנה כהן', name_en: 'Dana Cohen', locked: ['name_he', 'name_en'] };
+    const fresh: MyDetails = {
+      ...filled,
+      name_he: 'דנה כהן',
+      name_en: 'Dana Cohen',
+      first_name_he: 'דנה',
+      last_name_he: 'כהן',
+      first_name_en: 'Dana',
+      last_name_en: 'Cohen',
+      locked: ['name_he', 'name_en'],
+    };
     const host = mount(empty, {
       putMyDetails: (b: unknown) => (n++ === 0 ? problem('VERSION_CONFLICT', 409) : { account_version: 10, details: { ...fresh, ...(b as object) } }),
       me: () => ({ ...me(fresh), account_version: 9 }),
@@ -327,9 +366,10 @@ describe('staff details form', () => {
     await click(save(host));
     await flush();
     expect(calls('putMyDetails')).toHaveLength(2);
-    expect(calls('putMyDetails')[1]![1]).toMatchObject({ name_he: 'דנה כהן', name_en: 'Dana Cohen', expected_version: 9 });
-    expect(byId(host, 'details-name-he').disabled).toBe(true);
-    expect(byId(host, 'details-name-he').value).toBe('דנה כהן');
+    expect(calls('putMyDetails')[1]![1]).toMatchObject({ first_name_he: 'דנה', last_name_he: 'כהן', first_name_en: 'Dana', last_name_en: 'Cohen', expected_version: 9 });
+    expect(byId(host, 'details-name-last-he').disabled).toBe(true);
+    expect(byId(host, 'details-name-last-he').value).toBe('כהן');
+    expect(byId(host, 'details-name-last-en').value).toBe('Cohen');
   });
 
   it('save sends PUT /me/details then the photo upload and certificates', async () => {
@@ -342,8 +382,7 @@ describe('staff details form', () => {
     expect(names.indexOf('putMyDetails')).toBeLessThan(names.lastIndexOf('myCard'));
     expect(names.indexOf('putMyDetails')).toBeLessThan(names.indexOf('saveCard'));
     expect(calls('putMyDetails')[0]![1]).toEqual({
-      name_he: 'דנה לוי',
-      name_en: 'Dana Levi',
+      ...PARTS,
       gender: 'female',
       birth_date: '1990-02-03',
       email: 'dana@example.test',
@@ -401,9 +440,10 @@ describe('staff details form', () => {
     const locked: MyDetails = { ...filled, email: null, home_address: null, locked: ['name_he', 'name_en', 'gender', 'birth_date'] };
     const host = mount(locked);
     await flush();
-    for (const id of ['details-name-he', 'details-name-en', 'details-birth-date']) expect(byId(host, id).disabled).toBe(true);
+    for (const id of [...NAME_IDS, 'details-birth-date']) expect(byId(host, id).disabled).toBe(true);
     for (const g of ['male', 'female', 'other', 'prefer_not_to_say']) expect((byId(host, `details-gender-${g}`) as unknown as HTMLButtonElement).disabled).toBe(true);
-    expect(byId(host, 'details-name-he').value).toBe('דנה לוי');
+    expect(byId(host, 'details-name-first-he').value).toBe('דנה');
+    expect(byId(host, 'details-name-last-he').value).toBe('לוי');
     expect(byId(host, 'details-email').disabled).toBe(false);
     expect(byId(host, 'details-street').disabled).toBe(false);
     await click(byId(host, 'details-gender-male')); // a disabled chip does not change the value
@@ -411,8 +451,7 @@ describe('staff details form', () => {
     await fillAddress(host);
     await click(save(host));
     expect(calls('putMyDetails')[0]![1]).toEqual({
-      name_he: 'דנה לוי',
-      name_en: 'Dana Levi',
+      ...PARTS,
       gender: 'female',
       birth_date: '1990-02-03',
       email: 'dana@example.test',
@@ -421,23 +460,45 @@ describe('staff details form', () => {
     });
   });
 
+  it('a locked language shows both parts read-only', async () => {
+    // Hebrew is held as a whole (even a one-word name with no last name); English is still typed.
+    const held: MyDetails = { ...filled, name_he: 'דנה', first_name_he: 'דנה', last_name_he: null, name_en: null, first_name_en: null, last_name_en: null, locked: ['name_he'] };
+    const host = mount(held);
+    await flush();
+    for (const id of ['details-name-first-he', 'details-name-last-he']) {
+      expect(byId(host, id).disabled, id).toBe(true);
+      expectNotStarred(byId(host, id));
+    }
+    expect(byId(host, 'details-name-first-he').value).toBe('דנה');
+    expect(byId(host, 'details-name-last-he').value).toBe('');
+    for (const id of ['details-name-first-en', 'details-name-last-en']) {
+      expect(byId(host, id).disabled, id).toBe(false);
+      expectStarred(byId(host, id));
+    }
+    await typeInto(byId(host, 'details-name-first-en'), 'Dana');
+    await typeInto(byId(host, 'details-name-last-en'), 'Levi');
+    await click(save(host));
+    expect(calls('putMyDetails')).toHaveLength(1);
+    expect(calls('putMyDetails')[0]![1]).toMatchObject({ first_name_he: 'דנה', last_name_he: null, first_name_en: 'Dana', last_name_en: 'Levi' });
+  });
+
   it('a locked field is not validated by the form', async () => {
     // the held value is sent as it was received even when it would fail today's rules (a held future date, a mixed name)
-    const odd: MyDetails = { ...filled, name_he: 'Dana 1', birth_date: '2999-01-01', locked: ['name_he', 'birth_date'] };
+    const odd: MyDetails = { ...filled, name_he: 'Dana 1', first_name_he: 'Dana', last_name_he: '1', birth_date: '2999-01-01', locked: ['name_he', 'birth_date'] };
     const host = mount(odd);
     await flush();
     await click(save(host));
-    expect(calls('putMyDetails')[0]![1]).toMatchObject({ name_he: 'Dana 1', birth_date: '2999-01-01' });
+    expect(calls('putMyDetails')[0]![1]).toMatchObject({ first_name_he: 'Dana', last_name_he: '1', birth_date: '2999-01-01' });
     expect(host.textContent).not.toContain('The birth date must be in the past.');
   });
 
   it('a first form checks a prefilled name by its letters, as the server does', async () => {
     // not confirmed yet: nothing is locked, and the server checks every name of a first form, the stored one too
-    const host = mount({ ...filled, name_he: 'Dana 1' });
+    const host = mount({ ...filled, name_he: 'Dana לוי', first_name_he: 'Dana' });
     await flush();
     await click(save(host));
     expect(calls('putMyDetails')).toHaveLength(0);
-    expect(host.textContent).toContain('The Hebrew name must be in Hebrew letters.');
+    expect(byId(host, 'details-name-first-he').closest('.field')!.textContent).toContain('The Hebrew name must be in Hebrew letters.');
   });
 
   it('a first form locks nothing', async () => {
@@ -533,7 +594,7 @@ describe('staff details form, photo required (D505)', () => {
 });
 
 describe('staff details form required marks (D503)', () => {
-  const MARKED = ['details-name-he', 'details-name-en', 'details-birth-date', 'details-email'];
+  const MARKED = [...NAME_IDS, 'details-birth-date', 'details-email'];
 
   it('stars the names, gender, birth date and email, not the optional photo or the optional address', async () => {
     const host = mount(empty);
@@ -547,10 +608,12 @@ describe('staff details form required marks (D503)', () => {
   it('a locked name, gender and birth date get no star (D467)', async () => {
     const host = mount({ ...filled, email: null, home_address: null, locked: ['name_he', 'gender', 'birth_date'] });
     await flush();
-    expectNotStarred(byId(host, 'details-name-he'));
+    expectNotStarred(byId(host, 'details-name-first-he'));
+    expectNotStarred(byId(host, 'details-name-last-he'));
     expectNotStarred(byId(host, 'details-birth-date'));
     expect(host.querySelector('#dt-gender-label .field-required')).toBeNull();
-    expectStarred(byId(host, 'details-name-en'));
+    expectStarred(byId(host, 'details-name-first-en'));
+    expectStarred(byId(host, 'details-name-last-en'));
     expectStarred(byId(host, 'details-email'));
   });
 

@@ -2,8 +2,8 @@
  * The one rule for a person's name in two languages (L16). The Hebrew name holds Hebrew letters (U+05D0 to U+05EA) and
  * no Latin letter; the English name holds Latin letters and no Hebrew letter. Each needs at least one letter of its
  * own script, so digits alone fail. Marks (geresh, gershayim, apostrophe, hyphen, space) are neither script.
- * `packages/client-core/src/names.ts` and `PersonNames.kt` apply the same rule; the shared cases are in
- * `packages/client-core/test/name-vectors.json`.
+ * Since Q1 (D542) the rule is applied to each first and last name by `name-parts.ts`, which `packages/client-core` and
+ * `PersonNames.kt` share; the shared cases are in `packages/api-contract/test/name-part-vectors.json`.
  */
 export const NAME_MAX = 120;
 

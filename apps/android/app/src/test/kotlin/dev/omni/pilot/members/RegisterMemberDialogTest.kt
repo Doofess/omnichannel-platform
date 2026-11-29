@@ -18,6 +18,7 @@ import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.editableText
 import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.ui.NamePart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -77,7 +78,7 @@ class RegisterMemberDialogTest {
         rule.onNodeWithTag("register-phone", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("register-client", useUnmergedTree = true).assertStarred()
         rule.onNodeWithTag("register-email", useUnmergedTree = true).assertNotStarred()
-        rule.onNodeWithTag("register-name-he", useUnmergedTree = true).assertNotStarred()
+        rule.onNodeWithTag("register-name-first-he", useUnmergedTree = true).assertNotStarred()
         rule.onNodeWithTag("register-birth-date", useUnmergedTree = true).assertNotStarred()
     }
 
@@ -96,7 +97,8 @@ class RegisterMemberDialogTest {
     @Config(sdk = [35], qualifiers = "w360dp-h640dp")
     @Test fun `the confirmation's buttons show without scrolling`() {
         val model = registerModel()
-        model.setNameEn("Dana Levi")
+        model.setName(NamePart.FirstEn, "Dana")
+        model.setName(NamePart.LastEn, "Levi")
         model.setPhone("0521234567")
         model.setClientNumber("12345")
         model.next()
@@ -113,7 +115,8 @@ class RegisterMemberDialogTest {
         fake.on("POST", "/branches/b1/members/m1/activity", Answer.problem(403, "FORBIDDEN"))
         val model = registerModel()
         model.setActivateNow(true)
-        model.setNameEn("Dana Levi")
+        model.setName(NamePart.FirstEn, "Dana")
+        model.setName(NamePart.LastEn, "Levi")
         model.setPhone("0521234567")
         model.setClientNumber("12345")
         model.next()

@@ -71,7 +71,7 @@ describe('import CLI: template', () => {
     const ok = await runCli(['template', '--out', out], env);
     expect(ok).toEqual({ code: 0, lines: ['template written'] });
     const read = await readWorkbook(await readFile(out));
-    expect(read.templateVersion).toBe(3);
+    expect(read.templateVersion).toBe(4);
 
     const inRepo = await runCli(['template', '--out', join(repoRoot(), 'x.xlsx')], env);
     expect(inRepo).toEqual({ code: 2, lines: ['error PATH_IN_REPO'] });
@@ -95,7 +95,7 @@ describe('import CLI: stage', () => {
     expect(batch).toMatchObject({
       state: 'uploaded',
       source_system: 'legacy',
-      template_version: 3,
+      template_version: 4,
       trainer_mappings: {},
       row_count: 5,
       valid_count: 0,
@@ -273,7 +273,7 @@ describe('import CLI: validate', () => {
     });
     expect(memory.orphanPackageRows).toHaveLength(1);
     const expected = computeDigest({
-      templateVersion: 3,
+      templateVersion: 4,
       sourceChecksum: createHash('sha256').update(bytes).digest('hex'),
       cutover: '2026-11-30',
       staffMappings: memory.staffMappings,

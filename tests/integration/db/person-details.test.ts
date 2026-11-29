@@ -722,12 +722,31 @@ describe('me_details', () => {
        where id = ${staffId}`;
     const r = await meDetails(acct);
     expect(Object.keys(r!).sort()).toEqual(
-      ['birth_date', 'confirmed', 'email', 'gender', 'home_address', 'kind', 'name_en', 'name_he', 'staff_acts', 'staff_photo'].sort(),
+      [
+        'birth_date',
+        'confirmed',
+        'email',
+        'first_name_en',
+        'first_name_he',
+        'gender',
+        'home_address',
+        'kind',
+        'last_name_en',
+        'last_name_he',
+        'name_en',
+        'name_he',
+        'staff_acts',
+        'staff_photo',
+      ].sort(),
     );
     expect(r).toEqual({
       kind: 'staff',
       name_he: 'שם עובד',
       name_en: 'Staff Name',
+      first_name_he: 'שם',
+      last_name_he: 'עובד',
+      first_name_en: 'Staff',
+      last_name_en: 'Name',
       gender: 'female',
       birth_date: '1985-03-04',
       email: 'staff@example.invalid',
@@ -754,6 +773,10 @@ describe('me_details', () => {
       kind: 'member',
       name_he: null,
       name_en: EN,
+      first_name_he: null,
+      last_name_he: null,
+      first_name_en: 'Dana',
+      last_name_en: 'Levi',
       gender: null,
       birth_date: '1990-05-17',
       email: null,

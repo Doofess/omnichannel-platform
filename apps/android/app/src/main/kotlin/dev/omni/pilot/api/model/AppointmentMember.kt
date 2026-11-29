@@ -7,4 +7,5 @@ import kotlinx.serialization.Serializable
 data class AppointmentMember(
     val id: String,
     val display_name: String? = null,
+    val first_name: String? = null,
 )

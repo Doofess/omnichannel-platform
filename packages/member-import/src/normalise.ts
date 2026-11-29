@@ -1,12 +1,11 @@
 import {
   CLIENT_NUMBER,
   GENDERS,
-  NAME_MAX,
+  checkLanguage,
   isBirthDate,
   isEmail,
-  isEnglishName,
-  isHebrewName,
   type Gender,
+  type NameLang,
 } from '@omni/api-contract';
 import { normaliseText, type CellRead } from './cells.js';
 import { GENDER_WORDS } from './template-v3.js';
@@ -28,39 +27,58 @@ export function clientId(c: CellRead): Norm<string> {
   return withText(c, (text) => (CLIENT_NUMBER.test(text) ? ok(text) : fail('invalid')));
 }
 
-export interface PersonNames {
-  name_he: string | null;
-  name_en: string | null;
+/** A member's name as the four parts of template version 4 (D544), in the column keys of `import_rows`. */
+export interface PartFields {
+  first_name_he: string | null;
+  last_name_he: string | null;
+  first_name_en: string | null;
+  last_name_en: string | null;
 }
 
 type NameCode = 'missing' | 'malformed' | 'invalid';
-export type PersonNamesResult = { ok: true; value: PersonNames } | { ok: false; codes: NameCode[] };
+export type PersonNamePartsResult = { ok: true; value: PartFields } | { ok: false; codes: NameCode[] };
+
+const LANGS: readonly NameLang[] = ['he', 'en'];
 
 /**
- * One name column (D443): blank is no name, a cell of the wrong kind is `malformed`, text over
- * NAME_MAX characters or in the wrong script (`isHebrewName` / `isEnglishName` of the API contract, the one letter
- * rule) is `invalid`. The cell text is already trimmed and collapsed.
+ * A member's four name parts from one row (D542, D543): each language through the part rule of the API contract
+ * (`checkLanguage`, with no stored value, so the letter rule applies to every part), then at least one language present.
+ * A part problem of `missing` (a language with one part) is `missing`; `letters` or `too_long` (over NAME_PART_MAX) is
+ * `invalid`; a part cell that is not text is `malformed`, and its language is not checked further. Blank cells are no
+ * part. A failure lists each distinct code once, in the order found (`missing` for no language only when nothing else
+ * failed). The cell text is normalised again, so direct callers are safe.
  */
-function nameColumn(c: CellRead | undefined, fits: (name: string) => boolean): Norm<string | null> {
-  if (c === undefined || c.kind === 'blank') return ok(null);
-  if (c.kind !== 'text') return fail('malformed');
-  const text = normaliseText(c.text);
-  if (text === '') return ok(null);
-  return [...text].length <= NAME_MAX && fits(text) ? ok(text) : fail('invalid');
-}
-
-/**
- * A member's two names from one row: `name_he` and `name_en`, each checked against the field rule, at least one present.
- * A failure lists each distinct code once (`missing` only when both columns are empty).
- */
-export function personNames(cells: Readonly<Record<string, CellRead>>): PersonNamesResult {
-  const he = nameColumn(cells['name_he'], isHebrewName);
-  const en = nameColumn(cells['name_en'], isEnglishName);
+export function personNameParts(cells: Readonly<Record<string, CellRead>>): PersonNamePartsResult {
   const codes: NameCode[] = [];
-  for (const r of [he, en]) if (!r.ok && !codes.includes(r.code)) codes.push(r.code);
+  const add = (code: NameCode): void => {
+    if (!codes.includes(code)) codes.push(code);
+  };
+  const value: PartFields = { first_name_he: null, last_name_he: null, first_name_en: null, last_name_en: null };
+  // A blank cell is an empty part; a cell that is not text is null (malformed).
+  const read = (key: string): string | null => {
+    const c = cells[key];
+    if (c === undefined || c.kind === 'blank') return '';
+    return c.kind === 'text' ? normaliseText(c.text) : null;
+  };
+  let present = false;
+  for (const lang of LANGS) {
+    const first = read(`first_name_${lang}`);
+    const last = read(`last_name_${lang}`);
+    if (first === null || last === null) {
+      add('malformed');
+      present = true;
+      continue;
+    }
+    const check = checkLanguage(lang, { first, last });
+    for (const problem of [check.firstProblem, check.lastProblem]) {
+      if (problem !== null) add(problem === 'missing' ? 'missing' : 'invalid');
+    }
+    if (check.first !== null || check.last !== null) present = true;
+    value[`first_name_${lang}` as const] = check.first;
+    value[`last_name_${lang}` as const] = check.last;
+  }
   if (codes.length > 0) return { ok: false, codes };
-  const value = { name_he: he.ok ? he.value : null, name_en: en.ok ? en.value : null };
-  return value.name_he === null && value.name_en === null ? { ok: false, codes: ['missing'] } : { ok: true, value };
+  return present ? { ok: true, value } : { ok: false, codes: ['missing'] };
 }
 
 /** Accepts 05XXXXXXXX, +9725XXXXXXXX and 9725XXXXXXXX with separators, or a number 5XXXXXXXX that lost its zero. Returns +9725XXXXXXXX. */

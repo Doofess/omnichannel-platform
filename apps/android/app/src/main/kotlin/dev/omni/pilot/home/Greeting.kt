@@ -64,3 +64,15 @@ fun displayNameFor(me: Me, branchId: String, role: ActingRole?): String? {
     val member = entry.member_display_name?.takeIf { it.isNotBlank() }
     return if (role != null && role.isStaff()) staff ?: member else member ?: staff
 }
+
+/**
+ * The name the Home greeting uses: the saved first name for the account at [branchId] acting as [role] (D542). A staff role prefers
+ * the staff first name, then the member's; the member role (or none) the reverse. Blank counts as absent; null means the greeting
+ * stands alone, there is no fallback to the full name.
+ */
+fun greetingNameFor(me: Me, branchId: String, role: ActingRole?): String? {
+    val entry = me.branches.firstOrNull { it.branch_id == branchId } ?: return null
+    val staff = entry.staff_first_name?.takeIf { it.isNotBlank() }
+    val member = entry.member_first_name?.takeIf { it.isNotBlank() }
+    return if (role != null && role.isStaff()) staff ?: member else member ?: staff
+}

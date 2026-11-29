@@ -303,23 +303,40 @@ class MemberEndpointsTest {
         assertEquals(Json.parseToJsonElement("""{"client_number":"54321","reason":"typo","expected_member_version":7}"""), Json.parseToJsonElement(req.body))
     }
 
-    @Test fun `updateMemberNames_patches_names_path`() = runBlocking {
+    @Test fun `updateMemberNames sends the four parts as explicit nulls and no full names`() = runBlocking {
         fake.on("PATCH", "$members/names", memberAnswer())
-        fake.api.updateMemberNames(branch, ActingRole.manager, "m1", UpdateMemberNamesBody(name_he = "דנה לוי", name_en = null, expected_member_version = 7), key)
+        // The full names of the body are never written: even when set, only the four parts reach the server.
+        fake.api.updateMemberNames(
+            branch, ActingRole.manager, "m1",
+            UpdateMemberNamesBody(name_he = "אחר", expected_member_version = 7, first_name_he = "דנה", last_name_he = "לוי"), key,
+        )
         val req = fake.requestsTo("PATCH", "$members/names").single()
         assertEquals("manager", req.headers["x-acting-role"])
         assertEquals("k".repeat(32), req.headers["idempotency-key"])
-        assertEquals(Json.parseToJsonElement("""{"name_he":"דנה לוי","name_en":null,"expected_member_version":7}"""), Json.parseToJsonElement(req.body))
+        assertEquals(Json.parseToJsonElement("""{"first_name_he":"דנה","last_name_he":"לוי","first_name_en":null,"last_name_en":null,"expected_member_version":7}"""), Json.parseToJsonElement(req.body))
     }
 
-    @Test fun `updateStaffNames sends both name keys, a cleared one as null`() = runBlocking {
+    @Test fun `updateStaffNames sends the four parts, a cleared one as null`() = runBlocking {
         val row = """{"staff_id":"s1","staff_number":1,"display_name":"Tali","phone_e164":null,"state":"active","roles":["trainer"],"version":3,"name_en":"Tali"}"""
         fake.on("PATCH", "/branches/$branch/staff/s1/names", Answer.Reply(200, """{"data":$row,"request_id":"r"}"""))
-        val out = fake.api.updateStaffNames(branch, ActingRole.manager, "s1", UpdateStaffNamesBody(name_he = null, name_en = "Tali", expected_version = 2), key)
+        val out = fake.api.updateStaffNames(branch, ActingRole.manager, "s1", UpdateStaffNamesBody(expected_version = 2, first_name_en = "Tali", last_name_en = "Levi"), key)
         assertEquals("Tali", out.name_en)
         assertNull(out.name_he)
         val req = fake.requestsTo("PATCH", "/branches/$branch/staff/s1/names").single()
-        assertEquals(Json.parseToJsonElement("""{"name_he":null,"name_en":"Tali","expected_version":2}"""), Json.parseToJsonElement(req.body))
+        assertEquals(Json.parseToJsonElement("""{"first_name_he":null,"last_name_he":null,"first_name_en":"Tali","last_name_en":"Levi","expected_version":2}"""), Json.parseToJsonElement(req.body))
+    }
+
+    @Test fun `a register answer keeps its name parts when it becomes a member`() {
+        val answered = OmniJson.json.decodeFromString(
+            dev.omni.pilot.api.model.RegisteredMember.serializer(),
+            dev.omni.pilot.appointments.member.MemberFixtures.member().dropLast(1) +
+                ""","first_name_he":"דנה","last_name_he":"לוי","first_name_en":"Dana","last_name_en":"Levi","restored":false}""",
+        )
+        val m = answered.toMember()
+        assertEquals("דנה", m.first_name_he)
+        assertEquals("לוי", m.last_name_he)
+        assertEquals("Dana", m.first_name_en)
+        assertEquals("Levi", m.last_name_en)
     }
 
     @Test fun `setMemberActivity posts active, version and reason`() = runBlocking {

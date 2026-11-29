@@ -93,6 +93,15 @@ svg[data-mirror='rtl']:dir(rtl) {
 .field-label {
   font-weight: 600;
 }
+/* A person's name in one language (Q1, D542): the first name at the row's start, the last name beside it, two equal columns.
+   minmax(0, 1fr) lets a long name scroll inside its input instead of pushing the row wider than the form. The labels are
+   short and equally long, so they wrap together; the inputs stay level with each other. */
+.name-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-m) 12px;
+  align-items: start;
+}
 .field-input {
   min-block-size: 40px;
   padding-inline: var(--space-m);

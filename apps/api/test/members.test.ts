@@ -74,7 +74,7 @@ describe('register', () => {
 
   it('form_of_address in the body is 400 INVALID_REQUEST (D464) and no member is created', async () => {
     const phone = randomPhone();
-    expectProblem(await register(w, w.receptionist, 'receptionist', { display_name: 'New', client_number: num(), phone_e164: phone, form_of_address: 'feminine' }), 400, 'INVALID_REQUEST');
+    expectProblem(await register(w, w.receptionist, 'receptionist', { display_name: 'New Member', client_number: num(), phone_e164: phone, form_of_address: 'feminine' }), 400, 'INVALID_REQUEST');
     const n = (await owner`select count(*)::int as n from app.member_records where branch_id = ${w.b.branchId} and phone_e164 = ${phone}`)[0]!['n'];
     expect(n).toBe(0);
   });
@@ -130,7 +130,7 @@ describe('register', () => {
   it('a blank name or an unknown field is INVALID_REQUEST', async () => {
     expectProblem(await register(w, w.receptionist, 'receptionist', { display_name: '   ', client_number: num(), phone_e164: randomPhone() }), 400, 'INVALID_REQUEST');
     expectProblem(
-      await register(w, w.receptionist, 'receptionist', { display_name: 'X', client_number: num(), phone_e164: randomPhone(), active: true }),
+      await register(w, w.receptionist, 'receptionist', { display_name: 'X Y', client_number: num(), phone_e164: randomPhone(), active: true }),
       400,
       'INVALID_REQUEST',
     );
@@ -141,7 +141,7 @@ describe('register', () => {
   // all members, so the case now covers a second registrar and the refused trainer.
   it('the same phone twice is PHONE_ALREADY_REGISTERED; a trainer is refused, not told the phone is taken', async () => {
     const phone = randomPhone();
-    expect((await register(w, w.receptionist, 'receptionist', { display_name: 'First', client_number: num(), phone_e164: phone })).status).toBe(201);
+    expect((await register(w, w.receptionist, 'receptionist', { display_name: 'First One', client_number: num(), phone_e164: phone })).status).toBe(201);
     expectProblem(await register(w, w.manager, 'manager', { display_name: 'Second dup', client_number: num(), phone_e164: phone }), 409, 'PHONE_ALREADY_REGISTERED');
     expectProblem(await register(w, w.trainerB, 'trainer', { display_name: 'Third dup', client_number: num(), phone_e164: phone }), 403, 'STAFF_GRANT_REQUIRED');
     const n = (await owner`select count(*)::int as n from app.member_records where branch_id = ${w.b.branchId} and phone_e164 = ${phone}`)[0]!['n'];
@@ -177,7 +177,7 @@ describe('register', () => {
           'content-type': 'application/json',
           'idempotency-key': key,
         },
-        body: JSON.stringify({ display_name: 'Replay', client_number: replayNumber, phone_e164: phone }),
+        body: JSON.stringify({ display_name: 'Replay Name', client_number: replayNumber, phone_e164: phone }),
       });
     const first = await go();
     const second = await go();
