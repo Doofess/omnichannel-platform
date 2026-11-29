@@ -147,6 +147,22 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     setNotFound(false);
   };
 
+  // #213: the window's body scrolls at the app's smallest size (640 high), so a press that finds an error brings the first
+  // field in error into view. DOM order is the order on screen; focus scrolls the field in. Never on open, on typing or on Back.
+  const body = useRef<HTMLDivElement>(null);
+  const [focusTick, setFocusTick] = useState(0);
+  const revealFirstError = () => body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  useEffect(() => {
+    if (focusTick > 0) revealFirstError();
+  }, [focusTick]);
+  // A refused registration returns to the form (the step is set before the failure arrives): a field refusal focuses its field,
+  // the "already registered" block at the bottom scrolls into view. A new answer is a new object, so each refusal reveals again.
+  useEffect(() => {
+    if (!regFailure) return;
+    if (fieldFailure) revealFirstError();
+    else if (existing) body.current?.querySelector('.reg-existing')?.scrollIntoView?.({ block: 'nearest' });
+  }, [regFailure]);
+
   const next = () => {
     // Names are optional (D466): a language that has any part needs both, each part in its own letters.
     const badName = !names.ok;
@@ -161,7 +177,10 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     setEmailError(badEmail);
     // An error that was already showing changes no state, so the refusal itself opens the group it is in.
     if (badBirth || badEmail) setMoreOpen(true);
-    if (badName || badPhone || badClient || badBirth || badEmail) return;
+    if (badName || badPhone || badClient || badBirth || badEmail) {
+      setFocusTick((n) => n + 1);
+      return;
+    }
     reg.reset();
     setStep('confirm');
   };
@@ -290,7 +309,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
         )
       }
     >
-      <div className="book-form" data-testid="register-dialog">
+      <div className="book-form" data-testid="register-dialog" ref={body}>
         {failed ? (
           <div data-testid="register-activation-failed">
             <Banner tone="danger">{t('memberAdmin.activationFailed')}</Banner>

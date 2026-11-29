@@ -582,4 +582,70 @@ class RegisterMemberModelTest {
         awaitUntil { m.open.value != null }
         assertEquals(K.FEEDBACK_MEMBER_REGISTERED_ACTIVE, Feedback.message.value)
     }
+
+    @Test fun `focusTick grows on a Continue that finds an error and again on a second one`() {
+        val m = model()
+        assertEquals(0, m.state.value.focusTick)
+        m.setPhone("12345")
+        m.next()
+        assertEquals(1, m.state.value.focusTick)
+        m.next()
+        assertEquals(2, m.state.value.focusTick)
+    }
+
+    @Test fun `focusTick grows for a name part, the birth date and the email errors too`() {
+        val m = model()
+        m.setName(NamePart.FirstHe, "Dana")
+        m.setPhone("0521234567")
+        m.setClientNumber("12345")
+        m.next()
+        assertEquals(1, m.state.value.focusTick)
+        m.setName(NamePart.FirstHe, "")
+        m.setBirthDate("31/02/2000")
+        m.next()
+        assertEquals(2, m.state.value.focusTick)
+        m.setBirthDate("")
+        m.setEmail("not-an-email")
+        m.next()
+        assertEquals(3, m.state.value.focusTick)
+    }
+
+    @Test fun `focusTick stays on a clean Continue, on typing and on Back`() {
+        val m = model()
+        m.fill()
+        assertTrue(m.state.value.confirming)
+        assertEquals(0, m.state.value.focusTick)
+        m.back()
+        assertEquals(0, m.state.value.focusTick)
+        m.setPhone("0521234568")
+        m.setClientNumber("54321")
+        m.setName(NamePart.FirstHe, "דנה")
+        m.setEmail("a@b.co")
+        assertEquals(0, m.state.value.focusTick)
+    }
+
+    @Test fun `focusTick grows when a refused registration returns to the form with CLIENT_NUMBER_TAKEN or PHONE_IS_STAFF`() = runBlocking {
+        fake.on("POST", list, Answer.problem(409, "CLIENT_NUMBER_TAKEN"))
+        val taken = model()
+        taken.fill()
+        assertEquals(0, taken.state.value.focusTick)
+        taken.press()
+        assertEquals(1, taken.state.value.focusTick)
+        fake.on("POST", list, Answer.problem(409, "PHONE_IS_STAFF"))
+        val staff = model()
+        staff.fill()
+        staff.press()
+        assertEquals(1, staff.state.value.focusTick)
+        assertEquals("PHONE_IS_STAFF", staff.state.value.error)
+    }
+
+    @Test fun `focusTick grows for PHONE_INVALID, CLIENT_NUMBER_INVALID, PHONE_ALREADY_REGISTERED and another failure`() = runBlocking {
+        for ((status, code) in listOf(400 to "PHONE_INVALID", 400 to "CLIENT_NUMBER_INVALID", 409 to "PHONE_ALREADY_REGISTERED", 500 to "INTERNAL")) {
+            fake.on("POST", list, Answer.problem(status, code))
+            val m = model()
+            m.fill()
+            m.press()
+            assertEquals(code, 1, m.state.value.focusTick)
+        }
+    }
 }

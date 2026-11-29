@@ -3,6 +3,9 @@ package dev.omni.pilot.members
 import org.robolectric.annotation.Config
 import dev.omni.pilot.testing.Answer
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import dev.omni.pilot.testing.assertNotStarred
 import dev.omni.pilot.testing.assertStarred
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -127,5 +130,152 @@ class RegisterMemberDialogTest {
         rule.onNodeWithTag("register-retry").assertIsDisplayed()
         rule.onNodeWithTag("register-open-member").assertIsDisplayed()
         rule.onNodeWithTag("register-cancel").assertIsDisplayed()
+    }
+
+    // --- Issue #213: Continue (or a refused registration) brings the first field in error into view ---
+
+    private fun valid(): RegisterMemberModel = registerModel().also {
+        it.setPhone("0521234567")
+        it.setClientNumber("12345")
+    }
+
+    private fun show(model: RegisterMemberModel) = rule.setOmni { RegisterMemberDialog(model, onDismiss = {}) }
+
+    private fun scrollToBottom() {
+        rule.onNodeWithTag("register-activate").performScrollTo()
+    }
+
+    /** Scrolls to the bottom (the field must be out of sight unless it sits there), presses Continue and expects the field shown, and focused when an input. */
+    private fun assertRevealed(tag: String, focused: Boolean = true, hiddenAtBottom: Boolean = true) {
+        scrollToBottom()
+        if (hiddenAtBottom) rule.onNodeWithTag(tag).assertIsNotDisplayed()
+        rule.onNodeWithTag("register-continue").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(tag).assertIsDisplayed()
+        if (focused) rule.onNodeWithTag(tag).assertIsFocused()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a name part in error from the end of the form is scrolled up to and focused`() {
+        val model = valid()
+        model.setName(NamePart.LastHe, "לוי")
+        show(model)
+        assertRevealed("register-name-first-he")
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `an English name part in error is scrolled to and focused`() {
+        val model = valid()
+        model.setName(NamePart.FirstEn, "Dana")
+        show(model)
+        assertRevealed("register-name-last-en")
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a bad phone from the end of the form is scrolled up to and focused`() {
+        val model = valid()
+        model.setPhone("12345")
+        show(model)
+        assertRevealed("register-phone")
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a bad client number from the end of the form is scrolled up to and focused`() {
+        val model = valid()
+        model.setClientNumber("123")
+        show(model)
+        assertRevealed("register-client")
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a bad birth date from the end of the form is shown and focused`() {
+        val model = valid()
+        model.setBirthDate("31/02/2000")
+        show(model)
+        assertRevealed("register-birth-date", hiddenAtBottom = false)
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a bad email is shown and focused`() {
+        val model = valid()
+        model.setEmail("not-an-email")
+        show(model)
+        assertRevealed("register-email", hiddenAtBottom = false)
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `with a name part and the email both wrong the first on screen wins`() {
+        val model = valid()
+        model.setName(NamePart.FirstEn, "Dana")
+        model.setEmail("not-an-email")
+        show(model)
+        scrollToBottom()
+        rule.onNodeWithTag("register-continue").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("register-name-last-en").assertIsDisplayed().assertIsFocused()
+        rule.onNodeWithTag("register-email").assertIsNotFocused()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a second Continue with the same error reveals the field again`() {
+        val model = valid()
+        model.setName(NamePart.LastHe, "לוי")
+        show(model)
+        assertRevealed("register-name-first-he")
+        scrollToBottom()
+        rule.onNodeWithTag("register-name-first-he").assertIsNotDisplayed()
+        rule.onNodeWithTag("register-continue").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("register-name-first-he").assertIsDisplayed().assertIsFocused()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a refusal with CLIENT_NUMBER_TAKEN after Confirm returns to the form with the client number in view and focused`() {
+        fake.on("POST", "/branches/b1/members", Answer.problem(409, "CLIENT_NUMBER_TAKEN"))
+        val model = valid()
+        model.next()
+        show(model)
+        rule.waitUntil(5_000) { exists("register-confirm") }
+        rule.onNodeWithTag("register-confirm").performClick()
+        rule.waitUntil(5_000) { exists("register-client") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("register-client").assertIsDisplayed().assertIsFocused()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a banner-only refusal brings the banner into view and focuses no field`() {
+        fake.on("POST", "/branches/b1/members", Answer.problem(409, "PHONE_IS_STAFF"))
+        val model = valid()
+        model.next()
+        show(model)
+        rule.waitUntil(5_000) { exists("register-confirm") }
+        rule.onNodeWithTag("register-confirm").performClick()
+        rule.waitUntil(5_000) { exists("register-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("register-error").assertIsDisplayed()
+        rule.onNodeWithTag("register-phone").assertIsNotFocused()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `opening the window, typing and Back from the confirmation reveal nothing`() {
+        val model = valid()
+        model.setPhone("12345")
+        model.next()
+        assertEquals(1, model.state.value.focusTick)
+        show(model)
+        rule.waitForIdle()
+        rule.onNodeWithTag("register-phone").assertIsNotFocused()
+        rule.onNodeWithTag("register-phone").performTextInput("0")
+        rule.waitForIdle()
+        rule.onNodeWithTag("register-name-first-he").assertIsNotFocused()
+        model.setPhone("0521234567")
+        model.next()
+        rule.waitUntil(5_000) { exists("register-back") }
+        rule.onNodeWithTag("register-back").performClick()
+        rule.waitUntil(5_000) { exists("register-phone") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("register-phone").assertIsNotFocused()
+        rule.onNodeWithTag("register-client").assertIsNotFocused()
+        assertEquals(1, model.state.value.focusTick)
     }
 }

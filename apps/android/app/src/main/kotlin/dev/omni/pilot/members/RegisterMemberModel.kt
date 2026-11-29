@@ -47,7 +47,9 @@ import kotlinx.coroutines.launch
  * member once the register write was answered: from then on register is never sent again. [activationFailed] says the
  * registration is saved but the follow-up activation was not done. [existing] is the duplicate-phone state (the window
  * offers the member already registered), [existingNotFound] says that member could not be listed. [restored] says the register
- * answer was the hidden earlier card of a number that came back from the staff pool (D500), not a new one.
+ * answer was the hidden earlier card of a number that came back from the staff pool (D500), not a new one. [focusTick] grows each
+ * time a press found something wrong (Continue, or a refused registration back to the form), so the window brings the first field
+ * in error, or the banner, into view (constraint 18, issue #213); typing, opening and [RegisterMemberModel.back] leave it.
  */
 data class RegisterMemberState(
     val names: NamePartsDraft = NamePartsDraft(),
@@ -70,6 +72,7 @@ data class RegisterMemberState(
     val existing: Boolean = false,
     val existingNotFound: Boolean = false,
     val restored: Boolean = false,
+    val focusTick: Int = 0,
 ) {
     /** The name the confirmation shows: the viewer's language, the other one when that is empty. */
     fun shownName(lang: Lang): String = shownName(joinName(names.firstHe, names.lastHe), joinName(names.firstEn, names.lastEn), lang)
@@ -213,12 +216,13 @@ class RegisterMemberModel(
         val badClient = !CLIENT_NUMBER.matches(s.clientNumber)
         val badBirth = birthIso(s.birthDate) == BAD_BIRTH
         val badEmail = s.email.isNotBlank() && !PersonDetails.isEmail(s.email)
+        val ok = names.ok && !badPhone && !badClient && !badBirth && !badEmail
         _state.update {
             it.copy(
                 nameErrors = NamePart.entries.mapNotNull { p -> names.errorKey(p)?.let { k -> p to k } }.toMap(), phoneError = badPhone, clientNumberError = if (badClient) CLIENT_NUMBER_INVALID else null,
                 birthError = if (badBirth) K.DETAILS_BIRTH_DATE_INVALID else null, emailError = if (badEmail) K.DETAILS_EMAIL_INVALID else null,
                 existing = false, existingNotFound = false, error = null,
-                confirming = names.ok && !badPhone && !badClient && !badBirth && !badEmail,
+                confirming = ok, focusTick = if (ok) it.focusTick else it.focusTick + 1,
             )
         }
     }
@@ -339,13 +343,14 @@ class RegisterMemberModel(
     private suspend fun registerFailed(e: Exception) {
         val code = (e as? ApiProblem)?.code
         _state.update {
-            when (code) {
+            val back = when (code) {
                 "PHONE_INVALID" -> it.copy(confirming = false, phoneError = true)
                 CLIENT_NUMBER_INVALID, "CLIENT_NUMBER_TAKEN" -> it.copy(confirming = false, clientNumberError = code)
                 "PHONE_ALREADY_REGISTERED" -> it.copy(confirming = false, existing = true, error = code)
                 "PHONE_IS_STAFF" -> it.copy(confirming = false, error = code)
                 else -> it.copy(error = errorRef(e))
             }
+            back.copy(focusTick = it.focusTick + 1)
         }
     }
 }

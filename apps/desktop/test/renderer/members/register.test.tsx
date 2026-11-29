@@ -492,3 +492,151 @@ describe('RegisterMemberDialog', () => {
     expect(document.body.textContent).toContain('Registration saved');
   });
 });
+
+// #213: a press that finds an error brings the first field in error, in screen order, into view and focuses it. The window's
+// body scrolls at the app's smallest size (1024 x 640, main/window.ts), and the person has just pressed the button at the
+// bottom. jsdom has no layout, so the test checks the focus (which is what scrolls a field into view in a browser).
+describe('RegisterMemberDialog reveals the first field in error (#213)', () => {
+  const focused = () => document.activeElement;
+  // jsdom has no showModal, and it will not focus anything inside a dialog that is not open.
+  beforeEach(() => {
+    Object.assign(HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+      },
+      close(this: HTMLDialogElement) {
+        this.removeAttribute('open');
+      },
+    });
+  });
+  const HE = { first: 'דנה', last: 'לוי' };
+  /** The person is at the bottom of the window with the focus on Continue. */
+  const pressContinue = async (host: HTMLElement) => {
+    id(host, 'register-continue')!.focus();
+    await click(id(host, 'register-continue'));
+  };
+
+  it('a Hebrew first name missing, with the focus at the bottom, moves the focus up to it (Review Focus 1)', async () => {
+    const { host } = mount('manager');
+    await typeInto(id(host, 'register-name-last-he'), HE.last);
+    await typeInto(id(host, 'register-phone'), '052-123-4567');
+    await typeInto(id(host, 'register-client'), '12345');
+    await pressContinue(host);
+    expect(focused()).toBe(id(host, 'register-name-first-he'));
+  });
+
+  it.each([
+    ['the Hebrew last name', 'register-name-last-he', (host: HTMLElement) => typeInto(id(host, 'register-name-first-he'), HE.first)],
+    ['the English first name', 'register-name-first-en', (host: HTMLElement) => typeInto(id(host, 'register-name-last-en'), 'Levi')],
+    ['the English last name', 'register-name-last-en', (host: HTMLElement) => typeInto(id(host, 'register-name-first-en'), 'Dana')],
+  ])('%s alone in error gets the focus', async (_n, tid, wrong) => {
+    const { host } = mount('manager');
+    await wrong(host);
+    await typeInto(id(host, 'register-phone'), '052-123-4567');
+    await typeInto(id(host, 'register-client'), '12345');
+    await pressContinue(host);
+    expect(focused()).toBe(id(host, tid));
+  });
+
+  it('the phone alone, the client number alone', async () => {
+    const { host } = mount('manager');
+    await typeInto(id(host, 'register-client'), '12345');
+    await pressContinue(host);
+    expect(focused()).toBe(id(host, 'register-phone'));
+    await typeInto(id(host, 'register-phone'), '052-123-4567');
+    await typeInto(id(host, 'register-client'), '123');
+    await pressContinue(host);
+    expect(focused()).toBe(id(host, 'register-client'));
+  });
+
+  it('a wrong birth date opens the closed group and takes the focus; so does a wrong email', async () => {
+    const { host } = mount('manager');
+    await fill(host);
+    await typeInto(id(host, 'register-birth-date'), '2999-01-01');
+    await pressContinue(host);
+    expect((id(host, 'register-more') as HTMLDetailsElement).open).toBe(true);
+    expect(focused()).toBe(id(host, 'register-birth-date'));
+    await typeInto(id(host, 'register-birth-date'), '');
+    await typeInto(id(host, 'register-email'), 'not-an-email');
+    await pressContinue(host);
+    expect(focused()).toBe(id(host, 'register-email'));
+  });
+
+  it('two fields in error: the first on screen wins, a name part before the email, the birth date before the email (Review Focus 2)', async () => {
+    const { host } = mount('manager');
+    await typeInto(id(host, 'register-name-first-en'), 'Dana');
+    await typeInto(id(host, 'register-phone'), '052-123-4567');
+    await typeInto(id(host, 'register-client'), '12345');
+    await typeInto(id(host, 'register-email'), 'not-an-email');
+    await pressContinue(host);
+    expect(focused()).toBe(id(host, 'register-name-last-en'));
+    await typeInto(id(host, 'register-name-last-en'), 'Levi');
+    await typeInto(id(host, 'register-birth-date'), '2999-01-01');
+    await pressContinue(host);
+    expect(focused()).toBe(id(host, 'register-birth-date'));
+  });
+
+  it('a second Continue with the same error reveals again (Review Focus 3)', async () => {
+    const { host } = mount('manager');
+    await typeInto(id(host, 'register-client'), '12345');
+    await pressContinue(host);
+    expect(focused()).toBe(id(host, 'register-phone'));
+    id(host, 'register-continue')!.focus();
+    expect(focused()).not.toBe(id(host, 'register-phone'));
+    await click(id(host, 'register-continue'));
+    expect(focused()).toBe(id(host, 'register-phone'));
+  });
+
+  it.each([
+    ['CLIENT_NUMBER_TAKEN', 'register-client'],
+    ['CLIENT_NUMBER_INVALID', 'register-client'],
+    ['PHONE_INVALID', 'register-phone'],
+    ['PHONE_IS_STAFF', 'register-phone'],
+  ])('a refused registration (%s) after Confirm returns to the form and focuses the field (Review Focus 4)', async (code, tid) => {
+    const { host } = mount('manager', { registerMember: () => problem(code) });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(focused()).toBe(id(host, tid));
+  });
+
+  it('a second refusal with the same code focuses the field again (Review Focus 3)', async () => {
+    const { host } = mount('manager', { registerMember: () => problem('CLIENT_NUMBER_TAKEN') });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(focused()).toBe(id(host, 'register-client'));
+    await click(id(host, 'register-continue'));
+    id(host, 'register-confirm')!.focus();
+    await confirm(host);
+    await flush();
+    expect(focused()).toBe(id(host, 'register-client'));
+  });
+
+  it('a banner-only refusal (PHONE_ALREADY_REGISTERED) scrolls the open-existing block into view and moves no field focus', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const { host } = mount('manager', { registerMember: () => problem('PHONE_ALREADY_REGISTERED') });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toBe(host.querySelector('.reg-existing'));
+    expect(focused()).not.toBeInstanceOf(HTMLInputElement);
+  });
+
+  it('opening, typing, a clean Continue and Back from the confirmation focus no field (Review Focus 5)', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    const { host } = mount('manager');
+    await fill(host);
+    await typeInto(id(host, 'register-client'), '123');
+    await typeInto(id(host, 'register-client'), '12345');
+    await click(id(host, 'register-continue'));
+    expect(id(host, 'register-confirm')).not.toBeNull();
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Back'));
+    expect(id(host, 'register-continue')).not.toBeNull();
+    expect(focus.mock.contexts.filter((el) => el instanceof HTMLInputElement)).toEqual([]);
+  });
+});
