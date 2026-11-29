@@ -1042,6 +1042,14 @@ class DetailsFormModelTest {
         assertEquals(d, DetailsDraft.Saver.restore(saved))
     }
 
+    @Test fun `a draft saved by the previous build is read`() {
+        val old = mapOf("accountId" to "a1", "base" to 123, "nameHe" to "אנה כהן", "nameEn" to "Anna Cohen", "email" to "a@example.com")
+        assertEquals(
+            DetailsDraft(accountId = "a1", base = 123, firstHe = "אנה", lastHe = "כהן", firstEn = "Anna", lastEn = "Cohen", email = "a@example.com"),
+            DetailsDraft.Saver.restore(old),
+        )
+    }
+
     @Test fun `the draft survives the saver`() {
         val d = DetailsDraft(accountId = "a1", base = 123, firstHe = "דנה", lastHe = "כהן", gender = null, birthDate = "12/04/1990", email = "d@example.com", cityCode = 3000, cityText = "ירושלים", street = "הרצל", houseNumber = "12א")
         val saved = with(DetailsDraft.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }

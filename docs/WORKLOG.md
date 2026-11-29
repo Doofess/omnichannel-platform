@@ -9236,3 +9236,74 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-s36-branch-title`, PR #230; code through the PR's head commit, which also carries this text.
+
+## November 29, 2026 — Claude — Q1: first and last name in Hebrew and in English (D542-D544)
+
+**Changed files**
+- Database: new `supabase/migrations/20261129000100_name_parts.sql`.
+  - `app.customers`, `app.staff_members` and `app.import_rows` get `first_name_he`, `last_name_he`, `first_name_en` and `last_name_en`. Stored names were split at the first space, each part cut to 50.
+  - Checks: `*_first_name_X_shape`, `*_last_name_X_shape`, `*_last_name_X_needs_first` and `*_name_X_composed`.
+  - Helpers `app.name_first_part`, `app.name_last_part`, `app.join_name` and `app.shown_first_name`.
+  - `app.person_names_sync()` composes `name_X` from the parts and splits a legacy full-name write.
+  - New overloads `app.set_member_names` (6 arguments) and `app.set_my_details` (10 arguments) beside the old ones.
+  - `app.me_details()` carries the parts and `app.me_branches()` the viewer-language first names; `app_api` gets column SELECT on the staff parts.
+  - Tests: new `tests/integration/db/name-parts.test.ts`; `names`, `person-details`, `me-branch-staff`, `me-signout`, `rls`, the `import-*` tests and `support/fixtures.ts`, `support/imports.ts`.
+- Rule and contract: new `packages/api-contract/src/name-parts.ts` with `test/name-part-vectors.json` and `test/name-parts.test.ts`, shared by the API, client-core and the Kotlin port; `members.ts`, `staff.ts`, `requests.ts`, `responses.ts` and `appointments.ts` gain the four parts, `MeBranch.member_first_name` / `staff_first_name` and `Appointment.member.first_name`; `names.ts`'s comment points to the new vectors. Regenerated: `openapi.json` and 11 Kotlin models.
+- API: `apps/api/src/members/names.ts` (`partsOrProblem`, `checkedParts`, `sentParts`, `partsOf`, `fullNamesOf` replace `namesOrProblem`), `members/register.ts`, `members/project.ts`, `staff/admin.ts`, `routes/me.ts`, `booking/load.ts`, `booking/project.ts`. Tests: `member-names`, `staff-names`, `me-details`, `me`, `booking-read`, `members-list-names`, `contract-responses`, `staff-admin`, `members`, `client-number`; `packages/api-contract/test/contract.test.ts`.
+- Strings: `names.firstHe`, `names.lastHe`, `names.firstEn`, `names.lastEn`, `names.firstMissing`, `names.lastMissing` and `names.partsHint` in both catalogs; `Generated.kt` regenerated.
+- Importer: new `packages/member-import/src/template-v4.ts` and `test/support/v4.ts` (v3's removed); `reader.ts`, `normalise.ts` (`personNameParts`), `validate.ts`, `staging.ts`, `apply.ts`, `template.ts`, `index.ts` and their tests.
+- Android: `ui/PersonNames.kt` (the port), `ui/NameFields.kt`, `ui/TextField.kt`, `api/Endpoints.kt`, the register, add-staff, names-window, staff-card and details-form models and screens, `home/Greeting.kt` (`greetingNameFor`), `shell/Tabs.kt`, `calendar/MonthGrid.kt`. Tests: new `ui/NameFieldsTest.kt`; `PersonNamesTest`, `EditNamesModelTest` (with a stored one-word name and the full-name fallback), `DetailsFormModelTest` (with a draft from the previous build), `GreetingTest`, `MonthGridTest` and the other form tests; `members/MemberFixtures.kt` builds a member from parts.
+- Windows: `packages/client-core/src/names.ts` (`checkNameParts`, `partRequired`, `inputOf`, `namePartsChanged`); `ui/NameFields.tsx`, `ui/ui.css` (`.name-row`), `members/usePersonForm.ts`, `members/RegisterMemberDialog.tsx`, `members/EditNamesDialog.tsx`, `staff/StaffWindow.tsx`, `staff/StaffPanel.tsx`, `auth/DetailsForm.tsx`, `desk/greeting.ts` (`greetingName`), `app/App.tsx`, and their tests. Removed: `packages/client-core/test/name-vectors.json`.
+- Docs: `docs/DECISIONS.md` (D542-D544, the implementation notes, revision notes on D435, D441, D443, D444, D468, D508 and D533), `AGENTS.md` (the names bullet), `docs/STATUS.md`, the slice table's Q1 row, `docs/API.md`, `docs/DATABASE.md`, `docs/pilot/DATA_MODEL_AND_API.md`, the plan `docs/superpowers/plans/2026-11-29-first-last-names.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- D542 records the user's request of 2026-11-24 (D508) and the answers of 2026-11-29 through AskUserQuestion: "First and last required (Recommended)", "First word, rest last (Recommended)", "Greeting uses first name (Recommended)", "By first name (Recommended)", and "Guests keep one name (Recommended)". Claude asked the last one after the planner found that the greeting option's text, which Claude wrote, also named tour blocks, though tour guests have one name.
+- D543 (the part rule) and D544 (import template v4, v1 to v3 refused) are Claude's rulings, for the user to overrule. Further rulings are in the plan's "Rulings for the user to overrule" and in the ledger `.superpowers/sdd/2026-11-29-first-last-names/progress.md` (not in git):
+  - a last name typed alone reports its missing first name rather than "no language";
+  - a legacy full name equal to the stored one keeps the stored parts;
+  - the second member of a couples session gets no `member.first_name`;
+  - `import_rows_state_data_check` is unchanged;
+  - the phone stacks the four fields (Hebrew, then English; 12 dp within a language, 24 dp between); Windows puts first and last side by side, one row per language.
+- Not paired (D431): the month chips' saved first name is phone-only, because the Windows grids are unchanged (D533); the member Home greeting is phone-only, because Windows has no member Home.
+
+**Verification**
+- Built task by task by the domain agents: backend (Opus) for Tasks 1-6, android and desktop (Sonnet) for Tasks 7-9, worker for the docs. Each test went red first. Claude read each diff, reran the task's suites and committed per task.
+- Claude's changes:
+  - Task 1: `noLanguage` only when both languages are empty (one vector changed).
+  - Task 10: the names bullet in `AGENTS.md`.
+  - The removal of the old vectors.
+- Full gate on the migrated local database (no reset; the emulator's sign-in data kept), code of `feb6b7d0`:
+  - `bash scripts/gate.sh`: typecheck ok; db 99 files, 1936 passed; api 123 files, 2350 passed; domain 69 files, 1752 passed, 1 skipped; desktop 127 files, 2208 passed; hooks 299, 0 failed; exit 0.
+  - `bash scripts/android-gate.sh`: exit 0, 3490 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+  - `openapi:check`: current.
+- The local collation is ICU en-US: "Dan Levi" sorts before "Dana Adler", and `members-list-names.test.ts > orders_by_first_then_last_name` pins it.
+- Whole-branch review (omni-reviewer, Opus at xhigh, `origin/main...feb6b7d0`): no critical findings, one important and five minor. Every Review Focus line was handled in the code. The fix pass:
+  1. Important: Android had no test for Review Focus 1. The android agent added `keeps a one-word name while untouched`, `editing a one-word name needs its last name` and `a stored full name with no parts is split at its first space`, and broke each production line once to see its test fail.
+  2. The old-draft restore had no test; `a draft saved by the previous build is read` now covers it, with a red run on a broken restore line.
+  3. `AGENTS.md` named the names rule twice (Claude's restore had duplicated a sentence the worker had kept); now once.
+  4. D443 and D444 said "Revised by D542" where D543 and D544 revise them, and D468 had no note; fixed.
+  5. This WORKLOG entry.
+  6. Not changed: a 51 to 120 character part written by the API from before this change now fails its shape check. It is recorded as a ruling (design note 2), and only synthetic data exists.
+- After the fix pass:
+  - `EditNamesModelTest` and `DetailsFormModelTest`: 108 tests, 0 failures (Claude's run).
+  - The agent's `bash scripts/android-gate.sh`: exit 0, 3494 tests passed.
+
+**Open questions**
+- Staging and production collation: the members list sorts on the composed name with the database's default collation. A libc `en_US` database can ignore spaces and put "Dana Adler" before "Dan Levi". Reading `datcollate` and `datlocprovider` on staging decides whether the list needs an explicit first-then-last order.
+- The seven new Hebrew texts (`names.firstHe` to `names.partsHint`) wait for the user's check.
+- From the review, for the user:
+  - In the Hebrew interface the Windows English row shows the first name on the right; the D374 design bundle can settle the order.
+  - Operator and local tools (branch-setup, the local seed) still write one full name, which the trigger splits, so a one-word name stays possible there.
+  - Old installed apps get `NAME_INVALID` for a one-word name typed into a form.
+- The look of the four fields in light and dark mode on the emulator and on Windows is part of the one hand check at the end of slice 2:
+  - register a member as "אנה מריה" / "כהן" and see "בוקר טוב, אנה מריה" on the phone's Home;
+  - edit the English name of a member whose Hebrew name is the one word "דנה", then edit the Hebrew name and see the last name asked for;
+  - open the staff month and see the saved first names;
+  - write an import template and see its four name columns.
+
+**Next action**
+- Pull request, the pre-merge review, then merge.
+- Q2 (the Android flagship-app research, D534), then the one hand check of the whole slice file, and issue #213.
+
+**Commit or PR**
+- Branch `worktree-q1-names`; the PR and its head commit, which also carries this text, follow.

@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 25341,
-      "sha256": "7245b4d1dda5cef00636ea8210de28148fe63e69fb45399e32e46cdac3883eed"
+      "bytes": 25156,
+      "sha256": "b5429b77db1bc48f84d3381c931456403228bcd56fb81541f65b353ff7731aa8"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 605166,
-      "sha256": "e9b694ceae40dc911db41f6d0b231f06609828971bbcf5e3ccafb3a1d12c4439"
+      "bytes": 605284,
+      "sha256": "e0abd557bb3e2391c634e687f16b14a234c0d28fa6401c4495cbfc72ca3da6b9"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1306997,
-      "sha256": "5ec5bc166bd32c08504d457bb47ea74fd76b1a3b003349ae6bc25c770599bfb4"
+      "bytes": 1316263,
+      "sha256": "77e22556257496fd6b02d4cc6f6ce85786e835a70d3b7fc1ba917633828bfb5e"
     },
     {
       "path": "FILE_MANIFEST.json",

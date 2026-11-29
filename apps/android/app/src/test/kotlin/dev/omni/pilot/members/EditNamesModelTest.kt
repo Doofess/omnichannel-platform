@@ -74,6 +74,50 @@ class EditNamesModelTest {
         assertEquals("3", body()["expected_member_version"]!!.jsonPrimitive.content)
     }
 
+    // A stored one-word name: the response carries the parts, first "דנה" and no last name, and no English name.
+    private fun oneWordMember() {
+        current = MemberPageFixtures.member(version = 3, nameHe = "דנה", firstHe = "דנה")
+    }
+
+    @Test fun `keeps a one-word name while untouched`() = runBlocking {
+        oneWordMember()
+        fake.on("PATCH", path, saved())
+        val m = model()
+        assertEquals(NamePartsDraft("דנה", "", "", ""), m.state.value.names)
+        m.setName(NamePart.FirstEn, "Dana")
+        m.setName(NamePart.LastEn, "Levi")
+        assertTrue(m.confirm())
+        assertTrue("no field error: " + m.state.value.nameErrors, m.state.value.nameErrors.isEmpty())
+        assertEquals("דנה", body()["first_name_he"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, body()["last_name_he"])
+        assertEquals("Dana", body()["first_name_en"]!!.jsonPrimitive.content)
+        assertEquals("Levi", body()["last_name_en"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `editing a one-word name needs its last name`() = runBlocking {
+        oneWordMember()
+        fake.on("PATCH", path, saved())
+        val m = model()
+        m.setName(NamePart.FirstHe, "דנית")
+        assertFalse(m.confirm())
+        assertEquals(K.NAMES_LAST_MISSING, m.state.value.nameErrors[NamePart.LastHe])
+        assertEquals(setOf(NamePart.LastHe), m.state.value.nameErrors.keys)
+        assertTrue(fake.requests.isEmpty())
+    }
+
+    @Test fun `a stored full name with no parts is split at its first space`() = runBlocking {
+        current = MemberPageFixtures.member(version = 3, nameHe = "דנה בן דוד", nameEn = "Dana")
+        fake.on("PATCH", path, saved())
+        val m = model()
+        assertEquals(NamePartsDraft("דנה", "בן דוד", "Dana", ""), m.state.value.names)
+        m.setName(NamePart.LastEn, "Levi")
+        assertTrue(m.confirm())
+        assertEquals("דנה", body()["first_name_he"]!!.jsonPrimitive.content)
+        assertEquals("בן דוד", body()["last_name_he"]!!.jsonPrimitive.content)
+        assertEquals("Dana", body()["first_name_en"]!!.jsonPrimitive.content)
+        assertEquals("Levi", body()["last_name_en"]!!.jsonPrimitive.content)
+    }
+
     @Test fun `sends null for a cleared field`() = runBlocking {
         fake.on("PATCH", path, saved())
         val m = model()
