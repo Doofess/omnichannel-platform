@@ -430,7 +430,7 @@ internal fun ClientMoveDialog(client: ClientToMove, onMove: () -> Unit, onDismis
  * The centred window that adds a staff member or changes their roles (D332-D334, D278): the
  * form, then the confirmation, then the send. [onDone] closes it after the write; [onDismiss] closes it without. The role chips
  * come from the model (what the actor may grant, locked ones disabled).
- * Tags: `staff-dialog`, `staff-error`, `staff-name-he`, `staff-name-en`, `names-missing`, `staff-names`, `staff-phone`, `staff-started-on` (Add), `staff-chip-<role>`, `staff-roles-error`,
+ * Tags: `staff-dialog`, `staff-error`, `staff-name-first-he`, `staff-name-last-he`, `staff-name-first-en`, `staff-name-last-en`, `names-missing`, `staff-names`, `staff-phone`, `staff-started-on` (Add), `staff-chip-<role>`, `staff-roles-error`,
  * `staff-reason`, `staff-cancel`, `staff-next`, `staff-summary`, `staff-back`, `staff-confirm`.
  */
 @OptIn(ExperimentalLayoutApi::class)

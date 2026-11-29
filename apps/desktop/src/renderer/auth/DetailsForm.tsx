@@ -1,6 +1,6 @@
 import type { ActingRole } from '@omni/api-client';
 import type { Me, MyDetailsBody, StaffCard } from '@omni/api-contract';
-import { checkNameParts, inputOf, todayLocal, type NamePartsCheck, type NamePartsInput, type PartKey } from '@omni/client-core';
+import { checkNameParts, inputOf, storedPartsOf, todayLocal, type NamePartsCheck, type NamePartsInput, type PartKey } from '@omni/client-core';
 import {
   GENDERS,
   formForGender,
@@ -135,11 +135,12 @@ export function DetailsForm({ me, branchId }: { me: Me; branchId: string }) {
       firstEn: enHeld ? held.firstEn : names.firstEn,
       lastEn: enHeld ? held.lastEn : names.lastEn,
     };
+    const stored = storedPartsOf(d);
     const storedHeld = {
-      first_name_he: heHeld ? d?.first_name_he : null,
-      last_name_he: heHeld ? d?.last_name_he : null,
-      first_name_en: enHeld ? d?.first_name_en : null,
-      last_name_en: enHeld ? d?.last_name_en : null,
+      first_name_he: heHeld ? stored.first_name_he : null,
+      last_name_he: heHeld ? stored.last_name_he : null,
+      first_name_en: enHeld ? stored.first_name_en : null,
+      last_name_en: enHeld ? stored.last_name_en : null,
     };
     const checkedNames = checkNameParts(typed, storedHeld, 'both');
     if (!isLocked('gender') && gender === null) found.gender = 'details.required';

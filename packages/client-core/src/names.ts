@@ -1,4 +1,4 @@
-import { checkPersonParts, nameIn, type NamesNeed, type PartProblem } from '@omni/api-contract';
+import { checkPersonParts, nameIn, splitFullName, type NamesNeed, type PartProblem } from '@omni/api-contract';
 
 export { NAME_PART_MAX, joinName, splitFullName } from '@omni/api-contract';
 export type { NamesNeed } from '@omni/api-contract';
@@ -6,13 +6,31 @@ export type { NamesNeed } from '@omni/api-contract';
 export type PartKey = 'firstHe' | 'lastHe' | 'firstEn' | 'lastEn';
 /** What the four fields of a person form hold, as typed. */
 export type NamePartsInput = Record<PartKey, string>;
-/** The four parts as a person row, a card or `me.details` carries them (a part that is empty is null or left out). */
+/**
+ * The four parts as a person row, a card or `me.details` carries them (a part that is empty is null or left out), with the
+ * composed full names beside them.
+ */
 export type StoredNameParts = {
   first_name_he?: string | null | undefined;
   last_name_he?: string | null | undefined;
   first_name_en?: string | null | undefined;
   last_name_en?: string | null | undefined;
+  name_he?: string | null | undefined;
+  name_en?: string | null | undefined;
 };
+export type NamePartFields = { first_name_he: string | null; last_name_he: string | null; first_name_en: string | null; last_name_en: string | null };
+
+/**
+ * The stored parts of each language: its two parts, or, when an answer carries neither part of a language but its full name
+ * (an API from before Q1), that full name split at its first space, as the Android app does (`storedParts`, `heldNames`).
+ */
+export function storedPartsOf(p: StoredNameParts | null | undefined): NamePartFields {
+  const lang = (first: string | null | undefined, last: string | null | undefined, full: string | null | undefined) =>
+    first != null || last != null ? { first: first ?? null, last: last ?? null } : splitFullName(full);
+  const he = lang(p?.first_name_he, p?.last_name_he, p?.name_he);
+  const en = lang(p?.first_name_en, p?.last_name_en, p?.name_en);
+  return { first_name_he: he.first, last_name_he: he.last, first_name_en: en.first, last_name_en: en.last };
+}
 export type PartError = 'names.firstMissing' | 'names.lastMissing' | 'names.heLetters' | 'names.enLetters' | null;
 export type NamePartsCheck = {
   first_name_he: string | null;
@@ -26,13 +44,14 @@ export type NamePartsCheck = {
 };
 
 export function inputOf(p: StoredNameParts | null | undefined): NamePartsInput {
-  return { firstHe: p?.first_name_he ?? '', lastHe: p?.last_name_he ?? '', firstEn: p?.first_name_en ?? '', lastEn: p?.last_name_en ?? '' };
+  const s = storedPartsOf(p);
+  return { firstHe: s.first_name_he ?? '', lastHe: s.last_name_he ?? '', firstEn: s.first_name_en ?? '', lastEn: s.last_name_en ?? '' };
 }
 
-const storedOf = (p: StoredNameParts | null | undefined) => ({
-  he: { first: p?.first_name_he ?? null, last: p?.last_name_he ?? null },
-  en: { first: p?.first_name_en ?? null, last: p?.last_name_en ?? null },
-});
+const storedOf = (p: StoredNameParts | null | undefined) => {
+  const s = storedPartsOf(p);
+  return { he: { first: s.first_name_he, last: s.last_name_he }, en: { first: s.first_name_en, last: s.last_name_en } };
+};
 
 /** A missing part is its own message; a part with other letters than its language, or too long, reads as the letters message. */
 const errorOf = (lang: 'he' | 'en', part: 'first' | 'last', problem: PartProblem | null): PartError =>

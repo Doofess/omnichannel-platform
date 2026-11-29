@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkNameParts, inputOf, namePartsChanged, partRequired, type PartError, type StoredNameParts } from '../src/names.js';
+import { checkNameParts, inputOf, namePartsChanged, partRequired, storedPartsOf, type PartError, type StoredNameParts } from '../src/names.js';
 
 /**
  * The cases live in `packages/api-contract/test/name-part-vectors.json`, which `name-parts.test.ts` and the Android port
@@ -107,5 +107,22 @@ describe('inputOf and namePartsChanged', () => {
     expect(namePartsChanged({ firstHe: ' דנה ', lastHe: 'לוי', firstEn: '', lastEn: ' ' }, stored)).toBe(false);
     expect(namePartsChanged({ firstHe: 'דנה', lastHe: 'כהן', firstEn: '', lastEn: '' }, stored)).toBe(true);
     expect(namePartsChanged({ firstHe: '', lastHe: '', firstEn: '', lastEn: '' }, undefined)).toBe(false);
+  });
+  it('a language with no parts falls back to its full name split at the first space, as on Android', () => {
+    const answer = { name_he: 'דנה בן דוד', name_en: 'Dana', first_name_en: null, last_name_en: null };
+    expect(storedPartsOf(answer)).toEqual({ first_name_he: 'דנה', last_name_he: 'בן דוד', first_name_en: 'Dana', last_name_en: null });
+    expect(inputOf(answer)).toEqual({ firstHe: 'דנה', lastHe: 'בן דוד', firstEn: 'Dana', lastEn: '' });
+    expect(namePartsChanged({ firstHe: 'דנה', lastHe: 'בן דוד', firstEn: 'Dana', lastEn: '' }, answer)).toBe(false);
+  });
+  it('a part beside the full name wins over the split', () => {
+    expect(storedPartsOf({ name_he: 'אנה מריה כהן', first_name_he: 'אנה מריה', last_name_he: 'כהן' })).toMatchObject({
+      first_name_he: 'אנה מריה',
+      last_name_he: 'כהן',
+    });
+  });
+  it('a one-word full name from an answer with no parts is kept while its language is untouched', () => {
+    const answer = { name_he: 'דנה' };
+    const got = checkNameParts({ firstHe: 'דנה', lastHe: '', firstEn: 'Dana', lastEn: 'Levi' }, answer, 'one');
+    expect(got).toMatchObject({ first_name_he: 'דנה', last_name_he: null, ok: true });
   });
 });

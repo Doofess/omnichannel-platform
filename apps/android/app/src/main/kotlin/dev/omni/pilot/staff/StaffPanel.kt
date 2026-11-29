@@ -168,7 +168,7 @@ private val NO_STATE = MutableStateFlow(EditNamesState())
  * (and, for another person, the home address and the email) become inputs inside the same field node, under the input's own
  * label; phone and branches stay text; the guarded controls sit in the field they belong to.
  * Tags: `staff-field-access`, `-roles`, `-phone`, `-name-he`, `-name-en`, `-gender`, `-birth`, `-started`, `-address`, `-email`,
- * `-branches`; in edit mode `edit-names-he`, `edit-names-en`, `names-missing`, `edit-details-gender-<value>`,
+ * `-branches`; in edit mode `edit-names-first-he`, `edit-names-last-he`, `edit-names-first-en`, `edit-names-last-en`, `names-missing`, `edit-details-gender-<value>`,
  * `edit-details-birth-date`, `details-started-on`, `staff-address` (and its parts), `staff-email`, `staff-roles`,
  * `staff-access-switch`, `staff-access-error`, `staff-revoke-sessions`; and, for a viewer who may change the number, `staff-phone` (the
  * input, left to right, in place of the phone text). `staff-unverified` is the tag by the phone of a number not verified yet. A row whose
