@@ -96,7 +96,7 @@ Web research. Output: `<scratch>/q2/big-apps.md`.
 
 - [ ] **Step 1: Write the research file** from the scratch files, with every claim linked to its source.
 - [ ] **Step 2: Check the sources** (an independent checker): open every cited source, confirm its date and what it shows (Review Focus 1 and 2), correct or drop what does not hold.
-- [ ] **Step 3: Check the change list** (the same checker): every "today" against the code, every decision a row would revise against DECISIONS, every API status, every RTL and font claim (Review Focus 3 to 5).
+- [ ] **Step 3: Check the change list** (a second, independent checker): every "today" against the code, every decision a row would revise against DECISIONS, every API status, every RTL and font claim (Review Focus 3 to 5).
 - [ ] **Step 4: Claude reads the file whole** and fixes what remains; the corrections are folded into the text.
 
 ### Task 7: The user's picks

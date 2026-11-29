@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 25156,
-      "sha256": "b5429b77db1bc48f84d3381c931456403228bcd56fb81541f65b353ff7731aa8"
+      "bytes": 25230,
+      "sha256": "6e106aa1b4a95b7a8c150fe1887fba638ccbe1f9f109181543378961a8c0312e"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 616473,
-      "sha256": "641953cefb2e863b5c766ac9f80c9f49db26f827814bd3e4286c495b2e3d6a9c"
+      "bytes": 617104,
+      "sha256": "06714bb6cb4764f7155996bc423e1221b3c2fa42d70f3d37d7a47b0583774947"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 126061,
-      "sha256": "553bca90c232593f7f618d3bb916f2adfda927c71fa5f0347a89b7fc607a8106"
+      "bytes": 126492,
+      "sha256": "907b5de24749378c9c2ac39f20acaea693d98a12d6b89a6b2d30f6a557b86861"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1319878,
-      "sha256": "bb7ce2e4203b5b972fc799dac2e666ae9b1b119061179f1a39f654b8cb6e1152"
+      "bytes": 1320641,
+      "sha256": "8ff6d05546e4dfd16484f470e68f5f368a74bfda153c4eb82a5b2aa1733d12d4"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3565,13 +3565,13 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-29-android-flagship-research.md",
-      "bytes": 11447,
-      "sha256": "ee6fa204ee3729a081658f50f4c8fefbe8dd1f5a37e2dbb5dd8ec2b3e82cdc1f"
+      "bytes": 11460,
+      "sha256": "ea194844e847240f41787c4a3fc3f9fbff0a13d85670d2907f08c608154d1156"
     },
     {
       "path": "docs/research/2026-11-29-android-flagship-apps.md",
-      "bytes": 107395,
-      "sha256": "01b4c3a7d6ee5e4632e0ad467bfa7b13c8a29ac4a2e5d17a03063de36a8a42bc"
+      "bytes": 107704,
+      "sha256": "4aaa216ce851db1ed5f8cc680f8d9279940c6910deecb44d816c0f0accafa13a"
     }
   ]
 }
