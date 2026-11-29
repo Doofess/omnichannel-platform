@@ -269,6 +269,36 @@ class BranchTabScreenTest {
         assertEquals(2, layout.lineCount)
     }
 
+    @Test
+    @Config(qualifiers = "w360dp-h740dp", fontScale = 1.3f)
+    fun `at the Large font the English address wraps to three or more lines, is never cut, and the page starts below the taller bar`() {
+        show(
+            edit = BranchEditActions(info = {}), menu = true, lang = Lang.en,
+            json = { it.replace("\"address_en\":\"Addr\"", "\"address_en\":\"HaArba'a St 13, Tel Aviv-Yafo, Israel\"") },
+        )
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        val layout = layoutOf("top-bar-subtitle")
+        assertEquals("the address runs at font scale 1.3", 1.3f, layout.layoutInput.density.fontScale, 0.001f)
+        assertTrue("the address is cut: ${layout.layoutInput.text.text}", !layout.hasVisualOverflow && (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+        assertTrue("the address takes ${layout.lineCount} lines", layout.lineCount >= 3)
+        assertEquals(bounds("screen-top-bar").bottom + dp(8), bounds("branch-page").top, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp", fontScale = 1.3f)
+    fun `at the Large font a long Hebrew branch name wraps to three or more lines, is never cut, and nothing overlaps`() {
+        show(edit = BranchEditActions(info = {}), menu = true, json = { it.replace("\"name_he\":\"סניף\"", "\"name_he\":\"גולדס ג'ים לנדמרק תל אביב, ליד שרונה מרקט\"") })
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        val layout = layoutOf("top-bar-title")
+        assertEquals("the name runs at font scale 1.3", 1.3f, layout.layoutInput.density.fontScale, 0.001f)
+        assertTrue("the name is cut: ${layout.layoutInput.text.text}", !layout.hasVisualOverflow && (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+        assertTrue("the name takes ${layout.lineCount} lines", layout.lineCount >= 3)
+        val tags = listOf("shell-menu-button", "title-icon", "top-bar-title", "chain-logo", "branch-edit-open-info")
+        for (i in tags.indices) for (j in i + 1 until tags.size) {
+            assertFalse("${tags[i]} overlaps ${tags[j]}", bounds(tags[i]).overlaps(bounds(tags[j])))
+        }
+    }
+
     @Test fun `the edit buttons follow branch hours_and_info from the permission matrix, not a role name`() {
         for (role in ActingRole.entries) {
             val expected = "branch.hours_and_info" in dev.omni.pilot.staff.rolePermissions(role)

@@ -39,6 +39,10 @@ class ScreenTitleBarTest {
     // Two lines but not three in the 208 dp the title gets at a 240 dp width (real text, native graphics).
     private val longTitle = "Gold's Gym Landmark TLV"
 
+    // Three or more lines in that same width.
+    private val veryLongTitle = "Gold's Gym Landmark TLV Sarona Market Branch Tel Aviv-Yafo"
+    private val veryLongSubtitle = "HaArba'a St 13, Tel Aviv-Yafo, Israel, Sarona Market, second floor, entrance B"
+
     private fun bounds(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     private fun layoutOf(tag: String): TextLayoutResult {
@@ -58,10 +62,10 @@ class ScreenTitleBarTest {
         assertTrue(bounds("top-bar-subtitle").top >= bounds("top-bar-title").bottom - 1f)
     }
 
-    @Test fun `with a subtitle a long title takes two lines without an ellipsis`() {
-        rule.setOmni { Screen(title = longTitle, subtitle = "Address", modifier = Modifier.width(240.dp)) { first() } }
+    @Test fun `with a subtitle a long title wraps to every line it needs, three or more, without an ellipsis`() {
+        rule.setOmni { Screen(title = veryLongTitle, subtitle = "Address", modifier = Modifier.width(240.dp)) { first() } }
         val layout = layoutOf("top-bar-title")
-        assertEquals(2, layout.lineCount)
+        assertTrue("the title takes ${layout.lineCount} lines", layout.lineCount >= 3)
         assertFalse(layout.hasVisualOverflow)
         assertTrue((0 until layout.lineCount).none { layout.isLineEllipsized(it) })
     }
@@ -95,10 +99,11 @@ class ScreenTitleBarTest {
         assertTrue(bounds("a").right > bounds("top-bar-title").right)
     }
 
-    @Test fun `a long subtitle takes two lines without an ellipsis`() {
-        rule.setOmni(Lang.en) { Screen(title = "Name", subtitle = "HaArba'a St 13, Tel Aviv-Yafo, Israel", modifier = Modifier.width(240.dp)) { first() } }
+    @Test fun `a long subtitle wraps to every line it needs, three or more, without an ellipsis`() {
+        rule.setOmni(Lang.en) { Screen(title = "Name", subtitle = veryLongSubtitle, modifier = Modifier.width(240.dp)) { first() } }
         val layout = layoutOf("top-bar-subtitle")
-        assertEquals(2, layout.lineCount)
+        assertTrue("the subtitle takes ${layout.lineCount} lines", layout.lineCount >= 3)
+        assertFalse(layout.hasVisualOverflow)
         assertFalse((0 until layout.lineCount).any { layout.isLineEllipsized(it) })
     }
 
