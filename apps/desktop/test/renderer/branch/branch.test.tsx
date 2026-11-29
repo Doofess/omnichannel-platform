@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import type { StaffRole } from '../../../src/renderer/app/actingRole';
 import { BranchPage } from '../../../src/renderer/branch/BranchPage';
+import branchCss from '../../../src/renderer/branch/branch.css?raw';
 import { clearImageCache } from '../../../src/renderer/ui/imageCache';
 import { en } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
@@ -186,6 +187,30 @@ describe('branch section', () => {
     await click(pencil);
     await flush();
     expect(document.body.textContent).toContain('Edit Branch Page'); // the info editor's title
+  });
+
+  it('an open staff card hides the branch pencil, so the only pencil is the card one, and Back brings it again', async () => {
+    const { host } = mount('manager');
+    await flush();
+    await click(row(host, 'S1'));
+    await flush();
+    expect(pencilByName(host, 'Edit card')).not.toBeNull();
+    expect(pencilByName(host, 'Edit branch page')).toBeNull();
+    await click(buttonByText(host, 'Branch'));
+    await flush();
+    expect(pencilByName(host, 'Edit branch page')).not.toBeNull();
+  });
+
+  it('the header row places its end group by reading direction, never by a physical side', () => {
+    // jsdom has no layout, so the RTL mirror (pencil at the far left in Hebrew) is held by the CSS itself.
+    const rules = [...branchCss.matchAll(/(\.branch-(?:head[\w-]*|title|address))\s*\{([^}]*)\}/g)];
+    expect(rules.map(([, selector]) => selector)).toEqual(
+      expect.arrayContaining(['.branch-head', '.branch-head-title', '.branch-head-end', '.branch-title', '.branch-address']),
+    );
+    for (const [, selector, body] of rules) {
+      expect(body, selector).not.toMatch(/\b(left|right)\b|-(left|right)\s*:/);
+    }
+    expect(branchCss).toMatch(/\.branch-head-end\s*\{[^}]*margin-inline-start:\s*auto/);
   });
 
   it('editors keep Gallery and Map location in the pane; others have neither', async () => {

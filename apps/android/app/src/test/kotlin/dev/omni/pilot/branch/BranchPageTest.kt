@@ -58,7 +58,7 @@ class BranchPageTest {
         lang: Lang = Lang.he,
     ) = rule.setOmni(lang) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            BranchPage(state, lang, today, images, links, onRetry, onExpired, onGallery)
+            BranchPage(state, today, images, links, onRetry, onExpired, onGallery)
         }
     }
 

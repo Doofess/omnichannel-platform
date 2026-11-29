@@ -165,18 +165,23 @@ private fun ScreenFrame(
     val openMenu = LocalOpenMenu.current
     val bottomPadding = contentBottomPadding(24.dp + noteHeight)
     val pinnedLift = contentBottomPadding(0.dp) + noteHeight
+    // Built here, not inside the measure block below: a lambda created per measure pass is a new instance each time, so the bar
+    // slot would recompose on every pass and GlassTopBar could never skip.
+    val barContent: (@Composable () -> Unit)? = if (title == null) null else {
+        {
+            CompositionLocalProvider(LocalHazeState provides haze) {
+                GlassTopBar(
+                    title, Modifier.testTag("screen-top-bar"), icon, subtitle,
+                    navigationIcon = if (openMenu != null) ({ MenuButton(openMenu) }) else null,
+                    actions = actions,
+                )
+            }
+        }
+    }
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets)) {
         SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
             val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            val bar = if (title == null) null else subcompose(FrameSlot.Bar) {
-                CompositionLocalProvider(LocalHazeState provides haze) {
-                    GlassTopBar(
-                        title, Modifier.testTag("screen-top-bar"), icon, subtitle,
-                        navigationIcon = if (openMenu != null) ({ MenuButton(openMenu) }) else null,
-                        actions = actions,
-                    )
-                }
-            }.map { it.measure(loose) }
+            val bar = if (barContent == null) null else subcompose(FrameSlot.Bar, barContent).map { it.measure(loose) }
             val top = if (bar == null) 24.dp else bar.maxOf { it.height }.toDp() + 8.dp
             val content = subcompose(FrameSlot.Body) {
                 if (pinned == null) {

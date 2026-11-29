@@ -19,7 +19,7 @@ export default defineConfig({
           setupFiles: SETUP,
           // Vitest skips style sheets, so `?raw` of one reads empty; backdrop.test.tsx reads backdrop.css as text,
           // and roleWord.test.tsx reads ui.css as text (only that `?raw` import: the stylesheet itself stays skipped); activity.test.tsx reads shell.css the same way.
-          css: { include: [/backdrop\.css/, /ui\.css\?raw/, /shell\.css\?raw/, /(activity|appointments|calendar|inbox|update)\.css\?raw/] },
+          css: { include: [/backdrop\.css/, /ui\.css\?raw/, /shell\.css\?raw/, /(activity|appointments|branch|calendar|inbox|update)\.css\?raw/] },
         },
       },
       {

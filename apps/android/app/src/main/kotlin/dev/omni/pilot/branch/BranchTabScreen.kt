@@ -67,7 +67,6 @@ fun BranchTabScreen(
         ) {
             BranchPage(
                 state = state,
-                lang = lang,
                 today = today,
                 images = images,
                 links = links,

@@ -134,7 +134,10 @@ export function BranchPage({ branchId, role, staff }: { branchId: string; role: 
         </div>
         <div className="branch-head-end">
           <ChainLogo />
-          {info && canEditInfo ? <EditButton label={t('branch.edit')} onClick={() => setAction({ kind: 'editInfo' })} /> : null}
+          {/* Only beside the branch page: an open card has its own pencil, and two identical pencils would read as one. */}
+          {info && canEditInfo && picked === null ? (
+            <EditButton label={t('branch.edit')} onClick={() => setAction({ kind: 'editInfo' })} />
+          ) : null}
         </div>
       </header>
       <div className="branch-body">

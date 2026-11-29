@@ -30,7 +30,6 @@ import dev.omni.pilot.media.LocalRemoteImages
 import dev.omni.pilot.media.RemoteImage
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.K
-import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
@@ -52,7 +51,6 @@ private const val GALLERY_CELL_FRACTION = 0.3f
 @Composable
 fun BranchPage(
     state: BranchState,
-    lang: Lang,
     today: java.time.LocalDate,
     images: RemoteImages,
     links: ExternalLinks,
