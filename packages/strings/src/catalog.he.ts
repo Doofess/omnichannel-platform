@@ -489,6 +489,13 @@ export const he: Record<StringKey, HeEntry> = {
   'names.editTitle': 'עריכת השם של {name}',
   'names.confirm': 'השם יישמר כך: {he} / {en}.',
   'names.none': '(ללא)',
+  'names.firstHe': 'שם פרטי בעברית',
+  'names.lastHe': 'שם משפחה בעברית',
+  'names.firstEn': 'שם פרטי באנגלית',
+  'names.lastEn': 'שם משפחה באנגלית',
+  'names.firstMissing': 'צריך למלא שם פרטי.',
+  'names.lastMissing': 'צריך למלא שם משפחה.',
+  'names.partsHint': 'צריך למלא שם פרטי ושם משפחה בשפה אחת לפחות.',
   // The details form, gender and the member card (D464, D465, D471): pending the user's approval.
   'details.title': 'הפרטים שלך',
   'details.subtitle': g(

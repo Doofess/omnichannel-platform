@@ -399,6 +399,13 @@ export const en = {
   'names.editTitle': 'Edit the Name of {name}',
   'names.confirm': 'The name will be saved as: {he} / {en}.',
   'names.none': '(none)',
+  'names.firstHe': 'First name in Hebrew',
+  'names.lastHe': 'Last name in Hebrew',
+  'names.firstEn': 'First name in English',
+  'names.lastEn': 'Last name in English',
+  'names.firstMissing': 'Enter a first name.',
+  'names.lastMissing': 'Enter a last name.',
+  'names.partsHint': 'Fill in a first and last name in at least one language.',
   // The details form, gender and the member card (D464, D465, D471).
   'details.title': 'Your Details',
   'details.subtitle': 'Check your details and fill in what is missing.',
