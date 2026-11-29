@@ -9180,3 +9180,40 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `claude-tooling`, PR #229; code through `06eba555`, and the commit that carries this text.
+
+## November 29, 2026 — Claude — S36 and S25: the branch page's title bar with name, address, badge and pencil (D540, D541)
+
+**Changed files**
+- Assets: `apps/android/app/src/main/res/drawable-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/brand_golds_logo.png` (40 to 160 px) and `apps/desktop/src/renderer/ui/brand/golds-logo.png` (160 px): the user-supplied Gold's logo clipped to the badge's own measured circle (anti-aliased, 0.75 px inside its edge), nothing inside the badge changed; `docs/assets/golds-gym-logo-user-supplied.png` is untouched. `README.md`'s license paragraph names the copies and D375's permission.
+- Android: `ui/glass/GlassTopBar.kt` (a subtitle; with one the title takes up to two lines; tags `top-bar-title` and `top-bar-subtitle`), `ui/Screen.kt` (`Screen(subtitle, actions)`; `ScreenFrame` measures the bar first in a `SubcomposeLayout` and pads the content by its height plus 8 dp; tag `screen-top-bar`), `ui/theme/Theme.kt` (`LocalBrand`), new `ui/ChainLogo.kt`, `branch/BranchTabScreen.kt` (the bar's title, address, badge and pencil), `branch/BranchPage.kt` (no name, address, edit button or `lang`; the stale "signed-out screen" KDoc fixed). Tests: new `ui/ScreenTitleBarTest.kt` and `ui/ChainLogoTest.kt`; `branch/BranchTabScreenTest.kt`, `branch/BranchPageTest.kt`, `shell/AppRootTest.kt` (`tapInBar`, since the bar does not scroll).
+- Windows: `branch/BranchPage.tsx` (the header row; the pencil hides while a staff card is open; the hero picture's alt is empty), `branch/branch.css`, `ui/ui.css` (`.chain-logo`), new `ui/ChainLogo.tsx`, `vitest.config.ts` (`branch.css?raw` read as text), test `test/renderer/branch/branch.test.tsx`.
+- Docs: `docs/DECISIONS.md` (D540, D541; D496 points to D541), `docs/FRONTEND_PLAN.md` (the branch title line; the "supplied logo unchanged" line points to D540), `docs/STATUS.md`, the slice table (S25 and S36 built), the plan `docs/superpowers/plans/2026-11-29-branch-page-title.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- D540 and D541 record the user's S36 and S25 requests (slice 2, 2026-11-22) and the answers of 2026-11-29 through AskUserQuestion: "Build S25 (Recommended)" over D496's "in this page specifcally leave it as it is", "Pencil in the corner (Recommended)", "Clip to the badge circle (Recommended)" and "Keep the pin (Recommended)".
+- Claude's rulings are in D540 and in the ledger `.superpowers/sdd/2026-11-29-branch-page-title/progress.md` (not in git), for the user to overrule: the badge follows the look (Gold's only), also while the branch loads; the pencil shows only once the branch has loaded; "הסניף" while loading or after a failure; the page body no longer repeats the name and address; on Windows the title wraps with no two-line limit, and the header pencil hides while a staff card is open, because the card has its own identical pencil.
+- Not paired (D431): Windows keeps "Gallery" and "Map location" as text buttons at the top of the pane, because the phone opens those editors from inside the edit screen (D413).
+
+**Verification**
+- Task 1 (Claude): the clipped files have alpha 0 in every corner, an opaque centre and an opaque dark ring 2 px inside the edge; previews on white and on the dark charcoal show no white rim and the ring whole.
+- Tasks 2 and 3 were built by the android agent and Task 4 by the desktop agent (Sonnet), each checked by Claude, who read the diffs and reran the suites. Red first: Task 2 did not compile without the new parameters; Task 3 had 9 of 409 branch tests failing (the pencil still the 368 dp wide button, no badge, the body still showing the name); Task 4 had 6 of 19 failing. Four Android and two Windows tests passed before the change; they guard states the old layout already met (Retry below a one-line bar, the loading and failed titles).
+- Claude's pairing fix before the review: the Windows hero picture's alt was the branch name, so a screen reader read the name twice; it is empty now, as on the phone. `the hero picture is decoration…` failed first with "expected 'Gold Landmark' to be ''".
+- Before the review (code of `7e6f1e82`): `pnpm typecheck` exit 0; `pnpm test:desktop` 126 files, 2191 passed; `bash scripts/android-gate.sh` exit 0, 3449 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+- Whole-branch review (omni-reviewer, Opus at xhigh, fresh context, `b75c654b..df2f5e77`): no critical or important findings; every Review Focus line handled; `ScreenFrame`'s `SubcomposeLayout` checked for the pinned Save bar, the bottom group, keyboard and note padding, blur and traversal order with no regression. Five minor findings, all fixed in one pass:
+  1. Windows: the branch pencil stayed in the header while a staff card was open, right above the card's identical pencil. It now hides while a card is open: `an open staff card hides the branch pencil…` failed with the old condition.
+  2. Windows: the RTL mirror was tested only by DOM order. A test now reads `branch.css` and fails on a physical side: `the header row places its end group by reading direction…` failed with `margin-left: auto`. It needed `branch.css?raw` in Vitest's CSS include, or the import reads empty.
+  3. FRONTEND_PLAN's "Use the supplied logo unchanged" now points to D540.
+  4. Android: the bar slot's content lambda was built inside the measure block, so the bar recomposed on every measure pass; it is built in composition now.
+  5. Android: `BranchPage`'s unused `lang` parameter is removed.
+- After the fix pass: `pnpm typecheck` exit 0; `pnpm test:desktop` 126 files, 2193 passed; `bash scripts/android-gate.sh` exit 0, 3449 tests passed, with drift, Kotlin models, strings and calendar vectors ok.
+
+**Open questions**
+- From the review, for the user: the Gold's badge shows for any account with a role at any branch, like the Gold's theme itself (D452, D459), so a non-Gold's organization linked before D370's operator setting would show it; at a large font scale on a 360 dp phone the Hebrew name could need three lines and end in an ellipsis; at 40 px the badge's black ring is 1 to 2 px and sits on charcoal in dark mode; the Windows title has no line limit.
+- The look in light and dark mode on the emulator and on Windows is part of the one hand check at the end of slice 2. No live check ran: the API was not running.
+
+**Next action**
+- Pre-merge review of this pull request, then merge.
+- Q1 (D508: first and last name in both languages), then Q2 (the Android flagship-app research, D534), then the one hand check of the whole slice file, and issue #213.
+
+**Commit or PR**
+- Branch `worktree-s36-branch-title`; code through `5b6f046b`, and the commit that carries this text.
