@@ -130,6 +130,10 @@ fun meJson(
     staffName: String? = null,
     /** `member_display_name` of the branch entry; null leaves it out. */
     memberName: String? = null,
+    /** `staff_first_name` of the branch entry; null leaves it out. */
+    staffFirst: String? = null,
+    /** `member_first_name` of the branch entry; null leaves it out. */
+    memberFirst: String? = null,
     /** The `details` object as JSON (see [detailsJson]); null leaves it `null`. */
     details: String? = null,
     /** `staff_access_off` of the branch entry (D499); null leaves it out. */
@@ -141,7 +145,9 @@ fun meJson(
         (if (signedOut == null) "" else ""","signed_out":$signedOut""")
     val staffIdJson = (if (staffId == null) "" else ""","staff_id":"$staffId"""") +
         (if (staffName == null) "" else ""","staff_display_name":"$staffName"""") +
-        (if (memberName == null) "" else ""","member_display_name":"$memberName"""")
+        (if (memberName == null) "" else ""","member_display_name":"$memberName"""") +
+        (if (staffFirst == null) "" else ""","staff_first_name":"$staffFirst"""") +
+        (if (memberFirst == null) "" else ""","member_first_name":"$memberFirst"""")
     val formJson = if (form == null) "" else ""","form_of_address":"$form""""
     val admissionJson = if (admission == null) "" else ""","admission":"$admission""""
     val memberJson = if (memberId == null) "" else ""","member_id":"$memberId""""

@@ -287,12 +287,11 @@ private fun MonthChip(item: MonthItem, height: Dp, label: MonthLabel) {
     }
 }
 
-/** The first whitespace-separated word of [name], or null when it has none. */
-// Cut at the first whitespace of any kind (a no-break space too), as `Tour.guestFirstName` and the Windows app cut a name.
-private fun firstWord(name: String?): String? = name?.trim()?.takeWhile { !it.isWhitespace() }?.takeIf { it.isNotEmpty() }
-
-/** A month line's name: the member's first name ("+" after it for a couples session), "◆ " and the guest's first name for a tour; null when there is none (no name, or a guest erased by D398). */
+/**
+ * A month line's name: the member's saved first name ("+" after it for a couples session; a first name with a space is kept whole, D542),
+ * "◆ " and the guest's first name for a tour; null when there is none (no saved first name, or a guest erased by D398).
+ */
 private fun firstName(item: MonthItem): String? {
-    item.appt?.let { a -> return firstWord(a.member.display_name)?.let { if (a.partner_member_id != null) "$it+" else it } }
+    item.appt?.let { a -> return a.member.first_name?.trim()?.takeIf { it.isNotEmpty() }?.let { if (a.partner_member_id != null) "$it+" else it } }
     return item.tour?.guestFirstName()?.let { "◆ $it" }
 }

@@ -68,6 +68,25 @@ class GreetingTest {
         assertEquals("M", displayNameFor(me(listOf("trainer"), "S", "M"), "b1", null))
     }
 
+    private fun meFirst(staff: List<String>, staffFirst: String?, memberFirst: String?, staffName: String? = "Full Staff", memberName: String? = "Full Member"): Me =
+        OmniJson.json.decodeFromString(Me.serializer(), meJson(staff = staff, staffName = staffName, memberName = memberName, staffFirst = staffFirst, memberFirst = memberFirst))
+
+    @Test fun `the greeting name is the saved first name for the acting role`() {
+        assertEquals("Noa", greetingNameFor(meFirst(listOf("trainer"), "Noa", "Dana"), "b1", ActingRole.trainer))
+        assertEquals("Dana", greetingNameFor(meFirst(listOf("trainer"), null, "Dana"), "b1", ActingRole.trainer))
+        assertEquals("Dana", greetingNameFor(meFirst(listOf("trainer"), "Noa", "Dana"), "b1", ActingRole.member))
+        assertEquals("Noa", greetingNameFor(meFirst(listOf("trainer"), "Noa", null), "b1", ActingRole.member))
+        assertEquals("Dana", greetingNameFor(meFirst(listOf("trainer"), "Noa", "Dana"), "b1", null))
+        assertEquals("a first name with a space is kept whole", "אנה מריה", greetingNameFor(meFirst(listOf("trainer"), null, "אנה מריה"), "b1", ActingRole.member))
+    }
+
+    @Test fun `without a first name the greeting stands alone`() {
+        // The full names are there, and are not cut or used instead.
+        assertNull(greetingNameFor(meFirst(listOf("trainer"), null, null), "b1", ActingRole.trainer))
+        assertNull(greetingNameFor(meFirst(listOf("trainer"), " ", ""), "b1", ActingRole.trainer))
+        assertNull(greetingNameFor(meFirst(listOf("trainer"), "Noa", "Dana"), "other", ActingRole.trainer))
+    }
+
     @Test fun `blank names and an unknown branch give null`() {
         assertNull(displayNameFor(me(listOf("trainer"), " ", ""), "b1", ActingRole.trainer))
         assertNull(displayNameFor(me(listOf("trainer"), "S", "M"), "other", ActingRole.trainer))

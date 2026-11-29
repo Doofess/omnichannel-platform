@@ -92,6 +92,7 @@ import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.gate.showsSwitchRow
 import dev.omni.pilot.home.HomeScreen
 import dev.omni.pilot.home.displayNameFor
+import dev.omni.pilot.home.greetingNameFor
 import dev.omni.pilot.activity.ActivityModel
 import dev.omni.pilot.activity.ActivityScreen
 import dev.omni.pilot.activity.ActivityTabIcon
@@ -736,7 +737,7 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewAppointment = { nav.newAppointment() }, onBookSelf = { nav.bookSelf() }, onMembers = { nav.openMembers() }, name = displayNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, onNewAppointment = { nav.newAppointment() }, onBookSelf = { nav.bookSelf() }, onMembers = { nav.openMembers() }, name = greetingNameFor(me, branchId, role), now = { java.time.Instant.ofEpochMilli(services.clock()) })
                         }
                         tab == Tab.Activity && role != null -> {
                             val vm = activityModel(services, me, role)
