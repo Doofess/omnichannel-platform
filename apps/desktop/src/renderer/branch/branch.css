@@ -35,14 +35,13 @@
   font-size: var(--step-1);
   overflow-wrap: anywhere;
 }
-/* One muted line, lined up with the name's first letter: the pin's width (1.2em of the heading) plus the heading's gap. */
+/* Muted, lined up with the name's first letter: the pin's width (1.2em of the heading) plus the heading's gap. It wraps rather
+   than being cut, because the page shows the address nowhere else. */
 .branch-address {
   margin: var(--space-xs) 0 0;
   padding-inline-start: calc(1.2 * var(--step-1) + var(--space-s));
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .branch-body {
   flex: 1;

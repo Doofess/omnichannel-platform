@@ -34,7 +34,8 @@ internal val TitleIconName = SemanticsPropertyKey<String>("TitleIconName")
 /**
  * A floating glass title bar: optional navigation icon first, the title (with a [subtitle] under it), then actions at the end.
  * Text uses `text` on the tint. A bar with a subtitle lets the title take two lines, so a long name wraps rather than being cut
- * (Material discourages truncated titles); the subtitle takes one. Without a subtitle the title keeps one line.
+ * (Material discourages truncated titles); the subtitle may take two as well, because a screen that puts something in the bar
+ * (the branch's address) may show it nowhere else. Without a subtitle the title keeps one line.
  */
 @Composable
 fun GlassTopBar(
@@ -76,7 +77,7 @@ fun GlassTopBar(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.muted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("top-bar-subtitle"),
                 )

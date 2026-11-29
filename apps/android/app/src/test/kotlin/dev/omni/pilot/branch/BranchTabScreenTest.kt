@@ -256,6 +256,19 @@ class BranchTabScreenTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun `on a 360 dp phone the pilot's English address wraps and is never cut, since the page shows it nowhere else`() {
+        show(
+            edit = BranchEditActions(info = {}), menu = true, lang = Lang.en,
+            json = { it.replace("\"address_en\":\"Addr\"", "\"address_en\":\"HaArba'a St 13, Tel Aviv-Yafo, Israel\"") },
+        )
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        val layout = layoutOf("top-bar-subtitle")
+        assertTrue("the address is cut: ${layout.layoutInput.text.text}", !layout.hasVisualOverflow && (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+        assertEquals(2, layout.lineCount)
+    }
+
     @Test fun `the edit buttons follow branch hours_and_info from the permission matrix, not a role name`() {
         for (role in ActingRole.entries) {
             val expected = "branch.hours_and_info" in dev.omni.pilot.staff.rolePermissions(role)

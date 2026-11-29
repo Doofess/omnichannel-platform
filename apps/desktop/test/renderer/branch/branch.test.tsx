@@ -213,6 +213,12 @@ describe('branch section', () => {
     expect(branchCss).toMatch(/\.branch-head-end\s*\{[^}]*margin-inline-start:\s*auto/);
   });
 
+  it('the address wraps rather than being cut, since the page shows it nowhere else', () => {
+    const rule = /\.branch-address\s*\{([^}]*)\}/.exec(branchCss);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).not.toMatch(/white-space:\s*nowrap|text-overflow:\s*ellipsis/);
+  });
+
   it('editors keep Gallery and Map location in the pane; others have neither', async () => {
     const m = mount('manager');
     await flush();

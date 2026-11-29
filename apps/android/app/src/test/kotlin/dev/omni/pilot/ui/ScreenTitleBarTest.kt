@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -91,5 +93,43 @@ class ScreenTitleBarTest {
     @Test fun `in English actions sit at the right end of the bar`() {
         rule.setOmni(Lang.en) { Screen(title = "Name", actions = { Box(Modifier.size(40.dp).testTag("a")) }) { first() } }
         assertTrue(bounds("a").right > bounds("top-bar-title").right)
+    }
+
+    @Test fun `a long subtitle takes two lines without an ellipsis`() {
+        rule.setOmni(Lang.en) { Screen(title = "Name", subtitle = "HaArba'a St 13, Tel Aviv-Yafo, Israel", modifier = Modifier.width(240.dp)) { first() } }
+        val layout = layoutOf("top-bar-subtitle")
+        assertEquals(2, layout.lineCount)
+        assertFalse((0 until layout.lineCount).any { layout.isLineEllipsized(it) })
+    }
+
+    // The frame measures the bar, then composes the body with its height; a new size (the keyboard, a turn of the phone)
+    // must measure the page again without composing the page's own content again.
+    @Test fun `measuring the screen at a new size does not compose its content again`() {
+        var compositions = 0
+        val heightPx = mutableIntStateOf(0)
+        rule.setOmni {
+            Box(
+                Modifier.fillMaxWidth().layout { measurable, constraints ->
+                    val h = if (heightPx.intValue > 0) heightPx.intValue else constraints.maxHeight
+                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                },
+            ) {
+                Screen(title = "Name", subtitle = "Address", modifier = Modifier.testTag("screen")) {
+                    compositions++
+                    first()
+                }
+            }
+        }
+        rule.waitForIdle()
+        val composed = compositions
+        assertTrue(composed > 0)
+        for (h in listOf(700, 600, 500)) {
+            heightPx.intValue = with(rule.density) { h.dp.roundToPx() }
+            rule.waitForIdle()
+            // The page really was measured again at the new size.
+            assertEquals(dp(h), bounds("screen").height, 1f)
+        }
+        assertEquals("the content was composed again at a new size", composed, compositions)
     }
 }
