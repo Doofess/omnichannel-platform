@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 605284,
-      "sha256": "e0abd557bb3e2391c634e687f16b14a234c0d28fa6401c4495cbfc72ca3da6b9"
+      "bytes": 606487,
+      "sha256": "e47be5b6d8c603aa8ad785b61a854a93561a5446fd5cf1d150ee242a4355617c"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 25095,
-      "sha256": "3616c7ee4369bd779bf002a70bd9f7d8f80bc76c247f38b7f74dd7654818965a"
+      "bytes": 25254,
+      "sha256": "126b5d2f87ca557bcf3367a455b58afe83ffd1dd755b1b4e3323e2b301a8af43"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
@@ -3562,6 +3562,11 @@
       "path": "docs/superpowers/plans/2026-11-29-first-last-names.md",
       "bytes": 56731,
       "sha256": "bee267d5b1219f00c6aa89b71c84d8c2e2be8f617d5870cdf5bcd55dd5831069"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-29-android-flagship-research.md",
+      "bytes": 11447,
+      "sha256": "ee6fa204ee3729a081658f50f4c8fefbe8dd1f5a37e2dbb5dd8ec2b3e82cdc1f"
     }
   ]
 }
