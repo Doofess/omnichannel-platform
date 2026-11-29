@@ -9370,7 +9370,10 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - The android agent:
   - the date picker tests went red under 1.5.0 (11 failures in `DatePickerDialogTest` and `SalesScreenTest`: English names in the Hebrew app), then green after the fix;
   - Android gate: exit 0, 3494 tests, 0 failures, 1 skipped (the existing Windows-only `FileProviderTest` skip).
-- Claude read the diff. Claude's gate run on the merged head follows in the PR.
+- Claude read the diff and ran the local checks on the merged head `806b4a75`:
+  - `bash scripts/android-gate.sh`: exit 0, 3494 tests passed, with drift, Kotlin models, strings and calendar vectors ok;
+  - `pnpm typecheck` exit 0; `pnpm test:hooks` 298 passed, 0 failed; `pnpm test:desktop` 2208 passed; `pnpm test` 1755 passed, 1 skipped.
+- Pre-merge review round 1 (`/code-review high`, 4 small findings, all fixed): the plan now says what was built (the pin) and ticks its steps; this entry quotes Claude's gate run; FRONTEND_PLAN's D552 note no longer splits its sentence; the `ExposedDropdownMenu` import is in order.
 - Review Focus answers (the agent's):
   - no Slider, `SecureTextField`, bottom sheet or `TopAppBar` is used;
   - the checkbox's mark geometry was recalibrated in 1.5.0, and no test pins it (two display-only checkboxes, `RecoveryDialog.kt:69` and `PhoneChangeDialog.kt:48`);

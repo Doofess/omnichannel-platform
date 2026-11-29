@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 126741,
-      "sha256": "0bb3a39606c9d0f93adb0f6ee4e67a60d981dd27f663cd59443feb9d236a2ca5"
+      "bytes": 126758,
+      "sha256": "abe1214759bc9caa34d05dfeb4cb8ba55417f48a3946adaae1253135666191c8"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1324070,
-      "sha256": "d904a28a9bf250e30f990e57a6380d98865fcffbb371b539f318ca9f1b79273c"
+      "bytes": 1324613,
+      "sha256": "28c69c4108ade2024d07c8c2c2ebf19c77ca6913c65052dee1025d26fb4b1f55"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3575,8 +3575,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-30-material3-1-5.md",
-      "bytes": 3662,
-      "sha256": "8ad70c6735b8d60ec1a33db196e6a139d1a9b0b0453a038945cedd597dc4948e"
+      "bytes": 4186,
+      "sha256": "989e5b4f3f21e061504da82fce2b20779ed6aa62f8a96257a8fef66259fb227f"
     }
   ]
 }
