@@ -6,6 +6,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import dev.omni.pilot.testing.assertNotStarred
 import dev.omni.pilot.testing.assertStarred
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -242,17 +245,43 @@ class RegisterMemberDialogTest {
         rule.onNodeWithTag("register-client").assertIsDisplayed().assertIsFocused()
     }
 
-    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    /**
+     * A window so short (a landscape phone, large text) that the confirmation itself scrolls. It is scrolled to its bottom before
+     * Confirm, so the form that a refusal returns to keeps that offset and has the banner above the visible part: only the window's
+     * reveal can show it. (On a roomier window the short confirmation resets the scroll to the top and the banner is shown anyway.)
+     */
+    @Config(sdk = [35], qualifiers = "w640dp-h200dp", fontScale = 2.0f)
     @Test fun `a banner-only refusal brings the banner into view and focuses no field`() {
         fake.on("POST", "/branches/b1/members", Answer.problem(409, "PHONE_IS_STAFF"))
+        val model = valid()
+        model.setName(NamePart.FirstHe, "דניאלה-אסתר")
+        model.setName(NamePart.LastHe, "בן-שושן לוינשטיין")
+        model.setName(NamePart.FirstEn, "Danielle-Esther")
+        model.setName(NamePart.LastEn, "Ben-Shoshan Levinstein")
+        model.next()
+        show(model)
+        rule.waitUntil(5_000) { exists("register-confirm") }
+        rule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1000f) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("register-confirm").performClick()
+        rule.waitUntil(5_000) { exists("register-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("register-error").assertIsDisplayed()
+        rule.onNodeWithTag("register-phone").assertIsNotFocused()
+        rule.onNodeWithTag("register-client").assertIsNotFocused()
+    }
+
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp")
+    @Test fun `a refusal with PHONE_ALREADY_REGISTERED brings Open existing into view and focuses it`() {
+        fake.on("POST", "/branches/b1/members", Answer.problem(409, "PHONE_ALREADY_REGISTERED"))
         val model = valid()
         model.next()
         show(model)
         rule.waitUntil(5_000) { exists("register-confirm") }
         rule.onNodeWithTag("register-confirm").performClick()
-        rule.waitUntil(5_000) { exists("register-error") }
+        rule.waitUntil(5_000) { exists("register-open-existing") }
         rule.waitForIdle()
-        rule.onNodeWithTag("register-error").assertIsDisplayed()
+        rule.onNodeWithTag("register-open-existing").assertIsDisplayed().assertIsFocused()
         rule.onNodeWithTag("register-phone").assertIsNotFocused()
     }
 

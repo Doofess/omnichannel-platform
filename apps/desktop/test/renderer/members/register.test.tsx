@@ -614,16 +614,15 @@ describe('RegisterMemberDialog reveals the first field in error (#213)', () => {
     expect(focused()).toBe(id(host, 'register-client'));
   });
 
-  it('a banner-only refusal (PHONE_ALREADY_REGISTERED) scrolls the open-existing block into view and moves no field focus', async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+  it('a banner-only refusal (PHONE_ALREADY_REGISTERED) focuses Open existing, which brings it into view; no field takes the focus', async () => {
     const { host } = mount('manager', { registerMember: () => problem('PHONE_ALREADY_REGISTERED') });
     await toConfirm(host);
+    id(host, 'register-confirm')!.focus();
     await confirm(host);
     await flush();
-    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
-    expect(scroll).toHaveBeenCalledTimes(1);
-    expect(scroll.mock.contexts[0]).toBe(host.querySelector('.reg-existing'));
+    // The Confirm button that held the focus is gone; the keyboard lands on Open existing.
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(focused()).toBe(id(host, 'register-open-existing'));
     expect(focused()).not.toBeInstanceOf(HTMLInputElement);
   });
 

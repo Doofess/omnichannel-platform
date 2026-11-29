@@ -20,7 +20,9 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.fieldTarget
 import dev.omni.pilot.ui.glass.OmniDialog
+import dev.omni.pilot.ui.rememberFieldTarget
 
 /**
  * The client-number window (plan 38, D305; port of `ClientNumberDialog.tsx`, a centred pop-up): the new number (4 or 5

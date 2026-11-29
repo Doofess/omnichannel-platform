@@ -13,7 +13,9 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.BirthDateField
+import dev.omni.pilot.ui.FieldTarget
 import dev.omni.pilot.ui.PersonDetails
+import dev.omni.pilot.ui.fieldTarget
 import java.time.LocalDate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 

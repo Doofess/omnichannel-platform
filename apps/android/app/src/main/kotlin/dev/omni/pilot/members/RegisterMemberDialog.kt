@@ -30,14 +30,17 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.FieldTarget
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.NameFields
 import dev.omni.pilot.ui.NamePart
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.fieldTarget
 import dev.omni.pilot.ui.formatPhone
 import dev.omni.pilot.ui.joinName
 import dev.omni.pilot.ui.glass.OmniDialog
+import dev.omni.pilot.ui.rememberFieldTarget
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.OmniPhoneField
 import kotlinx.coroutines.launch
@@ -79,7 +82,7 @@ internal fun SwitchRow(label: String, checked: Boolean, tag: String, enabled: Bo
  * `register-cancel`, `register-continue`, `register-summary`, `register-back`, `register-confirm`,
  * `register-activation-failed`, `register-retry`, `register-open-member`.
  * A press that found something wrong (Continue, a refused registration) brings the first field in error into view and focuses it, in the
- * order the fields show, or the banner when only the banner has the error (constraint 18, issue #213); opening the window reveals nothing.
+ * order the fields show, then Open existing for a duplicate phone, or the banner when only the banner has the error (constraint 18, issue #213); opening the window reveals nothing.
  */
 @Composable
 fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
@@ -93,6 +96,7 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
     val birthAt = rememberFieldTarget()
     val emailAt = rememberFieldTarget()
     val bannerAt = rememberFieldTarget()
+    val existingAt = rememberFieldTarget()
     // A tick the window already holds when it opens is not a press: only a later one reveals.
     val seen = remember { s.focusTick }
     LaunchedEffect(s.focusTick) {
@@ -104,6 +108,8 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                 s.clientNumberError != null -> clientAt.reveal(focusIt = true)
                 s.birthError != null -> birthAt.reveal(focusIt = true)
                 s.emailError != null -> emailAt.reveal(focusIt = true)
+                // A duplicate phone offers the member already registered: that button is the way on, not the banner.
+                s.existing -> existingAt.reveal(focusIt = true)
                 s.error != null -> bannerAt.reveal()
             }
         }
@@ -179,7 +185,7 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                     if (s.existing) {
                         OmniButton(
                             str(K.MEMBER_ADMIN_OPEN_EXISTING), onClick = { scope.launch { model.openExisting() } },
-                            variant = ButtonVariant.Secondary, modifier = Modifier.testTag("register-open-existing"),
+                            variant = ButtonVariant.Secondary, modifier = Modifier.fieldTarget(existingAt, focusable = true).testTag("register-open-existing"),
                         )
                         if (s.existingNotFound) {
                             Text(str(K.MEMBER_ADMIN_EXISTING_NOT_FOUND), color = LocalOmniColors.current.danger, modifier = Modifier.testTag("register-existing-not-found"))

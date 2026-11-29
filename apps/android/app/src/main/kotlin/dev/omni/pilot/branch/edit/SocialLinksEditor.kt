@@ -11,8 +11,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.SocialPlatformInput
-import dev.omni.pilot.members.FieldTarget
-import dev.omni.pilot.members.fieldTarget
+import dev.omni.pilot.ui.FieldTarget
+import dev.omni.pilot.ui.fieldTarget
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.OmniTextField

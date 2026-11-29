@@ -156,11 +156,12 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     if (focusTick > 0) revealFirstError();
   }, [focusTick]);
   // A refused registration returns to the form (the step is set before the failure arrives): a field refusal focuses its field,
-  // the "already registered" block at the bottom scrolls into view. A new answer is a new object, so each refusal reveals again.
+  // the "already registered" block at the bottom gets its Open existing button focused (which scrolls it into view, and keeps the
+  // keyboard from being left with no control once Confirm is gone). A new answer is a new object, so each refusal reveals again.
   useEffect(() => {
     if (!regFailure) return;
     if (fieldFailure) revealFirstError();
-    else if (existing) body.current?.querySelector('.reg-existing')?.scrollIntoView?.({ block: 'nearest' });
+    else if (existing) body.current?.querySelector<HTMLElement>('[data-testid="register-open-existing"]')?.focus();
   }, [regFailure]);
 
   const next = () => {

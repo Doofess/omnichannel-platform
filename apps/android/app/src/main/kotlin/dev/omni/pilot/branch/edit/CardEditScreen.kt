@@ -40,8 +40,8 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
-import dev.omni.pilot.members.fieldTarget
-import dev.omni.pilot.members.rememberFieldTarget
+import dev.omni.pilot.ui.fieldTarget
+import dev.omni.pilot.ui.rememberFieldTarget
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.AppIcons
