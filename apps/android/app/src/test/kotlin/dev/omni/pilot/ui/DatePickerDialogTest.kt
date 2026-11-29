@@ -122,8 +122,9 @@ class DatePickerDialogTest {
         assertTrue(rule.onAllNodes(hasText("נובמבר 2026", substring = true)).fetchSemanticsNodes().isNotEmpty())
         assertEquals(0, rule.onAllNodesWithText("November", substring = true).fetchSemanticsNodes().size)
         // Material's own words (the month and year button's description, the month arrows) are Hebrew as well.
-        rule.onAllNodes(hasContentDescription("החלפה לבחירה של שנה", substring = true)).assertCountEquals(1)
-        assertEquals(0, rule.onAllNodes(hasContentDescription("Switch to", substring = true)).fetchSemanticsNodes().size)
+        // material3 1.5.0 words that button "<month year>, Activate to change the year" (1.4.0: "Switch to selecting a year").
+        rule.onAllNodes(hasContentDescription("צריך להפעיל כדי לשנות את השנה", substring = true)).assertCountEquals(1)
+        assertEquals(0, rule.onAllNodes(hasContentDescription("Activate to change the year", substring = true)).fetchSemanticsNodes().size)
         assertEquals(0, rule.onAllNodes(hasContentDescription("Sunday", substring = true)).fetchSemanticsNodes().size)
     }
 
@@ -132,7 +133,7 @@ class DatePickerDialogTest {
         show(Lang.en)
         assertTrue(rule.onAllNodes(hasText("November 2026", substring = true)).fetchSemanticsNodes().isNotEmpty())
         assertEquals(0, rule.onAllNodesWithText("נובמבר", substring = true).fetchSemanticsNodes().size)
-        rule.onAllNodes(hasContentDescription("Switch to", substring = true)).assertCountEquals(1)
+        rule.onAllNodes(hasContentDescription("Activate to change the year", substring = true)).assertCountEquals(1)
         assertEquals(0, rule.onAllNodes(hasContentDescription("יום ראשון", substring = true)).fetchSemanticsNodes().size)
     }
 

@@ -23,7 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalProvidableLocaleList
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
@@ -177,8 +179,9 @@ internal fun selectableBetween(min: LocalDate, max: LocalDate): SelectableDates 
 internal fun pickerLocale(lang: Lang): Locale = Locale.forLanguageTag(if (lang == Lang.he) "he-IL" else "en-IL")
 
 /**
- * Runs [content] with [LocalConfiguration] and [LocalContext] in the app's language: the calendar reads its locale from the
- * configuration (month and weekday names, first day of the week), and Material reads its own texts from the context's resources.
+ * Runs [content] with [LocalProvidableLocaleList], [LocalConfiguration] and [LocalContext] in the app's language: the calendar
+ * reads its locale from the locale list (month and weekday names, first day of the week; material3 1.5.0 reads it there, 1.4.0
+ * read the configuration), and Material reads its own texts from the context's resources.
  */
 @Composable
 internal fun PickerLanguage(lang: Lang, content: @Composable () -> Unit) {
@@ -188,5 +191,11 @@ internal fun PickerLanguage(lang: Lang, content: @Composable () -> Unit) {
         Configuration(current).apply { setLocale(pickerLocale(lang)) }
     }
     val context = remember(base, config) { base.createConfigurationContext(config) }
-    CompositionLocalProvider(LocalConfiguration provides config, LocalContext provides context, content = content)
+    val locales = remember(lang) { LocaleList(pickerLocale(lang).toLanguageTag()) }
+    CompositionLocalProvider(
+        LocalProvidableLocaleList provides locales,
+        LocalConfiguration provides config,
+        LocalContext provides context,
+        content = content,
+    )
 }
