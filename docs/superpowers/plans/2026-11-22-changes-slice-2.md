@@ -65,7 +65,17 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S35 | Hamburger side menu instead of the bottom bar | built (D528): a bar of three plus a side menu from the start edge with Branch and Settings, opened by a menu button on each tab root |
 | S36 | Branch page title: name and address, chain logo on the other side | built (D540, plan `2026-11-29-branch-page-title.md`): name over address in the title bar, the Gold's badge clipped to its circle at the end, the pin kept; the hand check waits for the end of the file |
 | Q1 | D508: first and last name as separate fields, in both languages (user, 2026-11-24) | built (D542-D544, plan `2026-11-29-first-last-names.md`): four name fields per person in both apps, the greeting and the staff month by the saved first name, import template v4; the hand check waits for the end of the file |
-| Q2 | Research: the style and design of today's Android flagship apps for the Kotlin app, with the user's reference pictures (D534; user's message, 2026-11-27) | queued, after Q1 |
+| Q2 | Research: the style and design of today's Android flagship apps for the Kotlin app, with the user's reference pictures (D534; user's message, 2026-11-27) | done (D545-D556, plan `2026-11-29-android-flagship-research.md`): `docs/research/2026-11-29-android-flagship-apps.md`, 30 items; the user's picks are queued as Q3-Q12, built before the one hand check (D556) |
+| Q3 | D555: material3 1.5.0 (A27) | queued |
+| Q4 | D546: solid surfaces: colour roles, no glass, short bottom bar, flat title bar, Material window look, drawer rows (A25, A01, A06, A07, A14, A28) | queued |
+| Q5 | D547: ripple, flat buttons and cards, switches with a check and an X (A04, A29, A05) | queued |
+| Q6 | D548: the success note as Android's snackbar (A03) | queued |
+| Q7 | D550: rounded list groups and pill search fields (A09, A10, A13) | queued |
+| Q8 | D549: words on the add button, Register member and Add staff as full pages (A02, A08) | queued |
+| Q9 | D551: the Month view swipes sideways (A16) | queued |
+| Q10 | D553: the birth date in Material's date picker (A21) | queued |
+| Q11 | D552: page motion, tried on one screen with the user first (A20) | queued |
+| Q12 | D554: Google Sans with Hebrew (A23) | queued |
 
 Figma (S20): not worth it now. Its MCP produces React and Tailwind rather than Compose, the look is already kept as tokens in code on both apps, and the Gold and GymBro themes live there. The free Starter plan with Google's Material 3 kit is enough for sketching a screen. Revisit when a designer joins.
 

@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 25156,
-      "sha256": "b5429b77db1bc48f84d3381c931456403228bcd56fb81541f65b353ff7731aa8"
+      "bytes": 25269,
+      "sha256": "de20363bc75475b0054b8f6c036523d576a22c9aa9d94ec84d02cdbba4175635"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 605284,
-      "sha256": "e0abd557bb3e2391c634e687f16b14a234c0d28fa6401c4495cbfc72ca3da6b9"
+      "bytes": 617402,
+      "sha256": "925d1c1b0fe73d52a394abdb04f299d81013c4fb59c19756d24dfa7444ff60e6"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 125955,
-      "sha256": "87aa43974410c1d83dc7c94b0d052533e84a6ab134ec033e68484eb7cd070951"
+      "bytes": 126598,
+      "sha256": "6199f6b8b80cae6c0606d9ec24ecd814f3771de706b750102e16299f5de665bf"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 30114,
-      "sha256": "582abd133be4e4c10f3d7772b91f461a6e0614bb2129ba16470cd96204645c3b"
+      "bytes": 30283,
+      "sha256": "382b95a54c4a988cd1f4a1f2ab43fe12b1679a3fce31b51a0dbe347fb0ec3fe2"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -725,8 +725,8 @@
     },
     {
       "path": "docs/research/README.md",
-      "bytes": 1521,
-      "sha256": "5aad3289947a9bc3c0bc50febcd776bb548516d7aa6ac411801cc2dacf3646b4"
+      "bytes": 1762,
+      "sha256": "6adc455a27fa5fdfa19bd793f451cfbb82c8798e14f96f9bb192192f1c1f3df1"
     },
     {
       "path": "docs/research/TRAINING_PROGRAMS.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 129526,
-      "sha256": "268fbe4dec3271549d7cafc191057e9f491ca3547d15cb4f4540abf9e14ea085"
+      "bytes": 130488,
+      "sha256": "20f6d3f5f9bdd5afdae1f1aff23cb1dd4004b9c0bad714167b78751b92d7b3ea"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1316263,
-      "sha256": "77e22556257496fd6b02d4cc6f6ce85786e835a70d3b7fc1ba917633828bfb5e"
+      "bytes": 1321244,
+      "sha256": "40c627ecb7deff79a40decb2132d774370be4adc5818e83cdb8c22a0dd0eaebb"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 25095,
-      "sha256": "3616c7ee4369bd779bf002a70bd9f7d8f80bc76c247f38b7f74dd7654818965a"
+      "bytes": 26125,
+      "sha256": "011b2dc664d4814658c0c26a858769d9d29b402f7b07573cfed4551c14d8bd9c"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
@@ -3562,6 +3562,16 @@
       "path": "docs/superpowers/plans/2026-11-29-first-last-names.md",
       "bytes": 56731,
       "sha256": "bee267d5b1219f00c6aa89b71c84d8c2e2be8f617d5870cdf5bcd55dd5831069"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-29-android-flagship-research.md",
+      "bytes": 11757,
+      "sha256": "b21d8812b1c22c52c709819c0af9ddcb946d4f869a42b6e680f4fdc0106948ba"
+    },
+    {
+      "path": "docs/research/2026-11-29-android-flagship-apps.md",
+      "bytes": 108010,
+      "sha256": "9c16a0dcc19cecfa3eadbd3d2917801a61ce87ad3b8a0b1d3a1be2a4f208ff79"
     }
   ]
 }
