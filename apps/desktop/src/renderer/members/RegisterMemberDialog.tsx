@@ -154,7 +154,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const revealFirstError = () => body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   useEffect(() => {
     if (focusTick > 0) revealFirstError();
-  }, [focusTick]);
+  }, [focusTick]); // eslint-disable-line react-hooks/exhaustive-deps -- only a press that found an error reveals
   // A refused registration returns to the form (the step is set before the failure arrives): a field refusal focuses its field,
   // the "already registered" block at the bottom gets its Open existing button focused (which scrolls it into view, and keeps the
   // keyboard from being left with no control once Confirm is gone). A new answer is a new object, so each refusal reveals again.
@@ -162,7 +162,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     if (!regFailure) return;
     if (fieldFailure) revealFirstError();
     else if (existing) body.current?.querySelector<HTMLElement>('[data-testid="register-open-existing"]')?.focus();
-  }, [regFailure]);
+  }, [regFailure]); // eslint-disable-line react-hooks/exhaustive-deps -- `fieldFailure` and `existing` are read from `regFailure`
 
   const next = () => {
     // Names are optional (D466): a language that has any part needs both, each part in its own letters.

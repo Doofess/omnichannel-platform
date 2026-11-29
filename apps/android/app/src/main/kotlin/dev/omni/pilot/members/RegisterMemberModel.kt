@@ -48,8 +48,9 @@ import kotlinx.coroutines.launch
  * registration is saved but the follow-up activation was not done. [existing] is the duplicate-phone state (the window
  * offers the member already registered), [existingNotFound] says that member could not be listed. [restored] says the register
  * answer was the hidden earlier card of a number that came back from the staff pool (D500), not a new one. [focusTick] grows each
- * time a press found something wrong (Continue, or a refused registration back to the form), so the window brings the first field
- * in error, or the banner, into view (constraint 18, issue #213); typing, opening and [RegisterMemberModel.back] leave it.
+ * time a press found something wrong: a Continue with an error, or any refused registration (one that returns to the form, or another
+ * failure that stays on the confirmation with its banner), so the window brings the first field in error, Open existing or the banner
+ * into view (constraint 18, issue #213); typing, opening and [RegisterMemberModel.back] leave it.
  */
 data class RegisterMemberState(
     val names: NamePartsDraft = NamePartsDraft(),

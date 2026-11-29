@@ -9354,7 +9354,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Changed files**
 - Android: `members/RegisterMemberModel.kt` (`focusTick`), `members/RegisterMemberDialog.kt` (targets and the reveal), `ui/NameFields.kt` and `members/GenderBirthFields.kt` (optional targets). `members/FieldTarget.kt` moved to `ui/FieldTarget.kt`, with the imports of 6 `branch/edit` and 12 `members` files. Tests: `RegisterMemberModelTest` (5 new) and `RegisterMemberDialogTest` (12 new).
-- Windows: `members/RegisterMemberDialog.tsx` (focus on the first `aria-invalid` field; Open existing for a duplicate phone). Tests: `test/renderer/members/register.test.tsx` (14 new).
+- Windows: `members/RegisterMemberDialog.tsx` (focus on the first `aria-invalid` field; Open existing for a duplicate phone). Tests: `test/renderer/members/register.test.tsx` (15 new).
 - Docs: the plan `docs/superpowers/plans/2026-11-30-register-reveal.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
 
 **Source and status**
@@ -9376,6 +9376,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
   2. The Android banner test passed without the change. It now runs in a 640 x 200 dp window at font scale 2, where the confirmation scrolls, and failed when the banner reveal was removed.
   3. Windows focused nothing after a duplicate phone; Open existing now takes the focus.
 - After the fix pass, the agents' runs: Android gate exit 0 with 3511 tests; desktop 2223 passed; typecheck exit 0. Claude's runs on the merged head follow in the PR.
+- Pre-merge review round 1 (`/code-review high`, 5 small findings): four fixed (the `focusTick` KDoc now covers a failure that stays on the confirmation; the Windows test count is 15; the plan's `FieldTarget` path and ticks; the two Windows effects note their narrow dependencies). Not changed: on Android a `PHONE_IS_STAFF` refusal reveals its banner and focuses no field, because the banner is the only line that explains it and focusing the phone field would scroll it away on a short screen; the difference from Windows predates this branch.
 
 **Open questions**
 - None.
