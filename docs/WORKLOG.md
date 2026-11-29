@@ -9349,3 +9349,40 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-q2-flagship`, PR #233: `421eb17a` (D545 and the plan), `820aedf3` (the research and the picks), `cc206eab` (pre-merge review round 1), then the round-2 fixes in the PR's head commit.
+
+## November 30, 2026 — Claude — Issue #213: the register window brings the first field in error into view
+
+**Changed files**
+- Android: `members/RegisterMemberModel.kt` (`focusTick`), `members/RegisterMemberDialog.kt` (targets and the reveal), `ui/NameFields.kt` and `members/GenderBirthFields.kt` (optional targets). `members/FieldTarget.kt` moved to `ui/FieldTarget.kt`, with the imports of 6 `branch/edit` and 12 `members` files. Tests: `RegisterMemberModelTest` (5 new) and `RegisterMemberDialogTest` (12 new).
+- Windows: `members/RegisterMemberDialog.tsx` (focus on the first `aria-invalid` field; Open existing for a duplicate phone). Tests: `test/renderer/members/register.test.tsx` (14 new).
+- Docs: the plan `docs/superpowers/plans/2026-11-30-register-reveal.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- Issue #213, found in the pre-merge review of #212 (S29); constraint 18; D431.
+- Rulings for the user to overrule:
+  - The reveal follows each press that finds an error, so the same error again reveals again.
+  - Field errors come before the banner.
+  - A duplicate phone (`PHONE_ALREADY_REGISTERED`) brings "Open existing" into view and focuses it on both apps.
+- Not paired (it was so before this branch): `PHONE_IS_STAFF` is a banner on Android and an inline phone error on Windows.
+
+**Verification**
+- Built by the android and desktop agents in parallel, test-first; Claude read each diff and moved one Windows effect below its helpers.
+- Before the review, at `67f4f868`:
+  - Android gate: exit 0, 3510 tests passed (Claude's run).
+  - Desktop: 2223 passed (the agent's run); Claude's run of `register.test.tsx`: 49 passed.
+  - `pnpm typecheck`: exit 0.
+- Whole-branch review (omni-reviewer): no critical or important findings, 3 minor. All three were fixed:
+  1. `ui` imported `FieldTarget` from `members`; it moved to `ui`.
+  2. The Android banner test passed without the change. It now runs in a 640 x 200 dp window at font scale 2, where the confirmation scrolls, and failed when the banner reveal was removed.
+  3. Windows focused nothing after a duplicate phone; Open existing now takes the focus.
+- After the fix pass, the agents' runs: Android gate exit 0 with 3511 tests; desktop 2223 passed; typecheck exit 0. Claude's runs on the merged head follow in the PR.
+
+**Open questions**
+- None.
+
+**Next action**
+- The pull request and its pre-merge review, then merge.
+- Then Q3 (D555, material3 1.5.0), whose PR also carries the round-4 wording points of PR #233.
+
+**Commit or PR**
+- Branch `worktree-i213-register-reveal`: `67f4f868` (the fix), `f20a9709` (the review fixes), a merge of `main` and this entry; the PR follows.
