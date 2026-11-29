@@ -1,4 +1,4 @@
-import { nameIn, type Gender, type ImportIssueCode, type ImportIssueField } from '@omni/api-contract';
+import { joinName, nameIn, type Gender, type ImportIssueCode, type ImportIssueField } from '@omni/api-contract';
 import type { CellRead } from './cells.js';
 import {
   activity,
@@ -6,7 +6,7 @@ import {
   clientId as normaliseClientId,
   email as normaliseEmail,
   gender as normaliseGender,
-  personNames,
+  personNameParts,
   localDate,
   packageKind,
   phone as normalisePhone,
@@ -57,8 +57,14 @@ export type PackageKind = 'personal' | 'couples' | 'counselling';
 export interface IncludedMember {
   rowNumber: number;
   clientId: string;
+  /** The full name per language, `joinName` of its two parts (D544): what the report shows and staging stores beside the parts. */
   nameHe: string | null;
   nameEn: string | null;
+  /** The four name parts of template version 4; null in each language the row has no name in. */
+  firstNameHe: string | null;
+  lastNameHe: string | null;
+  firstNameEn: string | null;
+  lastNameEn: string | null;
   /** Always set by validation; null only in the read-back of a batch staged before template version 3. */
   gender: Gender | null;
   birthDate: string | null;
@@ -145,6 +151,10 @@ interface MemberRow {
   clientId: string | null;
   nameHe: string | null;
   nameEn: string | null;
+  firstNameHe: string | null;
+  lastNameHe: string | null;
+  firstNameEn: string | null;
+  lastNameEn: string | null;
   gender: Gender | null;
   birthDate: string | null;
   email: string | null;
@@ -187,16 +197,21 @@ function readMember(
   const c: Cells = row.cells;
   const issues: Issue[] = [];
   const cell = (key: string): CellRead => c[key] ?? { kind: 'blank' };
-  // The names have one issue field (display_name) for both columns; the report says which row.
+  // The names have one issue field (display_name) for all four part columns; the report says which row.
   const clientId = take(issues, 'external_member_key', normaliseClientId(cell('client_id')));
-  const names = personNames(c);
+  const names = personNameParts(c);
   if (!names.ok) for (const code of names.codes) addIssue(issues, 'display_name', code);
+  const parts = names.ok ? names.value : null;
   const m: MemberRow = {
     rowNumber: row.rowNumber,
     issues,
     clientId,
-    nameHe: names.ok ? names.value.name_he : null,
-    nameEn: names.ok ? names.value.name_en : null,
+    nameHe: parts === null ? null : joinName(parts.first_name_he, parts.last_name_he),
+    nameEn: parts === null ? null : joinName(parts.first_name_en, parts.last_name_en),
+    firstNameHe: parts?.first_name_he ?? null,
+    lastNameHe: parts?.last_name_he ?? null,
+    firstNameEn: parts?.first_name_en ?? null,
+    lastNameEn: parts?.last_name_en ?? null,
     // Required in every row (D468): a version 1 or 2 file has no such cells, so each of its rows is missing both.
     gender: take(issues, 'gender', normaliseGender(cell('gender'))),
     birthDate: take(issues, 'birth_date', normaliseBirthDate(cell('birth_date'), today)),
@@ -432,6 +447,10 @@ export function validateWorkbook(raw: RawWorkbook, ctx: ValidationContext): Vali
       clientId: m.clientId!,
       nameHe: m.nameHe,
       nameEn: m.nameEn,
+      firstNameHe: m.firstNameHe,
+      lastNameHe: m.lastNameHe,
+      firstNameEn: m.firstNameEn,
+      lastNameEn: m.lastNameEn,
       gender: m.gender!,
       birthDate: m.birthDate!,
       email: m.email,

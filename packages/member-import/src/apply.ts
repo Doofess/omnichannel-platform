@@ -43,6 +43,10 @@ interface MemberPlan {
   clientId: string;
   nameHe: string | null;
   nameEn: string | null;
+  firstNameHe: string | null;
+  lastNameHe: string | null;
+  firstNameEn: string | null;
+  lastNameEn: string | null;
   gender: Gender | null;
   birthDate: string | null;
   email: string | null;
@@ -115,6 +119,10 @@ function planOf(input: DigestInput): Plan {
     clientId: m.clientId,
     nameHe: m.nameHe,
     nameEn: m.nameEn,
+    firstNameHe: m.firstNameHe,
+    lastNameHe: m.lastNameHe,
+    firstNameEn: m.firstNameEn,
+    lastNameEn: m.lastNameEn,
     gender: m.gender,
     birthDate: m.birthDate,
     email: m.email,
@@ -346,17 +354,22 @@ async function write(
 
   expectRows(
     await tx`
-      insert into app.customers (id, organization_id, display_name, name_he, name_en, gender, birth_date, email)
-      select x.id::uuid, ${orgId}::uuid, coalesce(x.name_he, x.name_en, ''), x.name_he, x.name_en, x.gender,
-             x.birth_date::date, x.email
+      insert into app.customers (id, organization_id, display_name, name_he, name_en,
+                                 first_name_he, last_name_he, first_name_en, last_name_en, gender, birth_date, email)
+      select x.id::uuid, ${orgId}::uuid, coalesce(x.name_he, x.name_en, ''), x.name_he, x.name_en,
+             x.fh, x.lh, x.fe, x.le, x.gender, x.birth_date::date, x.email
         from unnest(
                ${text(tx, members.map((m) => m.customerId))}::text[],
                ${text(tx, members.map((m) => m.nameHe))}::text[],
                ${text(tx, members.map((m) => m.nameEn))}::text[],
+               ${text(tx, members.map((m) => m.firstNameHe))}::text[],
+               ${text(tx, members.map((m) => m.lastNameHe))}::text[],
+               ${text(tx, members.map((m) => m.firstNameEn))}::text[],
+               ${text(tx, members.map((m) => m.lastNameEn))}::text[],
                ${text(tx, members.map((m) => m.gender))}::text[],
                ${text(tx, members.map((m) => m.birthDate))}::text[],
                ${text(tx, members.map((m) => m.email))}::text[])
-             as x (id, name_he, name_en, gender, birth_date, email)`,
+             as x (id, name_he, name_en, fh, lh, fe, le, gender, birth_date, email)`,
     n,
   );
   expectRows(

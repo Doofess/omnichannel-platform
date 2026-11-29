@@ -4,9 +4,9 @@ import { MEMBER_COLUMNS_V2 } from './template-v2.js';
 /**
  * Member import template, version 3 (L25, L27, D468). The Members sheet gains three columns straight after the English
  * name: `gender` (a dropdown of the four gender words), `birth_date` and `email`. Gender and birth date are required in
- * every row, email is optional. Everything else is the same as version 2, so it is not repeated here. The writer
- * produces this version and it is the only one the reader reads: a version 1 or 2 file has no gender column and is refused
- * as a whole (`template_outdated`, `reader.ts`).
+ * every row, email is optional. Everything else is the same as version 2, so it is not repeated here. The reader refuses
+ * a version 3 file, whose names are not split into first and last (`template_outdated`, `reader.ts`); these columns stay
+ * as the base of version 4 (`template-v4.ts`), the only version the writer produces and the reader reads.
  */
 export const TEMPLATE_VERSION = 3;
 

@@ -2,15 +2,18 @@ import type ExcelJS from 'exceljs';
 import { loadWorkbook } from './xlsx-io.js';
 import { normaliseText, readCell, type CellRead } from './cells.js';
 import { DATA_FIRST_ROW, PACKAGE_COLUMNS, SHEET, type Column } from './template-v1.js';
-import { MEMBER_COLUMNS_V3 } from './template-v3.js';
+import { MEMBER_COLUMNS_V4 } from './template-v4.js';
 
-/** The one template version the reader reads: 3, with `name_he`, `name_en`, `gender` (required in every row, D468), `birth_date` and `email`. */
-export const CURRENT_VERSION = 3;
+/**
+ * The one template version the reader reads: 4, with the four name parts (`first_name_he`, `last_name_he`,
+ * `first_name_en`, `last_name_en`, D544), `gender` (required in every row, D468), `birth_date` and `email`.
+ */
+export const CURRENT_VERSION = 4;
 export type TemplateVersion = typeof CURRENT_VERSION;
 
 /** What the operator is told when a file of an older version is refused. */
 export const OUTDATED_HINT =
-  `Gender is required in every row, so a version ${CURRENT_VERSION} file is needed: ` +
+  `A version ${CURRENT_VERSION} file is needed (first and last names in four columns, gender in every row): ` +
   'write a new template with "member-import template --out <file>" and copy the rows into it.';
 
 export type ImportFileErrorCode =
@@ -89,13 +92,13 @@ function readRows(ws: ExcelJS.Worksheet, columns: readonly Column[]): RawRow[] {
 }
 
 /**
- * Versions 1 and 2 cannot carry the required gender, so such a file is refused once, as a file (`template_outdated`),
- * before any column is read. Anything that is none of 1, 2, 3 is `template_version`.
+ * Versions 1 and 2 cannot carry the required gender and version 3 has no name parts, so such a file is refused once, as
+ * a file (`template_outdated`), before any column is read. Anything that is none of 1 to 4 is `template_version`.
  */
 function checkVersion(ws: ExcelJS.Worksheet): TemplateVersion {
   const read = readCell(ws.getCell('B1').value);
   const version = read.kind === 'number' ? read.value : read.kind === 'text' ? Number(read.text) : NaN;
-  if (version === 1 || version === 2) {
+  if (version === 1 || version === 2 || version === 3) {
     throw new ImportFileError('template_outdated', `This file uses template version ${version}. ${OUTDATED_HINT}`);
   }
   if (version !== CURRENT_VERSION) {
@@ -104,7 +107,7 @@ function checkVersion(ws: ExcelJS.Worksheet): TemplateVersion {
   return CURRENT_VERSION;
 }
 
-/** Reads the three sheets of a version 3 workbook into raw cells, by column key. Rows whose mapped cells are all blank are skipped. */
+/** Reads the three sheets of a version 4 workbook into raw cells, by column key. Rows whose mapped cells are all blank are skipped. */
 export async function readWorkbook(bytes: Uint8Array): Promise<RawWorkbook> {
   let wb: ExcelJS.Workbook;
   try {
@@ -123,7 +126,7 @@ export async function readWorkbook(bytes: Uint8Array): Promise<RawWorkbook> {
   const templateVersion = checkVersion(info);
   return {
     templateVersion,
-    members: readRows(members, MEMBER_COLUMNS_V3),
+    members: readRows(members, MEMBER_COLUMNS_V4),
     packages: readRows(packages, PACKAGE_COLUMNS),
   };
 }

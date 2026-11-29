@@ -9,7 +9,7 @@ import {
   PACKAGE_COLUMNS,
   type Column,
 } from './template-v1.js';
-import { MEMBER_COLUMNS_V3, TEMPLATE_VERSION } from './template-v3.js';
+import { MEMBER_COLUMNS_V4, TEMPLATE_VERSION } from './template-v4.js';
 
 function addDataSheet(wb: ExcelJS.Workbook, name: string, columns: readonly Column[]): void {
   const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 2, rightToLeft: true }] });
@@ -35,14 +35,14 @@ function addDataSheet(wb: ExcelJS.Workbook, name: string, columns: readonly Colu
   });
 }
 
-/** Builds an empty version 3 template workbook (a Hebrew-name and an English-name column, then gender, birth date and email). The zip entries carry timestamps, so equal templates differ in bytes. */
+/** Builds an empty version 4 template workbook (the first and last name in Hebrew and in English, then gender, birth date and email). The zip entries carry timestamps, so equal templates differ in bytes. */
 export async function writeTemplate(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const info = wb.addWorksheet(SHEET.info, { views: [{ rightToLeft: true }] });
   info.getCell('A1').value = INFO_LABEL;
   info.getCell('B1').value = TEMPLATE_VERSION;
   info.getColumn(1).width = 20;
-  addDataSheet(wb, SHEET.members, MEMBER_COLUMNS_V3);
+  addDataSheet(wb, SHEET.members, MEMBER_COLUMNS_V4);
   addDataSheet(wb, SHEET.packages, PACKAGE_COLUMNS);
   return saveWorkbook(wb);
 }

@@ -1,8 +1,8 @@
 import type { CellRead } from '../../src/cells.js';
 import type { RawRow, RawWorkbook } from '../../src/reader.js';
 import { PACKAGE_COLUMNS, DATA_FIRST_ROW, type Column } from '../../src/template-v1.js';
-import { MEMBER_COLUMNS_V3 } from '../../src/template-v3.js';
-import { asV3Row } from './v3.js';
+import { MEMBER_COLUMNS_V4 } from '../../src/template-v4.js';
+import { asV4Row } from './v4.js';
 import type { PriceEntry, StaffEntry, ValidationContext } from '../../src/validate.js';
 
 /** undefined is a blank cell, a string a text cell, a number a number cell and a Date a date cell. */
@@ -26,14 +26,14 @@ function rows(columns: readonly Column[], data: Record<string, unknown>[], first
 }
 
 /**
- * Builds the current version 3 workbook's raw rows by column key. Members start at row 3 and packages at `packagesFrom`
- * (default 3). A member row given with the old `full_name` key becomes `name_he`, and gender and birth date get defaults
- * unless the row names them (`asV3Row`).
+ * Builds the current version 4 workbook's raw rows by column key. Members start at row 3 and packages at `packagesFrom`
+ * (default 3). A member row given with the old `full_name`, `name_he` or `name_en` key gets that language's two name
+ * parts, and gender and birth date get defaults unless the row names them (`asV4Row`).
  */
 export function raw(members: Record<string, unknown>[], packages: Record<string, unknown>[], packagesFrom = DATA_FIRST_ROW): RawWorkbook {
   return {
-    templateVersion: 3,
-    members: rows(MEMBER_COLUMNS_V3, members.map(asV3Row), DATA_FIRST_ROW),
+    templateVersion: 4,
+    members: rows(MEMBER_COLUMNS_V4, members.map(asV4Row), DATA_FIRST_ROW),
     packages: rows(PACKAGE_COLUMNS, packages, packagesFrom),
   };
 }

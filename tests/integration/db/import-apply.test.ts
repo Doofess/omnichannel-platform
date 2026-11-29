@@ -372,7 +372,7 @@ describe('import apply: collisions', () => {
 });
 
 describe('import apply: names in two languages (L16)', () => {
-  // The standard file's five members, with the one name of each given as the version 3 name columns (gender and birth date default). Row 4 (1237) is left
+  // The standard file's five members, with the one name of each given as a full name per language and split into the version 4 name parts (gender and birth date default). Row 4 (1237) is left
   // out by its invalid phone, as in the standard file.
   const nameMembers = (w: ImportWorld): Record<string, unknown>[] => {
     const names: Record<string, { name_he?: string; name_en?: string }> = {
@@ -408,7 +408,7 @@ describe('import apply: names in two languages (L16)', () => {
       [7, 'valid', 'נועה בדיקה', 'Noa Test', 'נועה בדיקה'],
     ]);
     const [batch] = await owner`select template_version from app.import_batches where id = ${id}`;
-    expect(batch?.['template_version']).toBe(3);
+    expect(batch?.['template_version']).toBe(4);
 
     const r = await runCli(applyArgs(w, id, digest), env);
     expect(r).toEqual({ code: 0, lines: [`batch ${id} applied: 4 members, 4 packages, 1 left out`] });
@@ -420,20 +420,73 @@ describe('import apply: names in two languages (L16)', () => {
     ]);
   });
 
-  it('a_v1_file_is_refused_at_stage_with_the_way_to_version_3', async () => {
-    // D468: gender is required and only a version 3 file has the column, so an old file is refused once, before a batch exists.
+  it('a_v1_or_v3_file_is_refused_at_stage_with_the_way_to_version_4', async () => {
+    // D468, D544: only a version 4 file has the four name columns (and gender), so an old file is refused once, before a batch exists.
+    for (const version of [1, 3]) {
+      const w = await seedImportWorld();
+      const std = STANDARD_FILE(w);
+      const env = importEnv(w.dir);
+      const members = version === 3
+        ? std.members.map(({ full_name: name, ...rest }) => ({ ...rest, name_he: name, gender: 'זכר', birth_date: '15/05/1990' }))
+        : std.members;
+      const file = await writeFile(w, members, std.packages, { version });
+      const staged = await runCli(['stage', file, '--branch', w.b.branchId, '--cutover', '2026-11-30'], env);
+      expect(staged.code, `v${version}`).not.toBe(0);
+      expect(staged.lines[0]).toBe('error IMPORT_INVALID template_outdated');
+      expect(staged.lines[1]).toContain('version 4');
+      expect(staged.lines[1]).toContain('member-import template');
+      const batches = await owner`select 1 from app.import_batches where branch_id = ${w.b.branchId}`;
+      expect(batches).toHaveLength(0);
+      expect(await importedCustomers(w)).toBe(0);
+    }
+  });
+
+  it('inserts_name_parts', async () => {
+    // D544: the customer gets the four parts as written, and the composed full names beside them.
     const w = await seedImportWorld();
     const std = STANDARD_FILE(w);
     const env = importEnv(w.dir);
-    const file = await writeFile(w, std.members, std.packages, { version: 1 });
-    const staged = await runCli(['stage', file, '--branch', w.b.branchId, '--cutover', '2026-11-30'], env);
-    expect(staged.code).not.toBe(0);
-    expect(staged.lines[0]).toBe('error IMPORT_INVALID template_outdated');
-    expect(staged.lines[1]).toContain('version 3');
-    expect(staged.lines[1]).toContain('member-import template');
-    const batches = await owner`select 1 from app.import_batches where branch_id = ${w.b.branchId}`;
-    expect(batches).toHaveLength(0);
-    expect(await importedCustomers(w)).toBe(0);
+    const parts: Record<string, Record<string, string>> = {
+      '01234': { first_name_he: 'אנה מריה', last_name_he: 'כהן', first_name_en: 'Anna Maria', last_name_en: 'Cohen' },
+      '1235': { first_name_he: 'דנה', last_name_he: 'בן דוד' },
+      '1236': { first_name_en: 'Maya', last_name_en: 'Katz' },
+      '1237': { first_name_he: 'רון', last_name_he: 'לוי' },
+      '1238': { first_name_he: 'נועה', last_name_he: 'בדיקה', first_name_en: 'Noa', last_name_en: 'Test' },
+    };
+    const members = std.members.map(({ full_name: _drop, ...rest }) => ({ ...rest, ...parts[String(rest['client_id'])] }));
+    const { id, digest } = await stageValidateApprove(w, env, await writeFile(w, members, std.packages));
+
+    const r = await runCli(applyArgs(w, id, digest), env);
+    expect(r).toEqual({ code: 0, lines: [`batch ${id} applied: 4 members, 4 packages, 1 left out`] });
+    const customers = await owner`
+      select cn.client_number as no, c.first_name_he, c.last_name_he, c.first_name_en, c.last_name_en,
+             c.name_he, c.name_en, c.display_name
+        from app.customers c join app.customer_numbers cn on cn.customer_id = c.id
+       where cn.organization_id = ${w.b.orgId} order by cn.client_number`;
+    expect(customers.map((c) => Object.values(c))).toEqual([
+      ['01234', 'אנה מריה', 'כהן', 'Anna Maria', 'Cohen', 'אנה מריה כהן', 'Anna Maria Cohen', 'אנה מריה כהן'],
+      ['1235', 'דנה', 'בן דוד', null, null, 'דנה בן דוד', null, 'דנה בן דוד'],
+      ['1236', null, null, 'Maya', 'Katz', null, 'Maya Katz', 'Maya Katz'],
+      ['1238', 'נועה', 'בדיקה', 'Noa', 'Test', 'נועה בדיקה', 'Noa Test', 'נועה בדיקה'],
+    ]);
+  });
+
+  it('a_name_part_changed_in_staging_after_approval_aborts_the_apply', async () => {
+    // The same full name split another way is another name: the digest covers the parts, not only the joined names.
+    const w = await seedImportWorld();
+    const env = importEnv(w.dir);
+    const std = STANDARD_FILE(w);
+    const { id, digest } = await stageValidateApprove(w, env, await writeFile(w, std.members, std.packages));
+    await owner.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      // row 3 is מנוי / בדיקה א; moving the space keeps name_he 'מנוי בדיקה א'
+      await tx`
+        update app.import_rows set first_name_he = ${'מנוי בדיקה'}, last_name_he = ${'א'}
+         where batch_id = ${id} and row_number = 3`;
+    });
+    const r = await runCli(applyArgs(w, id, digest), env);
+    expect(r).toEqual({ code: 1, lines: ['error IMPORT_APPROVAL_REQUIRED'] });
+    expect(await customersByNumber(w)).toHaveLength(0);
   });
 
   it('apply writes gender and the form follows', async () => {
