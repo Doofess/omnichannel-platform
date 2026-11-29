@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 24960,
-      "sha256": "30cc5e8f1e45a8b3388fcc60cbdcb722758206c2501dc8741136b78467c87f12"
+      "bytes": 25341,
+      "sha256": "7245b4d1dda5cef00636ea8210de28148fe63e69fb45399e32e46cdac3883eed"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 63194,
-      "sha256": "4e44065bc4e1bce5b827bfc0b4ef34c171566d1f7a31447df62faa194ddcdee4"
+      "bytes": 64916,
+      "sha256": "9608d574c7bcff3ce7464897ab1646baf6842877600ae8c81397c24518a54e14"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 61538,
-      "sha256": "f71c49286cd0ed81d1d031197f78a8fd86f473ec7697140bc34ad584ab1a27a1"
+      "bytes": 64062,
+      "sha256": "87f43dc028ff8e865ddd37729b5836484bf4205e353efc619fc4eda5d884b75d"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 599699,
-      "sha256": "17785f3b47f6a03f8c2d530ebd059dccd6fb498f93ec5efba65181e5c72f39a8"
+      "bytes": 605166,
+      "sha256": "e9b694ceae40dc911db41f6d0b231f06609828971bbcf5e3ccafb3a1d12c4439"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 266479,
-      "sha256": "fbb014b6cc1ba09f859c592d9024ade0ee8ceb554fc6c912f9a3635bc1e579ab"
+      "bytes": 267063,
+      "sha256": "69949a5f6ab1094d6e10767710f9e70f3b2b602c355f4a7a531132f713606d54"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 128962,
-      "sha256": "5a0885023811a3a357dfd8acd1c5db16d252113a069065525025bc13286a872e"
+      "bytes": 129526,
+      "sha256": "268fbe4dec3271549d7cafc191057e9f491ca3547d15cb4f4540abf9e14ea085"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -3375,8 +3375,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-changes-slice-2.md",
-      "bytes": 24879,
-      "sha256": "da4c70bae4fc1091c96edb3be3efd46dd2439178e53b53f5e4633832fbc4cf54"
+      "bytes": 25095,
+      "sha256": "3616c7ee4369bd779bf002a70bd9f7d8f80bc76c247f38b7f74dd7654818965a"
     },
     {
       "path": "docs/superpowers/plans/2026-11-22-staff-branch-access.md",
