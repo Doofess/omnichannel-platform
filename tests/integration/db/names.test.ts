@@ -137,28 +137,45 @@ describe('constraints', () => {
     const b = await seedBranch();
     const { customerId } = await seedMember(b);
     const staff = await seedStaffActor(b, 'trainer');
-    const long = 'x'.repeat(121);
-    for (const [col, bad, name] of [
-      ['name_he', ' דנה', 'name_he_shape'],
-      ['name_he', 'דנה ', 'name_he_shape'],
-      ['name_he', 'ד'.repeat(121), 'name_he_shape'],
-      ['name_en', ' Dana', 'name_en_shape'],
-      ['name_en', 'Dana ', 'name_en_shape'],
-      ['name_en', long, 'name_en_shape'],
+    // Q1 (D543): a full-name write is split into parts and composed again by the sync trigger, so the shape checks that
+    // can fail are the part ones (each part trimmed, 1 to 50 characters). The other part of the language is set to a
+    // valid value in the same statement.
+    for (const [set, bad, name] of [
+      ["first_name_he = $1, last_name_he = 'לוי'", ' דנה', 'first_name_he_shape'],
+      ["first_name_he = $1, last_name_he = 'לוי'", 'דנה ', 'first_name_he_shape'],
+      ["first_name_he = $1, last_name_he = 'לוי'", 'ד'.repeat(51), 'first_name_he_shape'],
+      ["first_name_he = 'דנה', last_name_he = $1", ' לוי', 'last_name_he_shape'],
+      ["first_name_he = 'דנה', last_name_he = $1", 'ל'.repeat(51), 'last_name_he_shape'],
+      ["first_name_en = $1, last_name_en = 'Levi'", ' Dana', 'first_name_en_shape'],
+      ["first_name_en = $1, last_name_en = 'Levi'", 'Dana ', 'first_name_en_shape'],
+      ["first_name_en = $1, last_name_en = 'Levi'", 'x'.repeat(51), 'first_name_en_shape'],
+      ["first_name_en = 'Dana', last_name_en = $1", 'Levi ', 'last_name_en_shape'],
+      ["first_name_en = 'Dana', last_name_en = $1", 'x'.repeat(51), 'last_name_en_shape'],
     ] as const) {
       await expectSqlState(
-        owner.unsafe(`update app.customers set ${col} = $1 where id = $2`, [bad, customerId]),
+        owner.unsafe(`update app.customers set ${set} where id = $2`, [bad, customerId]),
         '23514',
         `customers_${name}`,
       );
       await expectSqlState(
-        owner.unsafe(`update app.staff_members set ${col} = $1 where id = $2`, [bad, staff.staffId!]),
+        owner.unsafe(`update app.staff_members set ${set} where id = $2`, [bad, staff.staffId!]),
         '23514',
         `staff_members_${name}`,
       );
     }
-    // 120 characters are allowed.
-    await owner`update app.customers set name_en = ${'x'.repeat(120)} where id = ${customerId}`;
+    // A legacy full name is trimmed before it is split; a single word over 50 characters is not cut.
+    await owner`update app.customers set name_he = ${' דנה לוי '} where id = ${customerId}`;
+    const [trimmed] = await owner`select name_he from app.customers where id = ${customerId}`;
+    expect(trimmed?.['name_he']).toBe('דנה לוי');
+    await expectSqlState(
+      owner`update app.customers set name_en = ${'x'.repeat(51)} where id = ${customerId}`,
+      '23514',
+      'customers_first_name_en_shape',
+    );
+    // 50 + 50 characters are allowed: a 101-character full name, within the 120 of the name_X_shape checks.
+    await owner`update app.customers set first_name_en = ${'x'.repeat(50)}, last_name_en = ${'y'.repeat(50)} where id = ${customerId}`;
+    const [long] = await owner`select char_length(name_en) as n from app.customers where id = ${customerId}`;
+    expect(long?.['n']).toBe(101);
     // Import rows carry the per-field checks only: a row may have neither name.
     const batch = await seedImportBatch(b);
     const row = await seedImportRow(b, batch);

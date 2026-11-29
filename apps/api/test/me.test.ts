@@ -125,6 +125,7 @@ describe('GET /me', () => {
         member_id: m.memberId,
         member_active: true,
         member_display_name: expect.any(String),
+        member_first_name: expect.any(String),
         staff_roles: [],
         staff_access_off: false,
         branch_name_he: expect.any(String),
@@ -231,7 +232,7 @@ describe('GET /me', () => {
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;
     const data = await me(await actorToken(s));
-    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }], staff_phone_ok: true, staff_access_off: false, branch_name_he: expect.any(String), signed_out: false }]);
+    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), staff_first_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }], staff_phone_ok: true, staff_access_off: false, branch_name_he: expect.any(String), signed_out: false }]);
   });
 
   it('a staff entry carries staff_phone_ok', async () => {

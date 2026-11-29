@@ -22,6 +22,7 @@ describe('app.me_branches() staff identity', () => {
         staff_roles: ['manager'],
         staff_id: s.staffId,
         staff_display_name: 'staff-' + s.staffId,
+        staff_first_name: 'staff-' + s.staffId,
         staff_phone_ok: true,
         role_permissions: [{ role: 'manager', permissions: [...ROLE_PERMISSIONS.manager].sort() }],
         staff_access_off: false,

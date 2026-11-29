@@ -60,7 +60,12 @@ afterAll(async () => {
 });
 
 /** Strict twins of the tolerant response schemas. */
-const MeStrict = Me.extend({ branches: z.array(MeBranch.strict()) }).strict();
+// Q1 Task 3: app.me_branches() already sends the two first names; Task 4 adds them to MeBranch and drops this extend.
+const MeBranchStrict = MeBranch.extend({
+  member_first_name: z.string().optional(),
+  staff_first_name: z.string().optional(),
+}).strict();
+const MeStrict = Me.extend({ branches: z.array(MeBranchStrict) }).strict();
 const strict = {
   configuration: AuthConfiguration.strict(),
   preferences: Preferences.strict(),
