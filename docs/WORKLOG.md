@@ -9333,6 +9333,9 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
   - a fix pass, which applied 55 of their 56 corrections.
 - Claude read the whole file and fixed three points: the missing section 1 heading; the m3.material.io lines, which stay unconfirmed; and the 14 sources without a URL, now marked unconfirmed. Claude also added to A02 the user's own words recorded in D533.
 - Docs only, no code; no test run is needed.
+- Pre-merge review round 1 (`/code-review high`, 5 small findings, all fixed): D546 now says which parts change tone with the colour roles; D549 keeps the 16 dp corners rather than "the shape"; D556 names the checks D546, D550 and D554 require; the STATUS line says "found no Google app on Android using glass"; `docs/FRONTEND_PLAN.md` and `docs/pilot/README.md` note the Android revision beside their glass lines.
+- Round 2 (9 findings, 1 important, all fixed): D548's "View" action only where the app does not already open what was created, and the link-unavailable note stays a snackbar; D546 sets the selected tab and drawer row to the accent explicitly; D549 says what the pinned bar holds on each step and drops the in-form Back step; D554 names its revision of D374; `AGENTS.md`'s D534 line says the research is done; FRONTEND_PLAN notes D548, D549, D551 and D553 beside the lines they revise; the plan and the research describe the two checkers alike; this entry's commit list. One line the finding named was left: FRONTEND_PLAN's Windows line on the D238 window, because Windows keeps it.
+- Round 3 (8 small findings, all fixed; the user chose "Fix now, one more round"): D553 counts today in Asia/Jerusalem; D548 and A03 pass the snackbar's duration explicitly; `AGENTS.md` names D546-D555 as the user's picks and D556 as Claude's order; FRONTEND_PLAN notes the native Android glass bar and marks its Expo glass line as historical; D552 and A20 describe one motion; the research drops a citation that did not back Google Sans's Hebrew and corrects the `Typography` claim (no `fontFamily` parameter in 1.4.0, checked in the classes); the plan has a status note and its finished steps ticked.
 
 **Open questions**
 - The live m3.material.io wording (label rule, drawer deprecation, full-screen dialog rule) could not be rendered; the research reads a third-party copy dated 2026-05-21.
@@ -9345,4 +9348,4 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - Issue #213 is on its own branch, `worktree-i213-register-reveal`.
 
 **Commit or PR**
-- Branch `worktree-q2-flagship`: `421eb17a` (D545 and the plan), then the research and the picks in the PR's head commit.
+- Branch `worktree-q2-flagship`, PR #233: `421eb17a` (D545 and the plan), `820aedf3` (the research and the picks), `cc206eab` (pre-merge review round 1), then the round-2 fixes in the PR's head commit.

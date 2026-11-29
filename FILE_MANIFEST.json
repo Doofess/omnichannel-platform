@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 25156,
-      "sha256": "b5429b77db1bc48f84d3381c931456403228bcd56fb81541f65b353ff7731aa8"
+      "bytes": 25269,
+      "sha256": "de20363bc75475b0054b8f6c036523d576a22c9aa9d94ec84d02cdbba4175635"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 616050,
-      "sha256": "9392a1aae95480e6433207ffd64deb9fe7295e4ac2b9b6483bf01aaf54f9d903"
+      "bytes": 617402,
+      "sha256": "925d1c1b0fe73d52a394abdb04f299d81013c4fb59c19756d24dfa7444ff60e6"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 125955,
-      "sha256": "87aa43974410c1d83dc7c94b0d052533e84a6ab134ec033e68484eb7cd070951"
+      "bytes": 126598,
+      "sha256": "6199f6b8b80cae6c0606d9ec24ecd814f3771de706b750102e16299f5de665bf"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 30114,
-      "sha256": "582abd133be4e4c10f3d7772b91f461a6e0614bb2129ba16470cd96204645c3b"
+      "bytes": 30283,
+      "sha256": "382b95a54c4a988cd1f4a1f2ab43fe12b1679a3fce31b51a0dbe347fb0ec3fe2"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 130485,
-      "sha256": "f3b41428d3c3f0b7a28ec9b7bc5eb6725817a22b5a52ec688cc7bd7b1b5bc7b3"
+      "bytes": 130488,
+      "sha256": "20f6d3f5f9bdd5afdae1f1aff23cb1dd4004b9c0bad714167b78751b92d7b3ea"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1319463,
-      "sha256": "3588fd6c70a660a683648bc8125645229e15375769bcbe078fb270d8407281f1"
+      "bytes": 1321244,
+      "sha256": "40c627ecb7deff79a40decb2132d774370be4adc5818e83cdb8c22a0dd0eaebb"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3565,13 +3565,13 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-29-android-flagship-research.md",
-      "bytes": 11447,
-      "sha256": "ee6fa204ee3729a081658f50f4c8fefbe8dd1f5a37e2dbb5dd8ec2b3e82cdc1f"
+      "bytes": 11757,
+      "sha256": "b21d8812b1c22c52c709819c0af9ddcb946d4f869a42b6e680f4fdc0106948ba"
     },
     {
       "path": "docs/research/2026-11-29-android-flagship-apps.md",
-      "bytes": 107235,
-      "sha256": "9d339c983f1d17c467e954aac3b741b1696107dc7a7893a55fc7168cbb1fa70b"
+      "bytes": 108010,
+      "sha256": "9c16a0dcc19cecfa3eadbd3d2917801a61ce87ad3b8a0b1d3a1be2a4f208ff79"
     },
     {
       "path": "docs/superpowers/plans/2026-11-30-material3-1-5.md",

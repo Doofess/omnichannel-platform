@@ -102,7 +102,7 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 
 - Each appointment type has its own default colour. Every user can recolour a type for themselves and a single appointment; single appointment beats personal type colour beats default. Colours are private, never notify, and never carry meaning alone.
 - Confirmed (D214, [research](../research/APPOINTMENT_COLOURS.md)): six named colours (Blue, Teal, Violet, Orange, Berry, Graphite) in a grid, no free wheel; defaults Personal = Blue, Couples = Teal, Consultant = Berry; tinted blocks with a coloured leading bar. Picker placement, Hebrew colour names and managers' choice of type defaults remain proposals.
-- Glass (D211): tab bar, headers, sheets and floating buttons use Liquid Glass on supporting iPhones and blur elsewhere; buttons and cards get soft highlight, shadow and press animation. Reduce-transparency and reduce-motion settings are respected.
+- Glass (D211): tab bar, headers, sheets and floating buttons use Liquid Glass on supporting iPhones and blur elsewhere; buttons and cards get soft highlight, shadow and press animation. Reduce-transparency and reduce-motion settings are respected. On Android, D546 and D547 (2026-11-30) revise this: solid bars and windows without blur, Material's ripple, and flat buttons and cards, built as slice-2 rows Q4 and Q5.
 
 ## Israeli holidays on the calendar — D212, October 23, 2026
 
