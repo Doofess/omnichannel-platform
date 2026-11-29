@@ -674,12 +674,45 @@ describe('GET /appointments', () => {
     }
   });
 
+  it('appointment_member_first_name_follows_viewer_language (Q1)', async () => {
+    const [orig] = await owner`
+      select c.id::text as id, c.first_name_he, c.last_name_he, c.first_name_en, c.last_name_en
+        from app.customers c join app.member_records m on m.customer_id = c.id where m.id = ${w.mA.memberId}`;
+    const customer = orig!['id'] as string;
+    await owner`
+      update app.customers
+         set first_name_he = ${'אנה מריה'}, last_name_he = ${'כהן'}, first_name_en = 'Anna', last_name_en = 'Cohen'
+       where id = ${customer}`;
+    try {
+      const memberOf = async (actor: Actor, role: string): Promise<Json> => {
+        const rows = (await get(actor, role, '/appointments', { view: 'all' })).body['data'] as Json[];
+        return rows.find((r) => r['id'] === w.appts.aMine)!['member'];
+      };
+      expect(await memberOf(w.mA, 'member')).toEqual({ id: w.mA.memberId, display_name: 'אנה מריה כהן', first_name: 'אנה מריה' });
+      expect(await memberOf(w.manager, 'manager')).toMatchObject({ first_name: 'אנה מריה' });
+      expect((await get(w.manager, 'manager', `/appointments/${w.appts.aMine}`)).body['data']['member']).toMatchObject({
+        first_name: 'אנה מריה',
+      });
+      await owner`update app.app_accounts set preferred_language = 'en' where id = ${w.mA.accountId}`;
+      expect(await memberOf(w.mA, 'member')).toEqual({ id: w.mA.memberId, display_name: 'Anna Cohen', first_name: 'Anna' });
+      // another account, still Hebrew, is not affected
+      expect(await memberOf(w.manager, 'manager')).toMatchObject({ first_name: 'אנה מריה' });
+    } finally {
+      await owner`update app.app_accounts set preferred_language = 'he' where id = ${w.mA.accountId}`;
+      await owner`
+        update app.customers
+           set first_name_he = ${orig!['first_name_he']}, last_name_he = ${orig!['last_name_he']},
+               first_name_en = ${orig!['first_name_en']}, last_name_en = ${orig!['last_name_en']}
+         where id = ${customer}`;
+    }
+  });
+
   it('projects the Appointment for a member without staff-only fields', async () => {
     const [a] = (await get(w.mA, 'member', '/appointments')).body['data'];
     expect(a).toEqual({
       id: w.appts.aMine,
       branch_id: w.b.branchId,
-      member: { id: w.mA.memberId, display_name: expect.any(String) },
+      member: { id: w.mA.memberId, display_name: expect.any(String), first_name: expect.any(String) },
       provider: { staff_id: w.trainerA.staffId, display_name: expect.any(String), kind: 'trainer' },
       type: { id: w.typeT, name_he: expect.any(String), name_en: expect.any(String), color: '#3366CC' },
       colour: { key: 'blue', source: 'default', inherited: 'blue' },

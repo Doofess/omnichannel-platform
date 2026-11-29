@@ -96,15 +96,17 @@ export function nextClientNumber(): string {
 /** A customer, its client number and its member record in the branch (active unless `active: false`). */
 export async function seedMember(
   b: Branch,
-  opts: { active?: boolean; phone?: string; clientNumber?: string } = {},
+  /** `displayName: null` seeds a member with no name at all (D466). */
+  opts: { active?: boolean; phone?: string; clientNumber?: string; displayName?: string | null } = {},
 ): Promise<{ customerId: string; memberId: string }> {
   const customerId = randomUUID();
   const memberId = randomUUID();
   const phone = opts.phone ?? randomPhone();
+  const displayName = opts.displayName === undefined ? 'member-' + customerId : opts.displayName;
   await owner.begin(async (tx) => {
     await tx`
       insert into app.customers (id, organization_id, display_name)
-      values (${customerId}, ${b.orgId}, ${'member-' + customerId})`;
+      values (${customerId}, ${b.orgId}, ${displayName})`;
     await tx`
       insert into app.customer_numbers (organization_id, customer_id, client_number)
       values (${b.orgId}, ${customerId}, ${opts.clientNumber ?? nextClientNumber()})`;
@@ -648,10 +650,12 @@ export async function seedSession(accountId: string): Promise<string> {
 export async function seedStaffActor(
   b: Branch,
   role: StaffRole,
-  opts: { write?: boolean; phone?: string | null; staffPhone?: string | null } = {},
+  /** `displayName: null` seeds a staff member with no name at all. */
+  opts: { write?: boolean; phone?: string | null; staffPhone?: string | null; displayName?: string | null } = {},
 ): Promise<Actor & { phone: string | null }> {
   const accountId = await seedAccount();
   const staffId = randomUUID();
+  const displayName = opts.displayName === undefined ? 'staff-' + staffId : opts.displayName;
   const phone = opts.phone === undefined ? randomPhone() : opts.phone;
   const staffPhone = opts.staffPhone === undefined ? phone : opts.staffPhone;
   await owner.begin(async (tx) => {
@@ -663,7 +667,7 @@ export async function seedStaffActor(
     }
     await tx`
       insert into app.staff_members (id, organization_id, account_id, display_name, state, phone_e164)
-      values (${staffId}, ${b.orgId}, ${accountId}, ${'staff-' + staffId}, 'active', ${staffPhone})`;
+      values (${staffId}, ${b.orgId}, ${accountId}, ${displayName}, 'active', ${staffPhone})`;
     await tx`
       insert into app.staff_role_grants
         (organization_id, branch_id, staff_id, role, can_read, can_write)
@@ -677,10 +681,13 @@ export async function seedStaffActor(
  * An account bound to a member of the branch: member, registered phone, live binding (the account
  * carries the verified phone and proof revision) and a valid session.
  */
-export async function seedMemberActor(b: Branch): Promise<Actor & { memberId: string }> {
+export async function seedMemberActor(
+  b: Branch,
+  opts: { displayName?: string | null } = {},
+): Promise<Actor & { memberId: string }> {
   const accountId = await seedAccount();
   const phone = randomPhone();
-  const { memberId } = await seedMember(b, { phone });
+  const { memberId } = await seedMember(b, { phone, ...(opts.displayName === undefined ? {} : { displayName: opts.displayName }) });
   await registerPhone(b, memberId);
   await owner.begin(async (tx) => {
     await tx`

@@ -163,6 +163,41 @@ describe('GET /me', () => {
     expect(await shown()).toBe('דנה לוי');
   });
 
+  it('first_names_in_viewer_language (Q1)', async () => {
+    const b = await seedBranch();
+    const s = await seedStaffActor(b, 'trainer');
+    const m = await seedMemberActor(b);
+    await owner`
+      update app.staff_members
+         set first_name_he = ${'אנה מריה'}, last_name_he = ${'כהן'}, first_name_en = 'Anna', last_name_en = 'Cohen'
+       where id = ${s.staffId!}`;
+    await owner`
+      update app.customers
+         set first_name_he = ${'אנה מריה'}, last_name_he = ${'כהן'}, first_name_en = 'Anna', last_name_en = 'Cohen'
+       where id = (select customer_id from app.member_records where id = ${m.memberId})`;
+    const entry = async (a: Actor) => ((await me(await actorToken(a)))['branches'] as Record<string, unknown>[])[0]!;
+    // a first name with a space survives whole (Review Focus 4)
+    expect(await entry(s)).toMatchObject({ staff_display_name: 'אנה מריה כהן', staff_first_name: 'אנה מריה' });
+    expect(await entry(m)).toMatchObject({ member_display_name: 'אנה מריה כהן', member_first_name: 'אנה מריה' });
+    await owner`update app.app_accounts set preferred_language = 'en' where id in (${s.accountId}, ${m.accountId})`;
+    expect(await entry(s)).toMatchObject({ staff_display_name: 'Anna Cohen', staff_first_name: 'Anna' });
+    expect(await entry(m)).toMatchObject({ member_display_name: 'Anna Cohen', member_first_name: 'Anna' });
+    // no English name: the Hebrew first name is shown to an English viewer
+    await owner`
+      update app.customers set first_name_en = null, last_name_en = null
+       where id = (select customer_id from app.member_records where id = ${m.memberId})`;
+    expect((await entry(m))['member_first_name']).toBe('אנה מריה');
+  });
+
+  it('no_name_leaves_the_first_name_out (Q1)', async () => {
+    const b = await seedBranch();
+    const s = await seedStaffActor(b, 'trainer', { displayName: null });
+    const m = await seedMemberActor(b, { displayName: null });
+    const entry = async (a: Actor) => ((await me(await actorToken(a)))['branches'] as Record<string, unknown>[])[0]!;
+    expect(await entry(s)).not.toHaveProperty('staff_first_name');
+    expect(await entry(m)).not.toHaveProperty('member_first_name');
+  });
+
   it('the session carries the language and the account actor carries viewerLang (L16)', async () => {
     const b = await seedBranch();
     const m = await seedMemberActor(b);
