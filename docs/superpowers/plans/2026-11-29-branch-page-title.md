@@ -29,7 +29,7 @@ Recorded as D540 (S36) and D541 (S25, revising D496's branch-page clause).
 - The permission gates do not change: `branchEditOffered(acting)` on Android (it decides whether `edit` is passed), `staff.editBranchInfo` on Windows. The pencil shows only once the branch has loaded.
 - The logo is decorative (Android `contentDescription = null`, Windows `alt=""`), 40 dp / 40 px, shown only under the Gold's look (Android `Brand.golds`, Windows `useBrand() === 'golds'`); under GymBro there is none.
 - The map pin stays before the name (D437). While the branch loads or has failed, the title is "הסניף" (`branch.title` on Android, `tabs.branch` on Windows, as today) with no subtitle and no pencil.
-- The name and the address wrap to as many lines as they need and are never cut (pre-merge review round 5; first planned as two lines for the name and one for the address, each then an ellipsis). Other screens keep their one-line title and their content position.
+- The name and the address wrap to as many lines as they need and are never cut (pre-merge review round 5; first planned as two lines for the name and one for the address, each then an ellipsis), in at most 40% of the screen's height, beyond which they scroll inside the bar (round 7; Windows: 40% of the branch section). Other screens keep their one-line title and their content position.
 - The address lines up with the name's first letter, not with the pin.
 
 ## Review Focus
@@ -68,7 +68,7 @@ Recorded as D540 (S36) and D541 (S25, revising D496's branch-page clause).
 **Interfaces:**
 - Consumes: `R.drawable.brand_golds_logo` (Task 1).
 - Produces:
-  - `GlassTopBar(title: String, modifier: Modifier = Modifier, icon: ImageVector? = null, subtitle: String? = null, navigationIcon: ..., actions: ...)`. The title `Text` is tagged `top-bar-title` (it keeps `heading()`), the subtitle `top-bar-subtitle`, in `bodyMedium` and the muted colour. With a subtitle neither the title nor the subtitle has a line limit (round 5; first planned as 2 lines and 1); without, the title keeps 1 line as today. Title and subtitle share one column after the icon.
+  - `GlassTopBar(title: String, modifier: Modifier = Modifier, icon: ImageVector? = null, subtitle: String? = null, navigationIcon: ..., actions: ...)`. The title `Text` is tagged `top-bar-title` (it keeps `heading()`), the subtitle `top-bar-subtitle`, in `bodyMedium` and the muted colour. With a subtitle neither the title nor the subtitle has a line limit (round 5; first planned as 2 lines and 1), the bar is measured with at most 40% of the frame's height and its text column (`top-bar-text`) scrolls (round 7); without, the title keeps 1 line as today. Title and subtitle share one column after the icon.
   - `Screen(..., pinned = ..., subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}, content)`: the two new parameters go after `pinned` and before `content`, passed to `GlassTopBar`. `LazyScreen` is unchanged.
   - `ScreenFrame` tags the bar `screen-top-bar` and pads the content by the bar's measured height (status bar included, as the bar draws it) plus 8 dp, in the same frame. Use a `SubcomposeLayout` as Material's `Scaffold` does: measure the bar, then compose the body with that top padding, place the body first and the bar over it. A screen without a title keeps its 24 dp top.
   - `val LocalBrand: ProvidableCompositionLocal<Brand> = staticCompositionLocalOf { Brand.gymbro }` in `Theme.kt`, provided by `OmniTheme` from its `brand` parameter (round 1; first planned as `Brand.golds`).

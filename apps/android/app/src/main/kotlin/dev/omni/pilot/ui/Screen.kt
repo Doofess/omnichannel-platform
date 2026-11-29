@@ -36,8 +36,10 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -71,8 +73,9 @@ fun contentBottomPadding(base: Dp = 24.dp): Dp {
  * line on top) at the bottom of the page, for an edit page's Save. It rides above the tab bar, the keyboard and a [Feedback]
  * note, and the page scrolls in the space above it, never under it, so an item scrolled or focused into view is never behind
  * the bar. It may be combined with [bottom]. [subtitle] is muted text under the title; with it, the title and the subtitle
- * wrap to as many lines as they need and are never cut (only the Branch screen passes one: its name and address appear
- * nowhere else), and [actions] sit at the end of the bar; the content starts below the bar's measured height, whatever it is.
+ * wrap without a line limit and are never cut (only the Branch screen passes one: its name and address appear nowhere
+ * else); the bar takes at most 40% of the screen's height, and longer text scrolls inside the bar, so the page always shows.
+ * [actions] sit at the end of the bar; the content starts below the bar's measured height, whatever it is.
  */
 @Composable
 fun Screen(
@@ -137,6 +140,9 @@ fun LazyScreen(
 
 private enum class FrameSlot { Bar, Body }
 
+/** The most of the frame's height a bar with a subtitle may take; its text scrolls past that. */
+private const val SubtitleBarMaxShare = 0.4f
+
 /**
  * What [Screen] and [LazyScreen] share: background, insets, the content's [PaddingValues] and the glass bar over it. The bar
  * is measured first, as Material's Scaffold does, and the body is composed with the bar's height (status bar included) plus
@@ -182,7 +188,11 @@ private fun ScreenFrame(
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets)) {
         SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
             val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            val bar = if (barContent == null) null else subcompose(FrameSlot.Bar, barContent).map { it.measure(loose) }
+            // A bar with a subtitle (the branch's name and address) takes at most 40% of the frame, status bar included; its text
+            // scrolls inside it. Every other bar is measured loose, as before.
+            val barConstraints = if (subtitle == null || constraints.maxHeight == Constraints.Infinity) loose
+            else loose.copy(maxHeight = (constraints.maxHeight * SubtitleBarMaxShare).roundToInt())
+            val bar = if (barContent == null) null else subcompose(FrameSlot.Bar, barContent).map { it.measure(barConstraints) }
             val top = if (bar == null) 24.dp else bar.maxOf { it.height }.toDp() + 8.dp
             val content = subcompose(FrameSlot.Body) {
                 if (pinned == null) {

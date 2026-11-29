@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 599089,
-      "sha256": "6107f2a4dae6531f36438c480347e14910133cb79aaaaaf3d6e87c55f305cbb8"
+      "bytes": 599400,
+      "sha256": "b4fe1b5fc77c83f7a5ac0f7bf16c7ec178be40de7fc0a3455336ff5732156af4"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 125781,
-      "sha256": "15edfa89583df0d974f9ab57bf4044633cf6ebc0c99e5b8e3a03790e74919380"
+      "bytes": 125886,
+      "sha256": "2de39b5853c2b70d162cdf5f559567eff4fd15f2b5039461e93d9e9988e35986"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1300087,
-      "sha256": "b8ccba905c0e3c2bf1e93aabd4d89954f7685205a74ef851d32d9f3c1874e37d"
+      "bytes": 1301771,
+      "sha256": "c12ddce90a49b39e3ac695d66a9cc2345dbd864bf6e3939604a7986477e8efe3"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3555,8 +3555,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-29-branch-page-title.md",
-      "bytes": 19430,
-      "sha256": "ef1968196fd0ba09c74ffb948bbbde5489cfa699e2a940f5e68f45dc9702ff3c"
+      "bytes": 19671,
+      "sha256": "1e9b4a67256bbd5448ab6e87c06bb9cb7e4d4a8050ebacbde78a06a5f3d4f035"
     }
   ]
 }

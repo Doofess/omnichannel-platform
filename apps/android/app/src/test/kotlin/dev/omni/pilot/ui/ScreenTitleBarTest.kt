@@ -107,6 +107,20 @@ class ScreenTitleBarTest {
         assertFalse((0 until layout.lineCount).any { layout.isLineEllipsized(it) })
     }
 
+    @Test fun `with a subtitle the bar takes at most 40 percent of the frame and the content starts under it`() {
+        val longSubtitle = generateSequence { "HaArba'a St 13, Tel Aviv-Yafo, Israel" }.take(10).joinToString(", ").take(300)
+        assertEquals(300, longSubtitle.length)
+        rule.setOmni(Lang.en) {
+            Box(Modifier.height(400.dp)) { Screen(title = "Name", subtitle = longSubtitle, modifier = Modifier.width(240.dp)) { first() } }
+        }
+        val bar = bounds("screen-top-bar")
+        assertTrue("the bar is ${bar.height} px of ${dp(400)}", bar.height <= dp(400) * 0.4f + 1f)
+        assertEquals(bar.bottom + dp(8), bounds("first").top, 1f)
+        val layout = layoutOf("top-bar-subtitle")
+        assertEquals(longSubtitle, layout.layoutInput.text.text)
+        assertTrue("the subtitle is cut", (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+    }
+
     // The frame measures the bar, then composes the body with its height; a new size (the keyboard, a turn of the phone)
     // must measure the page again without composing the page's own content again.
     @Test fun `measuring the screen at a new size does not compose its content again`() {

@@ -2,11 +2,12 @@
    properties only (the sidebar, and so the list, flips with the language). Yellow is a fill under --on-accent text,
    never text (D143); the only yellow here is the selected row's bar and the primary buttons. */
 .branch {
+  /* The section's height, never below 360px: a custom property so the title block below can take 40% of a definite length. */
+  --branch-block-size: max(360px, calc(100dvh - var(--titlebar-height) - 2 * var(--space-xxl)));
   display: flex;
   flex-direction: column;
   gap: var(--space-m);
-  block-size: calc(100dvh - var(--titlebar-height) - 2 * var(--space-xxl));
-  min-block-size: 360px;
+  block-size: var(--branch-block-size);
 }
 /* The header row (D540, D541): pin, name and address at the start; the badge, then the pencil, at the end. The end
    group takes the row's reading end with `margin-inline-start: auto`, so it is on the left in Hebrew. */
@@ -17,9 +18,13 @@
   align-items: center;
   gap: var(--space-s) var(--space-m);
 }
+/* The page shows the name and address nowhere else, so they are never cut: a long one scrolls inside this block (at most
+   40% of the section) and the body keeps the rest. The logo and pencil in the end group stay in view. */
 .branch-head-title {
   flex: 1 1 16rem;
   min-inline-size: 0;
+  max-block-size: calc(var(--branch-block-size) * 0.4);
+  overflow-y: auto;
 }
 .branch-head-end {
   display: flex;

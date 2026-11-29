@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -321,6 +322,73 @@ class BranchTabScreenTest {
         val bar = bounds("screen-top-bar")
         assertTrue("the bar is ${bar.height / rule.density.density} dp of 360 (name ${name.lineCount} lines, address ${address.lineCount})", bar.height <= dp(144))
         assertEquals(bar.bottom + dp(8), bounds("branch-page").top, 1f)
+    }
+
+    // The API accepts an address of up to 300 characters (packages/api-contract/src/profiles.ts); the bar takes at most 40 percent
+    // of the screen and the rest of the text scrolls inside it, so the page under it is always visible.
+    private val longAddress = generateSequence { "HaArba'a St 13, Tel Aviv-Yafo, Israel" }.take(10).joinToString(", ").take(300)
+
+    private fun rootHeight() = rule.onRoot().fetchSemanticsNode().boundsInRoot.height
+
+    private fun scrollRange(tag: String) =
+        rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+
+    private fun showLongAddress(lang: Lang = Lang.en) = show(
+        edit = BranchEditActions(info = {}), menu = true, lang = lang,
+        json = { it.replace("\"address_en\":\"Addr\"", "\"address_en\":\"$longAddress\"") },
+    )
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp", fontScale = 1.3f)
+    fun `a 300-character address at the Large font keeps the bar under 40 percent, the page below it, and scrolls the rest inside the bar`() {
+        assertEquals(300, longAddress.length)
+        showLongAddress()
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        val bar = bounds("screen-top-bar")
+        assertTrue("the bar is ${bar.height} px of ${rootHeight()}", bar.height <= rootHeight() * 0.4f + 1f)
+        assertEquals(bar.bottom + dp(8), bounds("branch-page").top, 1f)
+        assertTrue("the page's top is on the screen", bounds("branch-page").top < rootHeight())
+        val layout = layoutOf("top-bar-subtitle")
+        assertEquals(longAddress, layout.layoutInput.text.text)
+        assertTrue("the address is ellipsized", (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+        // The text is taller than the room the cap leaves, so the column scrolls; scrolling it to the end brings the address's end into the bar.
+        val before = scrollRange("top-bar-text")
+        assertTrue("the text column can scroll", before != null && before.maxValue() > 0f && before.value() == 0f)
+        val titleTop = bounds("top-bar-title").top
+        val scrollBy = rule.onNodeWithTag("top-bar-text", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.ScrollBy].action!!
+        rule.runOnIdle { scrollBy(0f, 1_000_000f) }
+        rule.waitForIdle()
+        val after = scrollRange("top-bar-text")!!
+        assertEquals("scrolled to the end", after.maxValue(), after.value(), 0.5f)
+        assertTrue("the title moved up", bounds("top-bar-title").top < titleTop)
+        assertTrue(
+            "the address's last line is inside the bar's text area",
+            bounds("top-bar-subtitle").bottom <= bounds("top-bar-text").bottom + 1f,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp", fontScale = 2.0f)
+    fun `in landscape at twice the font size a 300-character address keeps the bar under 40 percent and the page on screen`() {
+        showLongAddress()
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        val bar = bounds("screen-top-bar")
+        assertTrue("the bar is ${bar.height} px of ${rootHeight()}", bar.height <= rootHeight() * 0.4f + 1f)
+        assertEquals(bar.bottom + dp(8), bounds("branch-page").top, 1f)
+        assertTrue("the page's top is on the screen", bounds("branch-page").top < rootHeight())
+        assertTrue("the text column can scroll", (scrollRange("top-bar-text")?.maxValue() ?: 0f) > 0f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp", fontScale = 1.3f)
+    fun `the pilot's short address fits under the cap, so the bar's text does not scroll`() {
+        show(
+            edit = BranchEditActions(info = {}), menu = true, lang = Lang.en,
+            json = { it.replace("\"address_en\":\"Addr\"", "\"address_en\":\"HaArba'a St 13, Tel Aviv-Yafo, Israel\"") },
+        )
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        assertTrue("the bar is under the cap", bounds("screen-top-bar").height < rootHeight() * 0.4f)
+        assertEquals(0f, scrollRange("top-bar-text")!!.maxValue(), 0.5f)
     }
 
     @Test fun `the edit buttons follow branch hours_and_info from the permission matrix, not a role name`() {

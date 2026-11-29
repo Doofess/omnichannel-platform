@@ -219,6 +219,32 @@ describe('branch section', () => {
     expect(rule![1]).not.toMatch(/white-space:\s*nowrap|text-overflow:\s*ellipsis/);
   });
 
+  it('a long name and address scroll inside a block capped at 40% of the section, so the body keeps the rest', () => {
+    // jsdom has no layout, so the cap is held by the CSS itself. A percentage would not resolve on a flex item in
+    // an auto-height header, so the section's own height (never below its 360px minimum) is a custom property.
+    const section = /\.branch\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(section).toMatch(/--branch-block-size:\s*max\(360px,\s*calc\(100dvh - var\(--titlebar-height\) - 2 \* var\(--space-xxl\)\)\)/);
+    expect(section).toMatch(/block-size:\s*var\(--branch-block-size\)/);
+    const title = /\.branch-head-title\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(title).toMatch(/max-block-size:\s*calc\(var\(--branch-block-size\) \* 0\.4\)/);
+    expect(title).toMatch(/overflow-y:\s*auto/);
+    // the logo and the pencil stay in view: their group neither scrolls nor clips
+    const end = /\.branch-head-end\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(end).not.toMatch(/overflow|max-block-size/);
+  });
+
+  it('a 300-character address renders in full under the title block, never cut in the DOM', async () => {
+    const long = `${'Long Street Name '.repeat(18)}`.slice(0, 300);
+    expect(long).toHaveLength(300);
+    const { host } = mount('manager', { branch: () => info({ address_en: long }) });
+    await flush();
+    const address = host.querySelector('.branch-head-title .branch-address')!;
+    expect(address).not.toBeNull();
+    expect(address.textContent).toBe(long);
+    expect(host.querySelector('.branch-head-title h1#branch-title')).not.toBeNull();
+    expect(host.querySelector('.branch-head-end')!.contains(address)).toBe(false);
+  });
+
   it('editors keep Gallery and Map location in the pane; others have neither', async () => {
     const m = mount('manager');
     await flush();
