@@ -45,6 +45,10 @@ export const MeBranch = z.object({
   branch_name_he: z.string().optional(),
   branch_name_en: z.string().optional(),
   signed_out: z.boolean().optional(),
+  // Q1 (D542): the member's and the staff row's saved first name in the viewer's language (the other language's when the
+  // viewer's has none), for the greeting; left out when the person has no name. Optional so that an older server parses.
+  member_first_name: z.string().optional(),
+  staff_first_name: z.string().optional(),
 });
 export type MeBranch = z.output<typeof MeBranch>;
 
@@ -70,6 +74,14 @@ export const MyDetails = z.object({
   missing: z.array(open(DETAIL_FIELDS)),
   /** The fields a reopened form shows read-only (D467): the held name_he, name_en, gender and birth_date. Empty on a first form. */
   locked: z.array(open(LOCKABLE_FIELDS)),
+  /**
+   * Q1 (D542): the first and last names behind `name_he` and `name_en` (null when empty). A locked language is locked as a
+   * whole. Optional so that an older server still parses.
+   */
+  first_name_he: z.string().nullable().optional(),
+  last_name_he: z.string().nullable().optional(),
+  first_name_en: z.string().nullable().optional(),
+  last_name_en: z.string().nullable().optional(),
 });
 export type MyDetails = z.output<typeof MyDetails>;
 

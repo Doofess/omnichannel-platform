@@ -1,10 +1,13 @@
 import {
-  NAME_MAX,
+  checkPersonParts,
   isBirthDate,
-  isEnglishName,
-  isHebrewName,
+  joinName,
   placeName,
+  splitFullName,
   type Member,
+  type NameLang,
+  type NameParts,
+  type NamesNeed,
   type UpdateMemberDetailsBody,
   type UpdateMemberNamesBody,
 } from '@omni/api-contract';
@@ -15,17 +18,40 @@ import type { ActorContext, Tx } from '../db/client.js';
 import { loadMemberView } from './project.js';
 import { audit, whoIs } from './status.js';
 
-// A person's two names (L16, D441-D443): the hand check shared by registration, add-staff and both names routes, and the
-// member names write. Staff names are written in staff/admin.ts, which uses `namesOrProblem` too.
+// A person's names (L16, D441-D443; Q1, D542-D543: a first and a last name in each language): the hand check shared by
+// registration, add-staff, both names routes and the details form, and the member names write. Staff names are written in
+// staff/admin.ts, and the details form in routes/me.ts, both with `checkedParts`.
 
+/** The composed full names, `name_X` = "first last" (the first alone for a stored one-word name). */
 export type NameFields = { name_he: string | null; name_en: string | null };
-/** The name fields a request may carry: a create sends the optional three, an edit sends both new names (null clears). */
-export type NameBody = { display_name?: string | undefined; name_he?: string | null | undefined; name_en?: string | null | undefined };
+/** The four parts a write ends with; null is an empty part. */
+export type PartFields = { first_name_he: string | null; last_name_he: string | null; first_name_en: string | null; last_name_en: string | null };
+type PartKey = keyof PartFields;
+/**
+ * The name fields a request may carry. A create sends the optional parts, the legacy full names or the older single
+ * `display_name`; an edit sends any of the six (a key left out keeps what is stored; null empties).
+ */
+export type NameBody = {
+  display_name?: string | undefined;
+  name_he?: string | null | undefined;
+  name_en?: string | null | undefined;
+} & Partial<Record<PartKey, string | null | undefined>>;
+/**
+ * `need`: how many languages must remain (`checkPersonParts`); it defaults to 'one'. `allowNone` is the older spelling of
+ * `need: 'none'` on a create (a client or staff member registered with no name, D466); an edit ignores it.
+ */
+export type NameOptions = { allowNone?: boolean; need?: NamesNeed };
+
+const PART_KEYS = ['first_name_he', 'last_name_he', 'first_name_en', 'last_name_en'] as const satisfies readonly PartKey[];
+const LANGS = ['he', 'en'] as const satisfies readonly NameLang[];
+const firstKey = (lang: NameLang): PartKey => (lang === 'he' ? 'first_name_he' : 'first_name_en');
+const lastKey = (lang: NameLang): PartKey => (lang === 'he' ? 'last_name_he' : 'last_name_en');
+const fullKey = (lang: NameLang): 'name_he' | 'name_en' => (lang === 'he' ? 'name_he' : 'name_en');
 
 /** The name fields of a raw JSON body, for the checks that run before the body is parsed. A field that is not text is INVALID_REQUEST. */
 export function nameInput(raw: Record<string, unknown>): NameBody {
   const out: NameBody = {};
-  for (const key of ['display_name', 'name_he', 'name_en'] as const) {
+  for (const key of ['display_name', 'name_he', 'name_en', ...PART_KEYS] as const) {
     const v = raw[key];
     if (v === undefined) continue;
     if (v !== null && typeof v !== 'string') throw new DomainError('INVALID_REQUEST');
@@ -38,75 +64,125 @@ export function nameInput(raw: Record<string, unknown>): NameBody {
 }
 
 /**
- * The route's check of a raw create body, before the body is parsed: NAME_INVALID for no name or a name in the wrong script.
- * A blank legacy `display_name` on its own stays a field error of the body schema (INVALID_REQUEST), as it was before L16.
+ * The route's check of a raw create body, before the body is parsed: NAME_INVALID for a half language, a part in the wrong
+ * script or over NAME_PART_MAX, or no name where one is needed. A blank legacy `display_name` on its own stays a field error
+ * of the body schema (INVALID_REQUEST), as it was before L16.
  */
 export function checkRawNames(raw: Record<string, unknown>, opts: NameOptions = {}): void {
   const input = nameInput(raw);
-  if (input.name_he === undefined && input.name_en === undefined && input.display_name !== undefined && input.display_name.trim() === '') return;
-  checkedNames(input, undefined, opts);
+  const onlyDisplayName = input.name_he === undefined && input.name_en === undefined && PART_KEYS.every((k) => input[k] === undefined);
+  if (onlyDisplayName && input.display_name !== undefined && input.display_name.trim() === '') return;
+  checkedParts(input, undefined, opts);
 }
 
-/** `allowNone`: a create may carry no name at all (a client registered by reception, D466). Staff and edits still need one. */
-export type NameOptions = { allowNone?: boolean };
+const text = (v: string | null | undefined): string => (v ?? '').trim();
+const storedOf = (p: PartFields | undefined, lang: NameLang): NameParts | undefined =>
+  p === undefined ? undefined : { first: p[firstKey(lang)], last: p[lastKey(lang)] };
 
 /**
- * The names a request ends with, or NAME_INVALID. Each name is trimmed and an empty one is null; at least one must remain;
- * none is longer than NAME_MAX. A Hebrew name needs Hebrew letters and no Latin letter, an English name the other way round.
- *
- * Without `stored` (a create), `name_he` and `name_en` win when either is sent; otherwise the legacy `display_name` is placed
- * by its letters, as the database does for an insert that gives only it. With `stored` (an edit), a field that equals its
- * stored value is not checked by its letters again, so a moved legacy name such as `Moshe כהן` never blocks the other field,
- * and a field left out (undefined) keeps its stored value.
+ * The parts a request ends with, or NAME_INVALID. For each language X:
+ * 1. a `first_name_X` or `last_name_X` key is present (null included): those two (a missing one of them is empty);
+ * 2. else a `name_X` key is present: on an edit, a full name equal to the stored one keeps the stored parts (so an
+ *    installed app sending back "אנה מריה כהן" keeps אנה מריה / כהן); otherwise it is split at its first space;
+ * 3. else, on a create that sends none of the six name keys, the legacy `display_name` placed by its letters and split
+ *    (its letters are not checked again, as before Q1);
+ * 4. else an edit keeps the stored parts, and a create has none.
+ * Then `checkPersonParts` against `stored`: each part trimmed, 1 to NAME_PART_MAX characters, both parts of a started
+ * language, the letter rule for each part that differs from its stored value, and a stored one-word name passes while
+ * untouched. Any problem, or no language where one is needed, is NAME_INVALID.
  */
-export function namesOrProblem(
-  body: NameBody,
-  stored?: { name_he: string | null; name_en: string | null },
-  opts: NameOptions = {},
-): NameFields | 'NAME_INVALID' {
-  const clean = (v: string | null | undefined): string | null => {
-    const t = (v ?? '').trim();
-    return t === '' ? null : t;
+export function partsOrProblem(body: NameBody, stored?: PartFields, opts: NameOptions = {}): PartFields | 'NAME_INVALID' {
+  const need: NamesNeed = opts.need ?? (opts.allowNone === true && stored === undefined ? 'none' : 'one');
+  const { input, against } = resolveParts(body, stored);
+  const check = checkPersonParts(input, against, need);
+  if (!check.ok) return 'NAME_INVALID';
+  return {
+    first_name_he: check.he.first,
+    last_name_he: check.he.last,
+    first_name_en: check.en.first,
+    last_name_en: check.en.last,
   };
-  // D466: only a create (no stored names) with `allowNone` may end with no name; an edit that would leave none stays
-  // NAME_INVALID (the database's NAME_REQUIRED is the backstop).
-  const noneOk = opts.allowNone === true && stored === undefined;
-  let he: string | null;
-  let en: string | null;
-  if (stored === undefined && body.name_he === undefined && body.name_en === undefined) {
-    if (body.display_name === undefined) return noneOk ? { name_he: null, name_en: null } : 'NAME_INVALID';
-    ({ name_he: he, name_en: en } = placeName(body.display_name));
-  } else {
-    he = body.name_he === undefined && stored !== undefined ? clean(stored.name_he) : clean(body.name_he);
-    en = body.name_en === undefined && stored !== undefined ? clean(stored.name_en) : clean(body.name_en);
-  }
-  if (he === null && en === null) return noneOk ? { name_he: null, name_en: null } : 'NAME_INVALID';
-  if ((he ?? '').length > NAME_MAX || (en ?? '').length > NAME_MAX) return 'NAME_INVALID';
-  // The letter rule applies to the fields the request gave; a legacy display_name was placed by its letters already.
-  const given = stored !== undefined || body.name_he !== undefined || body.name_en !== undefined;
-  if (given) {
-    if (he !== null && he !== clean(stored?.name_he) && !isHebrewName(he)) return 'NAME_INVALID';
-    if (en !== null && en !== clean(stored?.name_en) && !isEnglishName(en)) return 'NAME_INVALID';
-  }
-  return { name_he: he, name_en: en };
 }
 
-/** The same check, thrown: the names of a create or an edit, or NAME_INVALID. */
-export function checkedNames(
-  body: NameBody,
-  stored?: { name_he: string | null; name_en: string | null },
-  opts: NameOptions = {},
-): NameFields {
-  const names = namesOrProblem(body, stored, opts);
-  if (names === 'NAME_INVALID') throw new DomainError('NAME_INVALID');
-  return names;
+/** Steps 1 to 4 of `partsOrProblem` alone, unchecked: the trimmed parts the request ends with (an empty part is null). */
+export function sentParts(body: NameBody, stored?: PartFields): PartFields {
+  const { input } = resolveParts(body, stored);
+  const orNull = (v: string): string | null => (v === '' ? null : v);
+  return {
+    first_name_he: orNull(input.he.first),
+    last_name_he: orNull(input.he.last),
+    first_name_en: orNull(input.en.first),
+    last_name_en: orNull(input.en.last),
+  };
 }
+
+type Resolved = { input: Record<NameLang, { first: string; last: string }>; against: Record<NameLang, NameParts> | undefined };
+
+function resolveParts(body: NameBody, stored: PartFields | undefined): Resolved {
+  const noKeys = body.name_he === undefined && body.name_en === undefined && PART_KEYS.every((k) => body[k] === undefined);
+  const placed = stored === undefined && noKeys && body.display_name !== undefined ? placeName(body.display_name) : null;
+  const input = {} as Record<NameLang, { first: string; last: string }>;
+  const against = {} as Record<NameLang, NameParts>;
+  for (const lang of LANGS) {
+    const kept = storedOf(stored, lang);
+    const full = body[fullKey(lang)];
+    let first: string;
+    let last: string;
+    let base: NameParts | undefined = kept;
+    if (body[firstKey(lang)] !== undefined || body[lastKey(lang)] !== undefined) {
+      first = text(body[firstKey(lang)]);
+      last = text(body[lastKey(lang)]);
+    } else if (full !== undefined) {
+      const asStored = kept !== undefined && kept.first !== null && text(full) === joinName(kept.first, kept.last);
+      const parts = asStored ? kept : splitFullName(full);
+      first = text(parts.first);
+      last = text(parts.last);
+    } else if (placed !== null) {
+      const parts = splitFullName(placed[fullKey(lang)]);
+      first = text(parts.first);
+      last = text(parts.last);
+      // Placed by its letters already: compared with itself so the letters are not checked again, with the last name as
+      // '' (not null) so that a one-word display_name still needs its last name.
+      base = { first: parts.first, last: parts.last ?? '' };
+    } else {
+      first = text(kept?.first);
+      last = text(kept?.last);
+    }
+    input[lang] = { first, last };
+    against[lang] = base ?? { first: null, last: null };
+  }
+  return { input, against: stored === undefined && placed === null ? undefined : against };
+}
+
+/** The same check, thrown: the parts of a create or an edit, or NAME_INVALID. */
+export function checkedParts(body: NameBody, stored?: PartFields, opts: NameOptions = {}): PartFields {
+  const parts = partsOrProblem(body, stored, opts);
+  if (parts === 'NAME_INVALID') throw new DomainError('NAME_INVALID');
+  return parts;
+}
+
+/** The composed full names of four parts, as the database's `app.join_name` makes them. */
+export function fullNamesOf(p: PartFields): NameFields {
+  return { name_he: joinName(p.first_name_he, p.last_name_he), name_en: joinName(p.first_name_en, p.last_name_en) };
+}
+
+/** The four parts of a stored row or a Member body (a missing key is an empty part). */
+export function partsOf(row: Partial<Record<PartKey, string | null | undefined>>): PartFields {
+  return {
+    first_name_he: row.first_name_he ?? null,
+    last_name_he: row.last_name_he ?? null,
+    first_name_en: row.first_name_en ?? null,
+    last_name_en: row.last_name_en ?? null,
+  };
+}
+
+const sameParts = (a: PartFields, b: PartFields): boolean => PART_KEYS.every((k) => a[k] === b[k]);
 
 /**
- * Changes a member's two names (D442): members.edit_names (a trainer only for their own trainee, which the database
+ * Changes a member's names (D442, Q1): members.edit_names (a trainer only for their own trainee, which the database
  * function decides). The version is the member card's. Setting what is stored changes nothing and writes no audit row; a
- * change writes `member.names` with the names before and after, in this transaction. An unknown member, or one the actor
- * cannot read, is NOT_FOUND.
+ * change writes `member.names` with the four parts before and after, in this transaction. An unknown member, or one the
+ * actor cannot read, is NOT_FOUND.
  */
 export async function updateMemberNames(
   tx: Tx,
@@ -118,15 +194,16 @@ export async function updateMemberNames(
 ): Promise<Member> {
   const who = await whoIs(tx, actor, 'members.edit_names');
   const current = await loadMemberView(tx, actor, memberId, today);
-  const stored: NameFields = { name_he: current.name_he ?? null, name_en: current.name_en ?? null };
-  const names = checkedNames(body, stored);
+  // A staff viewer's body carries the stored parts (each left out when empty).
+  const stored = partsOf(current);
+  const parts = checkedParts(body, stored);
 
   // The function checks the version and the actor's reach, and moves the member's version when it changes something.
   await tx.execute(sql`
-    select app.set_member_names(${memberId}::uuid, ${body.expected_member_version}::bigint, ${names.name_he}::text, ${names.name_en}::text)`);
-  const unchanged = names.name_he === stored.name_he && names.name_en === stored.name_en;
-  if (!unchanged) {
-    await audit(tx, actor, who, { memberId, action: 'member.names', before: stored, after: names, reason: null, operationId });
+    select app.set_member_names(${memberId}::uuid, ${body.expected_member_version}::bigint, ${parts.first_name_he}::text,
+                                ${parts.last_name_he}::text, ${parts.first_name_en}::text, ${parts.last_name_en}::text)`);
+  if (!sameParts(parts, stored)) {
+    await audit(tx, actor, who, { memberId, action: 'member.names', before: stored, after: parts, reason: null, operationId });
   }
   return loadMemberView(tx, actor, memberId, today);
 }

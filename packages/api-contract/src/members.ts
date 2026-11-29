@@ -3,6 +3,7 @@ import { TraineeColourSchema } from './colours.js';
 import { PHONE_E164 } from './requests.js';
 import { OkList } from './envelope.js';
 import { NAME_MAX } from './names.js';
+import { NAME_PART_MAX } from './name-parts.js';
 import { Gender } from './details.js';
 
 // Member administration (plan 14). Request schemas are strict, responses tolerant (see envelope.ts).
@@ -14,6 +15,8 @@ export const MEMBER_ADMISSION_STATES = ['registered', 'revoked'] as const;
 export const CLIENT_NUMBER = /^[0-9]{4,5}$/;
 /** One name field of a person (L16): trimmed, 1 to NAME_MAX characters. The letter rule is checked by hand (NAME_INVALID). */
 export const PersonName = z.string().trim().min(1).max(NAME_MAX);
+/** One part of a name (Q1, D543): a first or a last name, trimmed, 1 to NAME_PART_MAX characters. Letters are checked by hand. */
+export const PersonNamePart = z.string().trim().min(1).max(NAME_PART_MAX);
 
 export const MemberCredit = z.object({
   available: z.number().int(),
@@ -110,6 +113,15 @@ export const Member = z.object({
    * gets it left out. Staff read photos through `GET /members/photos`. Last, after the details.
    */
   photo: MemberPhoto.nullable().optional(),
+  /**
+   * Q1 (D542): the first and last names in Hebrew and in English, staff responses only and each left out when empty, like
+   * `name_he` and `name_en`, which stay the composed full names ("first last"). Last so that the generated Kotlin
+   * constructor keeps its order; optional so that an older server still parses.
+   */
+  first_name_he: z.string().optional(),
+  last_name_he: z.string().optional(),
+  first_name_en: z.string().optional(),
+  last_name_en: z.string().optional(),
 });
 export type Member = z.output<typeof Member>;
 
@@ -169,6 +181,15 @@ export const RegisterMemberBody = z.strictObject({
   gender: Gender.optional(),
   birth_date: z.string().optional(),
   email: z.string().optional(),
+  /**
+   * Q1 (D542): the first and last names. A language that has any part needs both (NAME_INVALID, checked by hand with the
+   * letter rule). When a language sends neither part, its `name_he` or `name_en` is split at its first space; the legacy
+   * `display_name` is used only when none of the six name keys is sent.
+   */
+  first_name_he: PersonNamePart.optional(),
+  last_name_he: PersonNamePart.optional(),
+  first_name_en: PersonNamePart.optional(),
+  last_name_en: PersonNamePart.optional(),
 });
 export type RegisterMemberBody = z.output<typeof RegisterMemberBody>;
 
@@ -255,14 +276,21 @@ export const UpdateClientNumberBody = z.strictObject({
 export type UpdateClientNumberBody = z.output<typeof UpdateClientNumberBody>;
 
 /**
- * Change a member's two names (L16, D442): members.edit_names and the member card version the caller saw. Both fields are
- * sent; null clears one, and at least one must stay (NAME_INVALID, checked by hand). A field that equals the stored one is
- * not checked again by its letters.
+ * Change a member's names (L16, D442, Q1 D542): members.edit_names and the member card version the caller saw. For each
+ * language: its first and last name when either key is sent (null or blank empties a part); else its legacy full name
+ * (`name_he`, `name_en`), kept as stored when it equals the stored full name and otherwise split at its first space; else
+ * the stored names stay. A language with any part needs both, and at least one language must stay (NAME_INVALID, checked
+ * by hand). A part that equals the stored one is not checked again by its letters, and a stored one-word name passes while
+ * its language is untouched.
  */
 export const UpdateMemberNamesBody = z.strictObject({
-  name_he: z.string().nullable(),
-  name_en: z.string().nullable(),
+  name_he: z.string().nullable().optional(),
+  name_en: z.string().nullable().optional(),
   expected_member_version: z.number().int().min(1),
+  first_name_he: z.string().nullable().optional(),
+  last_name_he: z.string().nullable().optional(),
+  first_name_en: z.string().nullable().optional(),
+  last_name_en: z.string().nullable().optional(),
 });
 export type UpdateMemberNamesBody = z.output<typeof UpdateMemberNamesBody>;
 

@@ -19,4 +19,6 @@ data class MeBranch(
     val branch_name_he: String? = null,
     val branch_name_en: String? = null,
     val signed_out: Boolean? = null,
+    val member_first_name: String? = null,
+    val staff_first_name: String? = null,
 )

@@ -60,12 +60,7 @@ afterAll(async () => {
 });
 
 /** Strict twins of the tolerant response schemas. */
-// Q1 Task 3: app.me_branches() already sends the two first names; Task 4 adds them to MeBranch and drops this extend.
-const MeBranchStrict = MeBranch.extend({
-  member_first_name: z.string().optional(),
-  staff_first_name: z.string().optional(),
-}).strict();
-const MeStrict = Me.extend({ branches: z.array(MeBranchStrict) }).strict();
+const MeStrict = Me.extend({ branches: z.array(MeBranch.strict()) }).strict();
 const strict = {
   configuration: AuthConfiguration.strict(),
   preferences: Preferences.strict(),
@@ -273,7 +268,7 @@ describe('member routes', () => {
     expect(RegisterMemberBody.safeParse({ display_name: 'Dana', phone_e164: phone }).success).toBe(false);
     expect(RegisterMemberBody.safeParse({ display_name: 'Dana', phone_e164: phone, client_number: '123' }).success).toBe(false);
     const created = await parsed(
-      await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone, client_number }, { role: 'manager' }),
+      await send('POST', base, mgr, { display_name: 'Dana Levi', phone_e164: phone, client_number }, { role: 'manager' }),
       201,
       Ok(strictRegistered),
     );
@@ -293,14 +288,14 @@ describe('member routes', () => {
     );
     expect(off.status, await off.clone().text()).toBe(200);
     const restoredCard = await parsed(
-      await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone, client_number: String(Number(client_number) + 1) }, { role: 'manager' }),
+      await send('POST', base, mgr, { display_name: 'Dana Levi', phone_e164: phone, client_number: String(Number(client_number) + 1) }, { role: 'manager' }),
       200,
       Ok(strictRegistered),
     );
     expect(restoredCard.data).toMatchObject({ id: created.data.id, restored: true, active: false, phone_e164: phone });
     await invalid(await send('POST', base, mgr, { display_name: 'Dana', phone_e164: '0501', client_number }, { role: 'manager' }), 'PHONE_INVALID');
     await invalid(await send('POST', base, mgr, { display_name: '', phone_e164: phone, client_number }, { role: 'manager' }));
-    await invalid(await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone, client_number: '12' }, { role: 'manager' }), 'CLIENT_NUMBER_INVALID');
+    await invalid(await send('POST', base, mgr, { display_name: 'Dana Levi', phone_e164: phone, client_number: '12' }, { role: 'manager' }), 'CLIENT_NUMBER_INVALID');
   });
 
   it('package entry, expiry extension and the package and credit reads parse with the strict contract', async () => {

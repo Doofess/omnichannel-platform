@@ -104,7 +104,7 @@ describe('registering with a client number', () => {
 
   it('keeps leading zeros', async () => {
     const res = await register(w.receptionist, 'receptionist', {
-      display_name: 'Zero',
+      display_name: 'Zero Lead',
       phone_e164: randomPhone(),
       client_number: '00042',
     });
@@ -174,7 +174,7 @@ describe('registering with a client number', () => {
   it('a malformed number answers 400 CLIENT_NUMBER_INVALID', async () => {
     for (const bad of ['123', '123456', '12a4', '', ' 1234', '12 34']) {
       expectProblem(
-        await register(w.receptionist, 'receptionist', { display_name: 'Bad', phone_e164: randomPhone(), client_number: bad }),
+        await register(w.receptionist, 'receptionist', { display_name: 'Bad Number', phone_e164: randomPhone(), client_number: bad }),
         400,
         'CLIENT_NUMBER_INVALID',
       );
@@ -183,7 +183,7 @@ describe('registering with a client number', () => {
 
   it('a number sent as a JSON number answers 400 INVALID_REQUEST', async () => {
     expectProblem(
-      await register(w.receptionist, 'receptionist', { display_name: 'Typed', phone_e164: randomPhone(), client_number: 12345 }),
+      await register(w.receptionist, 'receptionist', { display_name: 'Typed Number', phone_e164: randomPhone(), client_number: 12345 }),
       400,
       'INVALID_REQUEST',
     );

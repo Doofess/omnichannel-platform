@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import { Gender } from './details.js';
 import { NAME_MAX } from './names.js';
+import { NAME_PART_MAX } from './name-parts.js';
 
-// The same rule as `PersonName` in members.ts. It is repeated here because members.ts imports from this file.
+// The same rules as `PersonName` and `PersonNamePart` in members.ts. They are repeated here because members.ts imports
+// from this file.
 const PERSON_NAME = z.string().trim().min(1).max(NAME_MAX);
+const PERSON_NAME_PART = z.string().trim().min(1).max(NAME_PART_MAX);
 
 // Request schemas are strict: an unknown key is refused (and named in `field_errors`), so a client typo is caught
 // instead of silently ignored. The API parses most requests with these same schemas.
@@ -88,13 +91,23 @@ export type HomeAddressInput = z.output<typeof HomeAddressInput>;
  * range checks are DETAILS_INVALID (`details.ts`).
  */
 export const MyDetailsBody = z.strictObject({
-  name_he: PERSON_NAME.nullable(),
-  name_en: PERSON_NAME.nullable(),
+  /** The legacy full names (Q1): used for a language only when neither of its parts is sent, split at the first space. */
+  name_he: PERSON_NAME.nullable().optional(),
+  name_en: PERSON_NAME.nullable().optional(),
   gender: Gender,
   birth_date: z.string(),
   email: z.string().nullable(),
   home_address: HomeAddressInput.nullable(),
   expected_version: EXPECTED_VERSION,
+  /**
+   * Q1 (D542, D543): the first and last names. A language that has any part needs both (NAME_INVALID); a language with
+   * neither part and no full name is empty. A language the reopened form holds (`locked`) keeps its stored parts: a sent
+   * value that differs is FORBIDDEN, and leaving its keys out is fine.
+   */
+  first_name_he: PERSON_NAME_PART.nullable().optional(),
+  last_name_he: PERSON_NAME_PART.nullable().optional(),
+  first_name_en: PERSON_NAME_PART.nullable().optional(),
+  last_name_en: PERSON_NAME_PART.nullable().optional(),
 });
 export type MyDetailsBody = z.output<typeof MyDetailsBody>;
 

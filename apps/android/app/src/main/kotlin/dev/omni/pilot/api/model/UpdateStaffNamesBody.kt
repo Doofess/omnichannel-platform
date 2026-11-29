@@ -5,7 +5,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class UpdateStaffNamesBody(
-    val name_he: String?,
-    val name_en: String?,
+    val name_he: String? = null,
+    val name_en: String? = null,
     val expected_version: Int,
+    val first_name_he: String? = null,
+    val last_name_he: String? = null,
+    val first_name_en: String? = null,
+    val last_name_en: String? = null,
 )

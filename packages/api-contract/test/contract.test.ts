@@ -3,8 +3,17 @@ import {
   AdmissionCheckBody,
   AdmissionResult,
   Appointment,
+  CreateStaffBody,
   Localities,
+  MeBranch,
+  Member,
   MonthlyQuery,
+  MyDetails,
+  MyDetailsBody,
+  RegisterMemberBody,
+  StaffRow,
+  UpdateMemberNamesBody,
+  UpdateStaffNamesBody,
   MyContactBody,
   BookBody,
   BranchInfo,
@@ -430,6 +439,58 @@ describe('home address (D507)', () => {
     const list = { localities: [{ code: 3000, name_he: 'ירושלים', name_en: 'Jerusalem' }, { code: 1, name_he: 'א', name_en: null }] };
     expect(Localities.parse(list).localities).toHaveLength(2);
     expect(Localities.safeParse({ localities: [{ code: 1.5, name_he: 'א', name_en: null }] }).success).toBe(false);
+  });
+});
+
+describe('first and last names (Q1, D542)', () => {
+  const parts = { first_name_he: 'אנה מריה', last_name_he: 'כהן', first_name_en: 'Anna', last_name_en: 'Cohen' };
+  const details = { gender: 'female', birth_date: '1990-05-17', email: null, home_address: null, expected_version: 1 };
+
+  it('old_bodies_still_parse', () => {
+    expect(MyDetailsBody.safeParse({ ...details, name_he: 'דנה לוי', name_en: null }).success).toBe(true);
+    expect(UpdateMemberNamesBody.safeParse({ name_he: 'דנה לוי', name_en: 'Dana Levi', expected_member_version: 1 }).success).toBe(true);
+    expect(UpdateStaffNamesBody.safeParse({ name_he: null, name_en: 'Dana Levi', expected_version: 1 }).success).toBe(true);
+    expect(RegisterMemberBody.safeParse({ phone_e164: '+972500001234', client_number: '1234', name_he: 'דנה לוי' }).success).toBe(true);
+  });
+
+  it('parts_bodies_parse_without_legacy_keys', () => {
+    expect(MyDetailsBody.parse({ ...details, ...parts })).toMatchObject(parts);
+    expect(MyDetailsBody.safeParse({ ...details, first_name_he: 'דנה', last_name_he: null, first_name_en: null, last_name_en: null }).success).toBe(true);
+    expect(UpdateMemberNamesBody.parse({ ...parts, expected_member_version: 1 })).toMatchObject(parts);
+    expect(UpdateMemberNamesBody.safeParse({ first_name_he: null, last_name_he: null, first_name_en: 'Dana', last_name_en: 'Levi', expected_member_version: 1 }).success).toBe(true);
+    expect(UpdateStaffNamesBody.parse({ ...parts, expected_version: 1 })).toMatchObject(parts);
+    expect(RegisterMemberBody.parse({ phone_e164: '+972500001234', client_number: '1234', ...parts })).toMatchObject(parts);
+    expect(CreateStaffBody.parse({ phone_e164: '+972500001234', roles: ['trainer'], ...parts })).toMatchObject(parts);
+    // an unknown key is still refused
+    expect(UpdateMemberNamesBody.safeParse({ ...parts, middle_name_he: 'x', expected_member_version: 1 }).success).toBe(false);
+  });
+
+  it('create_bodies_refuse_a_51_character_part', () => {
+    const long = 'a'.repeat(51);
+    const member = { phone_e164: '+972500001234', client_number: '1234' };
+    const staff = { phone_e164: '+972500001234', roles: ['trainer'] };
+    expect(RegisterMemberBody.safeParse({ ...member, first_name_en: 'a'.repeat(50), last_name_en: 'Levi' }).success).toBe(true);
+    expect(RegisterMemberBody.safeParse({ ...member, first_name_en: long, last_name_en: 'Levi' }).success).toBe(false);
+    expect(CreateStaffBody.safeParse({ ...staff, first_name_en: 'Dana', last_name_en: long }).success).toBe(false);
+    expect(MyDetailsBody.safeParse({ ...details, first_name_en: long, last_name_en: 'Levi' }).success).toBe(false);
+  });
+
+  it('responses_parse_with_and_without_parts', () => {
+    expect(MyDetails.parse({ kind: 'member', name_he: 'אנה מריה כהן', name_en: null, gender: null, birth_date: null, email: null, home_address: null, missing: [], locked: [], ...parts, first_name_en: null, last_name_en: null })).toMatchObject({ ...parts, first_name_en: null, last_name_en: null });
+    expect(MyDetails.safeParse({ kind: 'member', name_he: null, name_en: null, gender: null, birth_date: null, email: null, home_address: null, missing: [], locked: [] }).success).toBe(true);
+    expect(MeBranch.parse({ branch_id: ID, staff_roles: [], member_first_name: 'אנה מריה', staff_first_name: 'Anna' })).toMatchObject({ member_first_name: 'אנה מריה', staff_first_name: 'Anna' });
+    expect(MeBranch.parse({ branch_id: ID, staff_roles: [] }).member_first_name).toBeUndefined();
+    const row = { staff_id: ID, staff_number: 1, display_name: 'Anna Cohen', phone_e164: null, state: 'active', roles: [], version: 1 };
+    expect(StaffRow.parse({ ...row, ...parts })).toMatchObject(parts);
+    expect(StaffRow.parse(row).first_name_he).toBeUndefined();
+    const member = Member.shape;
+    for (const key of Object.keys(parts)) expect(Object.keys(member)).toContain(key);
+    expect(Object.keys(Member.shape).slice(-4)).toEqual(Object.keys(parts));
+    expect(Object.keys(StaffRow.shape).slice(-4)).toEqual(Object.keys(parts));
+    expect(Object.keys(MyDetails.shape).slice(-4)).toEqual(Object.keys(parts));
+    expect(Object.keys(MeBranch.shape).slice(-2)).toEqual(['member_first_name', 'staff_first_name']);
+    expect(Appointment.shape.member.parse({ id: ID, display_name: 'Anna Cohen', first_name: 'Anna' })).toEqual({ id: ID, display_name: 'Anna Cohen', first_name: 'Anna' });
+    expect(Appointment.shape.member.parse({ id: ID })).toEqual({ id: ID });
   });
 });
 

@@ -120,6 +120,159 @@ describe('registering a member with names', () => {
   });
 });
 
+// Q1 (D542, D543): first and last names in both languages; the full-name fields stay as legacy input.
+const PARTS = { first_name_he: 'אנה מריה', last_name_he: 'כהן', first_name_en: 'Anna', last_name_en: 'Cohen' };
+const storedParts = async (memberId: string) =>
+  (
+    await owner`select c.first_name_he, c.last_name_he, c.first_name_en, c.last_name_en, c.name_he, c.name_en
+      from app.customers c join app.member_records m on m.customer_id = c.id where m.id = ${memberId}`
+  )[0]!;
+/** Leaves the member's Hebrew name a stored one-word name (a first name with no last name, as the backfill splits it). */
+const oneWordHebrew = async (memberId: string, first = 'דנה'): Promise<void> => {
+  await owner`update app.customers c set first_name_he = ${first}, last_name_he = null
+    from app.member_records m where m.id = ${memberId} and c.id = m.customer_id`;
+};
+
+describe('first and last names (Q1)', () => {
+  it('register_with_parts_composes_names', async () => {
+    const res = await register(w.receptionist, 'receptionist', PARTS);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']).toMatchObject({ ...PARTS, name_he: 'אנה מריה כהן', name_en: 'Anna Cohen', display_name: 'אנה מריה כהן' });
+    expect(await storedParts(res.body['data']['id'])).toMatchObject({ ...PARTS, name_he: 'אנה מריה כהן', name_en: 'Anna Cohen' });
+    // the single read carries the parts too, for staff
+    const read = await send('GET', w.manager, 'manager', `members/${res.body['data']['id']}`);
+    expect(read.body['data']).toMatchObject(PARTS);
+  });
+
+  it('register_one_part_is_name_invalid', async () => {
+    expectProblem(await register(w.receptionist, 'receptionist', { first_name_he: 'דנה' }), 400, 'NAME_INVALID');
+    expectProblem(await register(w.receptionist, 'receptionist', { last_name_en: 'Levi' }), 400, 'NAME_INVALID');
+    expectProblem(await register(w.receptionist, 'receptionist', { ...PARTS, last_name_en: undefined }), 400, 'NAME_INVALID');
+    // the part's letters are checked too
+    expectProblem(await register(w.receptionist, 'receptionist', { first_name_he: 'Dana', last_name_he: 'כהן' }), 400, 'NAME_INVALID');
+  });
+
+  it('legacy_full_name_lands_as_parts', async () => {
+    const reg = await register(w.receptionist, 'receptionist', { name_he: 'דנה בן דוד' });
+    expect(reg.status, JSON.stringify(reg.body)).toBe(201);
+    expect(reg.body['data']).toMatchObject({ first_name_he: 'דנה', last_name_he: 'בן דוד', name_he: 'דנה בן דוד' });
+    expect(await storedParts(reg.body['data']['id'])).toMatchObject({ first_name_he: 'דנה', last_name_he: 'בן דוד', first_name_en: null });
+    // an installed app's PATCH of full names lands as parts too
+    const id = reg.body['data']['id'] as string;
+    const res = await patchNames(w.manager, 'manager', id, { name_he: 'רונית בן דוד', name_en: 'Ronit Ben David', expected_member_version: reg.body['data']['version'] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await storedParts(id)).toMatchObject({ first_name_he: 'רונית', last_name_he: 'בן דוד', first_name_en: 'Ronit', last_name_en: 'Ben David' });
+    // a full name sent back as stored keeps its stored parts, a two-word first name included: no change, no audit
+    const anna = await registered(PARTS);
+    const same = await patchNames(w.manager, 'manager', anna.id, { name_he: 'אנה מריה כהן', name_en: 'Anna Cohen', expected_member_version: anna.version });
+    expect(same.status, JSON.stringify(same.body)).toBe(200);
+    expect(await storedParts(anna.id)).toMatchObject(PARTS);
+    expect(await versionOf(anna.id)).toBe(anna.version);
+    expect(await namesAudit(anna.id)).toHaveLength(0);
+  });
+
+  it('legacy_one_word_name_is_name_invalid', async () => {
+    expectProblem(await register(w.receptionist, 'receptionist', { name_he: 'דנה' }), 400, 'NAME_INVALID');
+    expectProblem(await register(w.receptionist, 'receptionist', { display_name: 'Dana' }), 400, 'NAME_INVALID');
+    const m = await registered();
+    expectProblem(await patchNames(w.manager, 'manager', m.id, { name_he: 'דנה', name_en: EN, expected_member_version: m.version }), 400, 'NAME_INVALID');
+    expect(await storedNames(m.id)).toMatchObject({ name_he: HE, name_en: EN });
+  });
+
+  it('patch_parts_recomposes_full_name', async () => {
+    const m = await registered();
+    const res = await patchNames(w.manager, 'manager', m.id, { ...PARTS, expected_member_version: m.version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ ...PARTS, name_he: 'אנה מריה כהן', name_en: 'Anna Cohen', display_name: 'אנה מריה כהן' });
+    expect(res.body['data']['version']).toBeGreaterThan(m.version);
+    expect(await storedNames(m.id)).toMatchObject({ name_he: 'אנה מריה כהן', name_en: 'Anna Cohen', display_name: 'אנה מריה כהן' });
+    // a language with no key at all keeps its stored parts
+    const he = await patchNames(w.manager, 'manager', m.id, { first_name_he: 'רונית', last_name_he: 'כהן', expected_member_version: res.body['data']['version'] });
+    expect(he.status, JSON.stringify(he.body)).toBe(200);
+    expect(await storedParts(m.id)).toMatchObject({ first_name_he: 'רונית', last_name_he: 'כהן', first_name_en: 'Anna', last_name_en: 'Cohen' });
+    // both parts null clears the language
+    const cleared = await patchNames(w.manager, 'manager', m.id, { first_name_en: null, last_name_en: null, expected_member_version: he.body['data']['version'] });
+    expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
+    expect(cleared.body['data']['first_name_en']).toBeUndefined();
+    expect(await storedParts(m.id)).toMatchObject({ first_name_en: null, last_name_en: null, name_en: null });
+  });
+
+  it('one_word_name_kept_while_untouched', async () => {
+    const m = await registered({ name_he: HE });
+    await oneWordHebrew(m.id);
+    const v = await versionOf(m.id);
+    const res = await patchNames(w.manager, 'manager', m.id, {
+      first_name_he: 'דנה',
+      last_name_he: null,
+      first_name_en: 'Dana',
+      last_name_en: 'Levi',
+      expected_member_version: v,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await storedParts(m.id)).toMatchObject({ first_name_he: 'דנה', last_name_he: null, name_he: 'דנה', first_name_en: 'Dana', last_name_en: 'Levi' });
+    // an installed app sends the one-word name back as its full name: it passes as well
+    const legacy = await patchNames(w.manager, 'manager', m.id, { name_he: 'דנה', name_en: 'Dana Cohen', expected_member_version: res.body['data']['version'] });
+    expect(legacy.status, JSON.stringify(legacy.body)).toBe(200);
+    expect(await storedParts(m.id)).toMatchObject({ first_name_he: 'דנה', last_name_he: null, last_name_en: 'Cohen' });
+  });
+
+  it('one_word_name_edited_needs_last', async () => {
+    const m = await registered({ name_he: HE });
+    await oneWordHebrew(m.id);
+    const v = await versionOf(m.id);
+    expectProblem(
+      await patchNames(w.manager, 'manager', m.id, { first_name_he: 'דנית', last_name_he: null, expected_member_version: v }),
+      400,
+      'NAME_INVALID',
+    );
+    expect(await storedParts(m.id)).toMatchObject({ first_name_he: 'דנה', last_name_he: null });
+    const ok = await patchNames(w.manager, 'manager', m.id, { first_name_he: 'דנה', last_name_he: 'כהן', expected_member_version: v });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await storedParts(m.id)).toMatchObject({ first_name_he: 'דנה', last_name_he: 'כהן', name_he: 'דנה כהן' });
+  });
+
+  it('part_letters_checked_unless_unchanged', async () => {
+    const m = await registered({ display_name: 'Moshe כהן' });
+    expect(await storedParts(m.id)).toMatchObject({ first_name_he: 'Moshe', last_name_he: 'כהן' });
+    const kept = await patchNames(w.manager, 'manager', m.id, {
+      first_name_he: 'Moshe',
+      last_name_he: 'כהן',
+      first_name_en: 'Moshe',
+      last_name_en: 'Cohen',
+      expected_member_version: m.version,
+    });
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+    expectProblem(
+      await patchNames(w.manager, 'manager', m.id, { first_name_he: 'Moshe', last_name_he: 'Levi', expected_member_version: kept.body['data']['version'] }),
+      400,
+      'NAME_INVALID',
+    );
+    expect(await storedParts(m.id)).toMatchObject({ first_name_he: 'Moshe', last_name_he: 'כהן' });
+  });
+
+  it('part_over_50_is_name_invalid', async () => {
+    expectProblem(await register(w.receptionist, 'receptionist', { first_name_en: 'A'.repeat(51), last_name_en: 'Levi' }), 400, 'NAME_INVALID');
+    const m = await registered();
+    expectProblem(
+      await patchNames(w.manager, 'manager', m.id, { first_name_en: 'Dana', last_name_en: 'L'.repeat(51), expected_member_version: m.version }),
+      400,
+      'NAME_INVALID',
+    );
+    const fifty = await patchNames(w.manager, 'manager', m.id, { first_name_en: 'Dana', last_name_en: 'L'.repeat(50), expected_member_version: m.version });
+    expect(fifty.status, JSON.stringify(fifty.body)).toBe(200);
+  });
+
+  it('audit_carries_parts', async () => {
+    const m = await registered();
+    const res = await patchNames(w.manager, 'manager', m.id, { ...PARTS, expected_member_version: m.version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const rows = await namesAudit(m.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!['before_redacted']).toEqual({ first_name_he: 'דנה', last_name_he: 'לוי', first_name_en: 'Dana', last_name_en: 'Levi' });
+    expect(rows[0]!['after_redacted']).toEqual(PARTS);
+  });
+});
+
 describe('PATCH members/:id/names', () => {
   it('manager_sets_english_name', async () => {
     const m = await registered({ name_he: HE });
@@ -214,8 +367,8 @@ describe('PATCH members/:id/names', () => {
       actor_role: 'manager',
       staff: w.manager.staffId,
       reason: null,
-      before_redacted: { name_he: HE, name_en: EN },
-      after_redacted: { name_he: HE, name_en: 'Dana L' },
+      before_redacted: { first_name_he: 'דנה', last_name_he: 'לוי', first_name_en: 'Dana', last_name_en: 'Levi' },
+      after_redacted: { first_name_he: 'דנה', last_name_he: 'לוי', first_name_en: 'Dana', last_name_en: 'L' },
     });
     expect(rows[0]!['operation_id']).not.toBeNull();
   });
@@ -256,7 +409,7 @@ describe('PATCH members/:id/names', () => {
 
   it('other_branch_manager_gets_the_not_found_of_a_missing_member', async () => {
     const m = await registered();
-    const body = { name_he: HE, name_en: 'Elsewhere', expected_member_version: m.version };
+    const body = { name_he: HE, name_en: 'Else Where', expected_member_version: m.version };
     const elsewhere = await patchNames(manager2, 'manager', m.id, body, { branch: b2 });
     const missing = await patchNames(manager2, 'manager', randomUUID(), body, { branch: b2 });
     expectProblem(elsewhere, 404, 'NOT_FOUND');

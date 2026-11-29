@@ -17,6 +17,11 @@ export type MemberCardRow = {
   /** The stored names (L16); `display_name` is the one in the viewer's language. Staff viewers get both in the body. */
   name_he?: string | null;
   name_en?: string | null;
+  /** The four parts behind the names (Q1, D542); staff viewers get each one that is not empty. */
+  first_name_he?: string | null;
+  last_name_he?: string | null;
+  first_name_en?: string | null;
+  last_name_en?: string | null;
   form_of_address: string | null;
   phone_e164: string;
   /**
@@ -43,7 +48,8 @@ export type MemberCardRow = {
   email?: string | null;
 };
 
-export const MEMBER_COLUMNS = sql`m.id::text as id, m.branch_id::text as branch_id, app.shown_name(c.name_he, c.name_en) as display_name, c.name_he, c.name_en, c.form_of_address,
+export const MEMBER_COLUMNS = sql`m.id::text as id, m.branch_id::text as branch_id, app.shown_name(c.name_he, c.name_en) as display_name, c.name_he, c.name_en,
+  c.first_name_he, c.last_name_he, c.first_name_en, c.last_name_en, c.form_of_address,
   c.gender, c.birth_date::text as birth_date, c.email,
   m.phone_e164, cn.client_number, m.active, m.membership_expires_on::text as membership_expires_on, m.admission_state,
   m.version::int as version, ta.trainer_staff_id::text as trainer_id,
@@ -135,7 +141,18 @@ export function projectMember(
     age: birth === null ? null : ageOn(birth, today.toString()),
     ...(personal && birth !== null ? { birth_date: birth } : {}),
     ...(personal && typeof row.email === 'string' ? { email: row.email } : {}),
+    ...(viewer === 'staff' ? partsFor(row) : {}),
   };
+}
+
+/** The parts of the member's names that are not empty (Q1), in the contract's order. */
+function partsFor(row: MemberCardRow): Partial<Pick<Member, 'first_name_he' | 'last_name_he' | 'first_name_en' | 'last_name_en'>> {
+  const out: Partial<Pick<Member, 'first_name_he' | 'last_name_he' | 'first_name_en' | 'last_name_en'>> = {};
+  for (const key of ['first_name_he', 'last_name_he', 'first_name_en', 'last_name_en'] as const) {
+    const v = row[key];
+    if (typeof v === 'string') out[key] = v;
+  }
+  return out;
 }
 
 /** Whether the viewer may see this member's personal and couples credit: not a receptionist; a trainer only for their own trainee. */

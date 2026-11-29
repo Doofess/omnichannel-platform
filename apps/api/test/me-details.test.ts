@@ -785,3 +785,140 @@ describe('PATCH /me/details', () => {
     expect(p.current_version).toBe(v);
   });
 });
+
+// Q1 (D542, D543): the form sends first and last names; the full-name fields stay as legacy input of the installed apps.
+describe('PUT /me/details with first and last names', () => {
+  const NO_NAMES = { name_he: undefined, name_en: undefined };
+  const staffParts = (version: number, over: Record<string, unknown> = {}) =>
+    staffForm(version, { ...NO_NAMES, first_name_he: 'דנה', last_name_he: 'לוי', first_name_en: 'Dana', last_name_en: 'Levi', ...over });
+  const staffRow = async (staffId: string | undefined) => ({
+    ...(await owner`select first_name_he, last_name_he, first_name_en, last_name_en, name_he, name_en
+                      from app.staff_members where id = ${staffId ?? null}`)[0],
+  });
+
+  it('parts_body_saves_and_answers_parts', async () => {
+    const m = await seedMemberActor(await seedBranch());
+    const token = await tokenFor(m);
+    const parts = { first_name_he: 'אנה מריה', last_name_he: 'כהן', first_name_en: 'Anna', last_name_en: 'Cohen' };
+    const res = await call('PUT', '/me/details', token, memberForm(await versionOf(token), { ...NO_NAMES, ...parts }));
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    const data = ((await res.json()) as Envelope<{ details: Record<string, unknown> }>).data;
+    expect(data?.details).toMatchObject({ ...parts, name_he: 'אנה מריה כהן', name_en: 'Anna Cohen', missing: [] });
+    expect((await me(token))['details']).toMatchObject(parts);
+  });
+
+  it('legacy_body_still_saves', async () => {
+    const m = await seedMemberActor(await seedBranch());
+    const token = await tokenFor(m);
+    const res = await call('PUT', '/me/details', token, memberForm(await versionOf(token), { name_en: 'Dana Ben David' }));
+    expect(res.status).toBe(200);
+    expect((await me(token))['details']).toMatchObject({
+      name_he: null,
+      name_en: 'Dana Ben David',
+      first_name_he: null,
+      last_name_he: null,
+      first_name_en: 'Dana',
+      last_name_en: 'Ben David',
+    });
+    // a one-word full name from an installed app is NAME_INVALID
+    const m2 = await seedMemberActor(await seedBranch());
+    const t2 = await tokenFor(m2);
+    await expectProblem(await call('PUT', '/me/details', t2, memberForm(await versionOf(t2), { name_en: 'Dana' })), 400, 'NAME_INVALID');
+  });
+
+  it('staff_half_language_is_name_invalid', async () => {
+    const s = await trainerWithPhoto();
+    const token = await tokenFor(s);
+    const v = await versionOf(token);
+    await expectProblem(await call('PUT', '/me/details', token, staffParts(v, { last_name_en: null })), 400, 'NAME_INVALID');
+    await expectProblem(await call('PUT', '/me/details', token, staffParts(v, { last_name_he: undefined })), 400, 'NAME_INVALID');
+    // a language with neither part is missing, as before
+    await expectProblem(
+      await call('PUT', '/me/details', token, staffParts(v, { first_name_en: null, last_name_en: null })),
+      400,
+      'DETAILS_INCOMPLETE',
+    );
+    expect(await versionOf(token)).toBe(v);
+    const ok = await call('PUT', '/me/details', token, staffParts(v));
+    expect(ok.status).toBe(200);
+    expect(await staffRow(s.staffId)).toEqual({
+      first_name_he: 'דנה',
+      last_name_he: 'לוי',
+      first_name_en: 'Dana',
+      last_name_en: 'Levi',
+      name_he: 'דנה לוי',
+      name_en: 'Dana Levi',
+    });
+  });
+
+  it('first_form_prefilled_one_word_needs_last', async () => {
+    const m = await seedMemberActor(await seedBranch());
+    await owner`update app.customers c set first_name_he = 'דנה', last_name_he = null, first_name_en = null, last_name_en = null
+                  from app.member_records r where r.id = ${m.memberId} and c.id = r.customer_id`;
+    const token = await tokenFor(m);
+    expect((await me(token))['details']).toMatchObject({ name_he: 'דנה', first_name_he: 'דנה', last_name_he: null });
+    const v = await versionOf(token);
+    const back = { ...NO_NAMES, first_name_he: 'דנה', last_name_he: null, first_name_en: null, last_name_en: null };
+    await expectProblem(await call('PUT', '/me/details', token, memberForm(v, back)), 400, 'NAME_INVALID');
+    await expectProblem(await call('PUT', '/me/details', token, memberForm(v, { name_he: 'דנה', name_en: null })), 400, 'NAME_INVALID');
+    const ok = await call('PUT', '/me/details', token, memberForm(v, { ...back, last_name_he: 'כהן' }));
+    expect(ok.status).toBe(200);
+    expect((await me(token))['details']).toMatchObject({ name_he: 'דנה כהן', first_name_he: 'דנה', last_name_he: 'כהן' });
+  });
+
+  it('reopened_form_keeps_a_held_language_whole', async () => {
+    const s = await trainerWithPhoto();
+    const token = await tokenFor(s);
+    expect((await call('PUT', '/me/details', token, staffParts(await versionOf(token)))).status).toBe(200);
+    // staff later leave a one-word Hebrew name and clear the English one: the form opens again for the English name
+    await owner`update app.staff_members set first_name_he = 'דנה', last_name_he = null, first_name_en = null, last_name_en = null
+                  where id = ${s.staffId ?? null}`;
+    const details = (await me(token))['details'] as { locked: string[]; missing: string[] };
+    expect(details.locked).toEqual(['name_he', 'gender', 'birth_date']);
+    expect(details.missing).toEqual(['name_en']);
+    const res = await call(
+      'PUT',
+      '/me/details',
+      token,
+      staffParts(await versionOf(token), { first_name_he: 'דנה', last_name_he: null, first_name_en: 'Dana', last_name_en: 'Cohen' }),
+    );
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    expect(await staffRow(s.staffId)).toEqual({
+      first_name_he: 'דנה',
+      last_name_he: null,
+      first_name_en: 'Dana',
+      last_name_en: 'Cohen',
+      name_he: 'דנה',
+      name_en: 'Dana Cohen',
+    });
+    // a held language with no keys at all passes too
+    await owner`update app.staff_members set first_name_en = null, last_name_en = null where id = ${s.staffId ?? null}`;
+    const none = await call(
+      'PUT',
+      '/me/details',
+      token,
+      staffParts(await versionOf(token), { first_name_he: undefined, last_name_he: undefined, first_name_en: 'Dana', last_name_en: 'Levi' }),
+    );
+    expect(none.status, JSON.stringify(await none.clone().json())).toBe(200);
+    expect(await staffRow(s.staffId)).toMatchObject({ first_name_he: 'דנה', last_name_he: null, name_en: 'Dana Levi' });
+  });
+
+  it('locked_language_sent_changed_is_forbidden', async () => {
+    const s = await trainerWithPhoto();
+    const token = await tokenFor(s);
+    expect((await call('PUT', '/me/details', token, staffParts(await versionOf(token)))).status).toBe(200);
+    await owner`update app.staff_members set first_name_he = 'דנה', last_name_he = null, first_name_en = null, last_name_en = null
+                  where id = ${s.staffId ?? null}`;
+    const v = await versionOf(token);
+    const en = { first_name_en: 'Dana', last_name_en: 'Cohen' };
+    for (const over of [
+      { first_name_he: 'דנה', last_name_he: 'כהן', ...en },
+      { first_name_he: 'דנית', last_name_he: null, ...en },
+      { first_name_he: undefined, last_name_he: undefined, name_he: 'דנה כהן', ...en },
+    ]) {
+      await expectProblem(await call('PUT', '/me/details', token, staffParts(v, over)), 403, 'FORBIDDEN');
+    }
+    expect(await versionOf(token)).toBe(v);
+    expect(await staffRow(s.staffId)).toMatchObject({ first_name_he: 'דנה', last_name_he: null, first_name_en: null });
+  });
+});

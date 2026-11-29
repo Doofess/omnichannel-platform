@@ -21,7 +21,7 @@ import { withActor, type Tx } from '../db/client.js';
 import { jsonObject, optionalJsonObject, parseBody } from '../http/body.js';
 import { VersionConflictError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
-import { checkedNames } from '../members/names.js';
+import { checkedParts, fullNamesOf, partsOf, sentParts, type PartFields } from '../members/names.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { addressFromBody, addressOfStored, assertAddressComplete, assertAddressValid } from '../staff/address.js';
 import { nowOf } from './booking-read.js';
@@ -56,8 +56,9 @@ async function lockAccountVersion(tx: Tx, expected: number): Promise<void> {
 }
 
 /** What `app.me_details()` returns for the person behind the account (null: no live person). */
-interface StoredDetails {
+interface StoredDetails extends PartFields {
   kind: 'member' | 'staff';
+  /** The composed full names of the parts (Q1). */
   name_he: string | null;
   name_en: string | null;
   gender: Gender | null;
@@ -98,7 +99,30 @@ function myDetailsOf(d: StoredDetails): MyDetails {
     home_address: d.kind === 'member' ? null : d.home_address,
     missing,
     locked: lockedDetails(d.confirmed, d),
+    ...partsOf(d),
   };
+}
+
+const LANG_KEYS = {
+  he: { first: 'first_name_he', last: 'last_name_he', full: 'name_he' },
+  en: { first: 'first_name_en', last: 'last_name_en', full: 'name_en' },
+} as const;
+
+const trimmed = (v: string | null | undefined): string | null => {
+  const t = (v ?? '').trim();
+  return t === '' ? null : t;
+};
+
+/**
+ * Q1 (D543): whether the form sent a held (locked) language changed. Its parts, when either key is sent, are compared with
+ * the stored parts; else its legacy full name with the stored full name; a language with no key at all is unchanged.
+ */
+function lockedNameChanged(body: MyDetailsBody, current: StoredDetails, lang: 'he' | 'en'): boolean {
+  const k = LANG_KEYS[lang];
+  if (body[k.first] !== undefined || body[k.last] !== undefined) {
+    return trimmed(body[k.first]) !== current[k.first] || trimmed(body[k.last]) !== current[k.last];
+  }
+  return body[k.full] !== undefined && trimmed(body[k.full]) !== current[k.full];
 }
 
 /** Text the person left blank is no value. */
@@ -179,29 +203,48 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
       const address = addressFromBody(body.home_address);
       const storedAddress = addressOfStored(current.home_address);
       // D467: a reopened form (confirmed once) only fills what is empty. The names, gender and birth date a record holds
-      // are locked: the form must send them back unchanged, they are not checked again (a stored legacy name must not trap
-      // the person) and the record keeps them. A first form locks nothing.
+      // are locked: the form must send them back unchanged (a held name's keys may also be left out), they are not checked
+      // again (a stored legacy name must not trap the person) and the record keeps them. A first form locks nothing.
       const locked = lockedDetails(current.confirmed, current);
       const isLocked = (f: LockedField): boolean => locked.includes(f);
+      // Q1 (D543): a held language is locked as a whole and takes its stored parts. Every other language takes what the form
+      // sent: its parts when either key is sent, else its legacy full name (kept as stored when equal, else split at the
+      // first space); with neither it is empty, because the form is sent whole.
+      const sent = sentParts(
+        {
+          name_he: body.name_he ?? null,
+          name_en: body.name_en ?? null,
+          ...(body.first_name_he === undefined ? {} : { first_name_he: body.first_name_he }),
+          ...(body.last_name_he === undefined ? {} : { last_name_he: body.last_name_he }),
+          ...(body.first_name_en === undefined ? {} : { first_name_en: body.first_name_en }),
+          ...(body.last_name_en === undefined ? {} : { last_name_en: body.last_name_en }),
+        },
+        partsOf(current),
+      );
+      const he = isLocked('name_he');
+      const en = isLocked('name_en');
+      const parts: PartFields = {
+        first_name_he: he ? current.first_name_he : sent.first_name_he,
+        last_name_he: he ? current.last_name_he : sent.last_name_he,
+        first_name_en: en ? current.first_name_en : sent.first_name_en,
+        last_name_en: en ? current.last_name_en : sent.last_name_en,
+      };
       const merged = {
-        name_he: isLocked('name_he') ? current.name_he : body.name_he,
-        name_en: isLocked('name_en') ? current.name_en : body.name_en,
+        ...fullNamesOf(parts),
         gender: isLocked('gender') ? current.gender : body.gender,
         birth_date: isLocked('birth_date') ? current.birth_date : body.birth_date,
       };
-      // In this order: what is missing (the staff photo included, D505), then the letters of the names, then the format
-      // of each value.
+      // In this order: what is missing (the staff photo included, D505), then the parts and letters of the names, then the
+      // format of each value.
       if (missingDetails(current.kind, { ...merged, email }).length > 0 || photoMissing(current)) {
         throw new DomainError('DETAILS_INCOMPLETE');
       }
       // The tree (a street needs a city, a house number needs both) only for staff: a client never has an address, and a
       // non-empty one is refused below. It applies only when the address differs from the stored one (decision 1).
       if (current.kind === 'staff') assertAddressComplete(address, storedAddress);
-      // A value equal to the stored one is not checked by its letters again, so a locked name passes as it is.
-      const names = checkedNames(
-        { name_he: merged.name_he, name_en: merged.name_en },
-        current.confirmed ? { name_he: current.name_he, name_en: current.name_en } : undefined,
-      );
+      // A part equal to the stored one is not checked by its letters again, so a held name passes as it is, a held one-word
+      // name included. A first form checks every part: a one-word name staff typed needs its last name (D464).
+      const names = checkedParts(parts, current.confirmed ? partsOf(current) : undefined, { need: 'none' });
       if (!isLocked('birth_date') && !isBirthDate(body.birth_date, today)) throw new DomainError('DETAILS_INVALID');
       if (email !== null && !isEmail(email)) throw new DomainError('DETAILS_INVALID');
       if (address !== null && current.kind === 'member') throw new DomainError('DETAILS_INVALID');
@@ -212,11 +255,15 @@ export function accountRoutes(deps: Pick<AppDeps, 'db' | 'now'>): Hono<AppEnv> {
       // version). Once the form is confirmed and nothing is missing, the person keeps PATCH /me/details for email and
       // home address and everything else is staff's (D467). A reopened form that sends a locked field changed is the same.
       if (current.confirmed && missingDetails(current.kind, current).length === 0) throw new DomainError('FORBIDDEN');
-      if (locked.some((f) => body[f] !== current[f])) throw new DomainError('FORBIDDEN');
+      if (he && lockedNameChanged(body, current, 'he')) throw new DomainError('FORBIDDEN');
+      if (en && lockedNameChanged(body, current, 'en')) throw new DomainError('FORBIDDEN');
+      if (isLocked('gender') && body.gender !== current.gender) throw new DomainError('FORBIDDEN');
+      if (isLocked('birth_date') && body.birth_date !== current.birth_date) throw new DomainError('FORBIDDEN');
       const rows = await tx.execute<{ v: number }>(sql`
-        select app.set_my_details(${names.name_he}::text, ${names.name_en}::text, ${merged.gender}::text,
-                                  ${merged.birth_date}::date, ${email}::text, ${address?.city_code ?? null}::integer,
-                                  ${address?.street ?? null}::text, ${address?.house_number ?? null}::text)::int as v`);
+        select app.set_my_details(${names.first_name_he}::text, ${names.last_name_he}::text, ${names.first_name_en}::text,
+                                  ${names.last_name_en}::text, ${merged.gender}::text, ${merged.birth_date}::date,
+                                  ${email}::text, ${address?.city_code ?? null}::integer, ${address?.street ?? null}::text,
+                                  ${address?.house_number ?? null}::text)::int as v`);
       const version = rows[0]?.v;
       if (version === undefined) throw new DomainError('NOT_FOUND');
       return detailsResult(tx, version);

@@ -135,8 +135,10 @@ describe('GET /staff', () => {
     const numbers = staff.map((s) => s['staff_number'] as number);
     expect(numbers).toEqual([...numbers].sort((x, y) => x - y));
     for (const s of staff) {
-      // name_he and name_en (L16) are present when the person has that name, so a row carries one or both
-      expect(Object.keys(s).filter((k) => k !== 'name_he' && k !== 'name_en').sort()).toEqual(['access', 'birth_date', 'branches', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'phone_verified', 'photo', 'roles', 'staff_id', 'staff_number', 'started_on', 'state', 'version']);
+      // name_he and name_en (L16) and their first and last names (Q1) are present when the person has that name, so a
+      // row carries one or both languages
+      const nameKeys = ['name_he', 'name_en', 'first_name_he', 'last_name_he', 'first_name_en', 'last_name_en'];
+      expect(Object.keys(s).filter((k) => !nameKeys.includes(k)).sort()).toEqual(['access', 'birth_date', 'branches', 'display_name', 'email', 'gender', 'home_address', 'phone_e164', 'phone_verified', 'photo', 'roles', 'staff_id', 'staff_number', 'started_on', 'state', 'version']);
     }
   });
 
@@ -418,10 +420,10 @@ describe('POST /staff', () => {
   it('a manager creates a trainer: 201, invited, the next staff number, a live grant, no account', async () => {
     const [top] = (await owner`select max(staff_number)::int as max from app.staff_members where organization_id = ${w.b.orgId}`) as [{ max: number }];
     const phone = randomPhone();
-    const res = await create(w.manager, 'manager', ['trainer'], { phone_e164: phone, display_name: '  Tali  ' });
+    const res = await create(w.manager, 'manager', ['trainer'], { phone_e164: phone, display_name: '  Tali Cohen  ' });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body['data']).toMatchObject({
-      display_name: 'Tali',
+      display_name: 'Tali Cohen',
       phone_e164: phone,
       state: 'invited',
       roles: ['trainer'],
@@ -437,7 +439,7 @@ describe('POST /staff', () => {
 
   it('form_of_address in the body is 400 INVALID_REQUEST (D464) and nothing is created', async () => {
     const phone = randomPhone();
-    const res = await create(w.manager, 'manager', ['trainer'], { phone_e164: phone, display_name: 'Tali', form_of_address: 'feminine' });
+    const res = await create(w.manager, 'manager', ['trainer'], { phone_e164: phone, display_name: 'Tali Cohen', form_of_address: 'feminine' });
     expectProblem(res, 400, 'INVALID_REQUEST');
     expect(await staffCount(phone)).toBe(0);
   });
@@ -450,14 +452,14 @@ describe('POST /staff', () => {
 
   it('the same phone in another branch of the organization adds grants and no new row (200)', async () => {
     const phone = randomPhone();
-    const first = await create(manager2, 'manager', ['receptionist'], { phone_e164: phone, display_name: 'Original' }, { branch: b2 });
+    const first = await create(manager2, 'manager', ['receptionist'], { phone_e164: phone, display_name: 'Original Name' }, { branch: b2 });
     expect(first.status).toBe(201);
     const id = first.body['data']['staff_id'] as string;
     const second = await create(w.manager, 'manager', ['trainer', 'consultant'], { phone_e164: phone, display_name: 'Someone Else' });
     expect(second.status, JSON.stringify(second.body)).toBe(200);
     expect(second.body['data']).toMatchObject({
       staff_id: id,
-      display_name: 'Original',
+      display_name: 'Original Name',
       roles: ['trainer', 'consultant'],
       staff_number: first.body['data']['staff_number'],
     });

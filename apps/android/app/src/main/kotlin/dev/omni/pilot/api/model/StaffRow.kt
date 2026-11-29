@@ -25,4 +25,8 @@ data class StaffRow(
     val branches: List<StaffBranch>? = null,
     val phone_verified: Boolean? = null,
     val details_hidden: Boolean? = null,
+    val first_name_he: String? = null,
+    val last_name_he: String? = null,
+    val first_name_en: String? = null,
+    val last_name_en: String? = null,
 )
