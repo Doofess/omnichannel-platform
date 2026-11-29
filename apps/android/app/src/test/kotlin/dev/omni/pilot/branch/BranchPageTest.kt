@@ -55,11 +55,10 @@ class BranchPageTest {
         onRetry: () -> Unit = {},
         onExpired: () -> Unit = {},
         onGallery: (Int) -> Unit = {},
-        edit: BranchEditActions? = null,
         lang: Lang = Lang.he,
     ) = rule.setOmni(lang) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            BranchPage(state, lang, today, images, links, onRetry, onExpired, onGallery, edit = edit)
+            BranchPage(state, lang, today, images, links, onRetry, onExpired, onGallery)
         }
     }
 
@@ -75,9 +74,9 @@ class BranchPageTest {
         assertTrue(shown(isolate("06:00–23:00")))
     }
 
-    @Test fun `the branch name follows the language and customer service opens a WhatsApp chat, never a call`() {
+    @Test fun `customer service opens a WhatsApp chat, never a call`() {
         show(BranchState.Ready(BranchFixtures.info()))
-        assertTrue(shown("סניף בדיקה"))
+        assertTrue(exists("branch-hours"))
         rule.onNodeWithTag("branch-whatsapp-customer-service").performScrollTo().performClick()
         assertEquals(listOf("https://wa.me/97239876543"), opened)
         assertTrue(dialled.isEmpty())
@@ -152,7 +151,7 @@ class BranchPageTest {
 
     @Test fun `a page with incomplete media and no background renders`() {
         show(BranchState.Ready(BranchFixtures.info(background = false, gallery = 0, mediaComplete = false)))
-        assertTrue(shown("סניף בדיקה"))
+        assertTrue(exists("branch-hours"))
         assertFalse(exists("branch-gallery"))
     }
 
@@ -165,10 +164,9 @@ class BranchPageTest {
 
     // The gallery slider (D413) ---------------------------------------------------------------------------------------
 
-    @Test fun `the gallery row sits between the edit button and the hours card, with no heading`() {
-        show(BranchState.Ready(BranchFixtures.info(gallery = 3)), edit = BranchEditActions(info = {}))
-        assertTrue(exists("branch-edit-open-info"))
-        assertTrue(top("branch-edit-open-info") < top("branch-gallery"))
+    @Test fun `the gallery row sits between the contact buttons and the hours card, with no heading`() {
+        show(BranchState.Ready(BranchFixtures.info(gallery = 3)))
+        assertTrue(top("branch-map-waze") < top("branch-gallery"))
         assertTrue(top("branch-gallery") < top("branch-hours"))
         assertEquals("the row has no heading", 0, count(hebrew("branch.gallery")))
     }
@@ -211,17 +209,10 @@ class BranchPageTest {
         assertFalse(exists("gallery-1"))
     }
 
-    @Test fun `the page has the one edit button and neither the gallery nor the location button`() {
-        val calls = mutableListOf<String>()
-        show(BranchState.Ready(BranchFixtures.info()), edit = BranchEditActions(info = { calls += "info" }))
-        rule.onNodeWithTag("branch-edit-open-info").performScrollTo().performClick()
-        assertEquals(listOf("info"), calls)
-        assertFalse(exists("branch-edit-open-gallery"))
-        assertFalse(exists("branch-edit-open-location"))
-    }
-
-    @Test fun `the page has no edit button without edit rights`() {
+    @Test fun `the page body shows neither the name nor the address`() {
         show(BranchState.Ready(BranchFixtures.info()))
-        assertFalse(exists("branch-edit-open-info"))
+        assertTrue(exists("branch-hours"))
+        assertEquals(0, count("סניף בדיקה"))
+        assertEquals(0, count("רחוב הבדיקה 1"))
     }
 }

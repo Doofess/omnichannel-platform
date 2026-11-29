@@ -264,6 +264,11 @@ class AppRootTest {
         rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
     }
 
+    /** A tap on something in a screen's title bar, which does not scroll with the page (the branch pencil, S25). */
+    private fun tapInBar(tag: String) {
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
     private fun cardModels(s: AppServices, role: String? = null) =
         s.retainedKeys().filter { ":card:" in it && (role == null || ":card:$role:" in it) }
 
@@ -491,7 +496,7 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
         rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
-        tap("branch-edit-open-info")
+        tapInBar("branch-edit-open-info")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
         assertEquals(1, s.retainedKeys().count { ":branchEdit:manager:" in it })
         assertTrue(!rule.onAllTags("branch-edit-back"))
@@ -523,7 +528,7 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
         rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
-        tap("branch-edit-open-info")
+        tapInBar("branch-edit-open-info")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
         rule.onNodeWithTag("branch-edit-address-he").performScrollTo().performTextReplacement("רחוב חדש 5")
         rule.onNodeWithTag("branch-edit-save").assertIsEnabled().performClick()
@@ -537,7 +542,7 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
         rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
-        tap("branch-edit-open-info")
+        tapInBar("branch-edit-open-info")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-address-en") }
         rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextReplacement("Typed St")
         for ((open, screen) in listOf("branch-edit-open-gallery" to "gallery-edit-screen", "branch-edit-open-location" to "location-screen")) {
@@ -557,7 +562,7 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
         rule.openMenuTab("branch")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
-        tap("branch-edit-open-info")
+        tapInBar("branch-edit-open-info")
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
         var before = env!!.fake.requestsTo("GET", BranchFixtures.PATH).size
         s.release(s.retainedKeys())

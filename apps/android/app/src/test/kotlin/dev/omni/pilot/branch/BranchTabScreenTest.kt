@@ -1,13 +1,22 @@
 package dev.omni.pilot.branch
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.media.RemoteImages
@@ -15,7 +24,9 @@ import dev.omni.pilot.staff.StaffFixtures
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.shell.LocalOpenMenu
 import dev.omni.pilot.testing.dialogBack
+import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
 import okhttp3.OkHttpClient
@@ -28,9 +39,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h800dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BranchTabScreenTest {
     @get:Rule val rule = createComposeRule()
     private val fake = FakeApi()
@@ -50,20 +63,36 @@ class BranchTabScreenTest {
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
-    private fun show(gallery: Boolean = false, edit: BranchEditActions? = null) {
-        val json = BranchFixtures.json().let {
+    private fun show(
+        gallery: Boolean = false,
+        edit: BranchEditActions? = null,
+        lang: Lang = Lang.he,
+        background: Boolean = false,
+        menu: Boolean = false,
+        json: (String) -> String = { it },
+    ) {
+        val body = BranchFixtures.json().let {
             if (gallery) it.replace("\"gallery\":[]", "\"gallery\":[${BranchFixtures.media("g0")},${BranchFixtures.media("g1")}]") else it
-        }
-        fake.on("GET", BranchFixtures.PATH, Answer.ok(json))
+        }.let {
+            if (background) it.replace("\"background\":null", "\"background\":${BranchFixtures.media("bg")}") else it
+        }.let(json)
+        fake.on("GET", BranchFixtures.PATH, Answer.ok(body))
+        showWith(edit, lang, menu)
+    }
+
+    /** The tab over whatever the fake already answers for the branch. */
+    private fun showWith(edit: BranchEditActions? = null, lang: Lang = Lang.he, menu: Boolean = false) {
         fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa"), BranchFixtures.teamRow("s2", "Avi")))
         val branch = BranchModel(fake.api, "b1", { 0L }, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
         val team = TeamModel(fake.api, StaffFixtures.acting(fake, ActingRole.member), { 0L })
-        rule.setOmni(Lang.he) {
-            BranchTabScreen(
-                branch = branch, team = team, lang = Lang.he, today = today, images = images, links = links,
-                onOpenCard = { opened += it },
-                edit = edit,
-            )
+        rule.setOmni(lang) {
+            CompositionLocalProvider(LocalOpenMenu provides if (menu) ({}) else null) {
+                BranchTabScreen(
+                    branch = branch, team = team, lang = lang, today = today, images = images, links = links,
+                    onOpenCard = { opened += it },
+                    edit = edit,
+                )
+            }
         }
     }
 
@@ -114,21 +143,117 @@ class BranchTabScreenTest {
             dev.omni.pilot.requests.RequestFixtures.me(role, "s9", *dev.omni.pilot.staff.rolePermissions(role).toTypedArray()),
         )
 
-    @Test fun `a manager sees the one edit button after the contact buttons and it opens the edit page`() {
+    private fun bounds(tag: String): Rect = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    private fun dp(value: Int) = value * rule.density.density
+    private fun layoutOf(tag: String): TextLayoutResult {
+        val out = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config
+            .getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+        return out.single()
+    }
+
+    @Test fun `the bar shows the branch name with the address under it, and the page does not repeat them`() {
+        show()
+        rule.waitUntil(5_000) { exists("branch-hours") }
+        rule.onNodeWithTag("top-bar-title", useUnmergedTree = true).assertTextEquals("סניף")
+        rule.onNodeWithTag("top-bar-subtitle", useUnmergedTree = true).assertTextEquals("כתובת")
+        rule.onAllNodesWithText("סניף").assertCountEquals(1)
+        rule.onAllNodesWithText("כתובת").assertCountEquals(1)
+    }
+
+    @Test fun `in English the bar shows the English name and address`() {
+        show(lang = Lang.en)
+        rule.waitUntil(5_000) { exists("branch-hours") }
+        rule.onNodeWithTag("top-bar-title", useUnmergedTree = true).assertTextEquals("Test Branch")
+        rule.onNodeWithTag("top-bar-subtitle", useUnmergedTree = true).assertTextEquals("Addr")
+    }
+
+    @Test fun `while the branch loads the bar says the branch title, with no subtitle and no pencil`() {
+        val hold = fake.hold("GET", BranchFixtures.PATH)
+        try {
+            showWith(edit = BranchEditActions(info = {}))
+            rule.waitUntil(5_000) { hold.isReached }
+            rule.onNodeWithTag("top-bar-title", useUnmergedTree = true).assertTextEquals(hebrew("branch.title"))
+            assertFalse(exists("top-bar-subtitle"))
+            assertFalse(exists("branch-edit-open-info"))
+            assertTrue(exists("chain-logo"))
+        } finally {
+            hold.release()
+        }
+    }
+
+    @Test fun `after a failure Retry sits below the bar and there is no pencil`() {
+        fake.on("GET", BranchFixtures.PATH, Answer.problem(500, "INTERNAL_ERROR"))
+        showWith(edit = BranchEditActions(info = {}))
+        rule.waitUntil(5_000) { exists("branch-retry") }
+        assertTrue(bounds("branch-retry").top >= bounds("screen-top-bar").bottom)
+        assertFalse(exists("branch-edit-open-info"))
+        rule.onNodeWithTag("top-bar-title", useUnmergedTree = true).assertTextEquals(hebrew("branch.title"))
+    }
+
+    @Test fun `the editor's pencil is in the bar's corner and the logo just inside it`() {
+        show(edit = BranchEditActions(info = {}))
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        val pencil = bounds("branch-edit-open-info")
+        val bar = bounds("screen-top-bar")
+        assertEquals(dp(48), pencil.width, 1f)
+        assertEquals(dp(48), pencil.height, 1f)
+        assertTrue("the pencil is inside the bar", pencil.left >= bar.left && pencil.right <= bar.right && pencil.top >= bar.top && pencil.bottom <= bar.bottom)
+        assertTrue("Hebrew: the pencil is left of the logo", pencil.right <= bounds("chain-logo").left)
+        assertTrue("the pencil is the corner", pencil.left - bar.left <= dp(16))
+        val label = rule.onNodeWithTag("branch-edit-open-info").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)
+        assertEquals(listOf(hebrew("branch.edit")), label)
+    }
+
+    @Test fun `in English the pencil is at the right and the logo just inside it`() {
+        show(edit = BranchEditActions(info = {}), lang = Lang.en)
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        val pencil = bounds("branch-edit-open-info")
+        assertTrue(pencil.left >= bounds("chain-logo").right)
+        assertTrue(bounds("screen-top-bar").right - pencil.right <= dp(16))
+    }
+
+    @Test fun `a tap on the pencil opens the edit page`() {
         val calls = mutableListOf<String>()
         show(edit = BranchEditActions(info = { calls += "info" }))
         rule.waitUntil(5_000) { exists("branch-hours") }
-        assertTrue(exists("branch-edit-open-info"))
         assertFalse(exists("branch-edit-open-gallery"))
         assertFalse(exists("branch-edit-open-location"))
-        rule.onNodeWithTag("branch-edit-open-info").performScrollTo().performClick()
+        rule.onNodeWithTag("branch-edit-open-info").performClick()
         assertEquals(listOf("info"), calls)
     }
 
-    @Test fun `without edit rights the tab has no edit button`() {
+    @Test fun `without edit rights the logo is in the corner and there is no pencil`() {
         show(edit = null)
         rule.waitUntil(5_000) { exists("branch-hours") }
         for (tag in listOf("branch-edit-open-info", "branch-edit-open-gallery", "branch-edit-open-location")) assertFalse(tag, exists(tag))
+        assertTrue("the logo is the corner", bounds("chain-logo").left - bounds("screen-top-bar").left <= dp(16))
+    }
+
+    @Test fun `the page's first item starts below the loaded two-line bar`() {
+        show(background = true)
+        rule.waitUntil(5_000) { exists("branch-hours") }
+        val bar = bounds("screen-top-bar")
+        assertTrue(exists("top-bar-subtitle"))
+        assertTrue("the bar is ${bar.height} px", bar.height > dp(56))
+        // The page's column starts where its first item (the background picture) starts.
+        assertEquals(bar.bottom + dp(8), bounds("branch-page").top, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun `on a 360 dp phone the pilot name wraps and nothing overlaps`() {
+        show(edit = BranchEditActions(info = {}), menu = true, json = { it.replace("\"name_he\":\"סניף\"", "\"name_he\":\"גולדס ג'ים לנדמרק\"") })
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        val layout = layoutOf("top-bar-title")
+        assertTrue("the name is cut: ${layout.layoutInput.text.text}", !layout.hasVisualOverflow && (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+        assertEquals(dp(40), bounds("chain-logo").width, 1f)
+        assertEquals(dp(40), bounds("chain-logo").height, 1f)
+        assertEquals(dp(48), bounds("branch-edit-open-info").width, 1f)
+        val tags = listOf("shell-menu-button", "title-icon", "top-bar-title", "chain-logo", "branch-edit-open-info")
+        for (i in tags.indices) for (j in i + 1 until tags.size) {
+            assertFalse("${tags[i]} overlaps ${tags[j]}", bounds(tags[i]).overlaps(bounds(tags[j])))
+        }
     }
 
     @Test fun `the edit buttons follow branch hours_and_info from the permission matrix, not a role name`() {

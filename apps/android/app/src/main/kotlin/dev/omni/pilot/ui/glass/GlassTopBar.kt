@@ -1,5 +1,6 @@
 package dev.omni.pilot.ui.glass
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,12 +31,17 @@ val TopBarHeight = 56.dp
 /** The name of the icon a title bar draws, so this module's tests can tell which one is on show; nothing reads it aloud. */
 internal val TitleIconName = SemanticsPropertyKey<String>("TitleIconName")
 
-/** A floating glass title bar: optional navigation icon first, the title, then actions. Text uses `text` on the tint. */
+/**
+ * A floating glass title bar: optional navigation icon first, the title (with a [subtitle] under it), then actions at the end.
+ * Text uses `text` on the tint. A bar with a subtitle lets the title take two lines, so a long name wraps rather than being cut
+ * (Material discourages truncated titles); the subtitle takes one. Without a subtitle the title keeps one line.
+ */
 @Composable
 fun GlassTopBar(
     title: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    subtitle: String? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -55,14 +61,27 @@ fun GlassTopBar(
                 modifier = Modifier.padding(start = 8.dp).size(24.dp).testTag("title-icon").semantics { this[TitleIconName] = icon.name },
             )
         }
-        Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            color = c.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
-        )
+        // One column after the icon, so the subtitle lines up with the title's first letter, not with the icon.
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = if (subtitle != null) 8.dp else 0.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                color = c.text,
+                maxLines = if (subtitle != null) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("top-bar-title").semantics { heading() },
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("top-bar-subtitle"),
+                )
+            }
+        }
         actions()
     }
 }
