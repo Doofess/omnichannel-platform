@@ -127,6 +127,7 @@ import java.net.URLEncoder
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
@@ -206,6 +207,14 @@ private const val ALL_PAGES_LIMIT = "100"
 
 private fun enc(segment: String): String = URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
 
+/** The four name parts as keys of a hand-written body; a null part is an explicit JSON null (it clears). */
+private fun JsonObjectBuilder.putNameParts(firstHe: String?, lastHe: String?, firstEn: String?, lastEn: String?) {
+    put("first_name_he", firstHe?.let { JsonPrimitive(it) } ?: JsonNull)
+    put("last_name_he", lastHe?.let { JsonPrimitive(it) } ?: JsonNull)
+    put("first_name_en", firstEn?.let { JsonPrimitive(it) } ?: JsonNull)
+    put("last_name_en", lastEn?.let { JsonPrimitive(it) } ?: JsonNull)
+}
+
 private fun inbox(branchId: String, rest: String = "") = "/branches/${enc(branchId)}/me/notifications$rest"
 
 // One function per manifest route of the foundation, named and shaped like the TypeScript client's.
@@ -218,15 +227,15 @@ suspend fun ApiClient.me(): Me = one("GET", "/me", Me.serializer())
 suspend fun ApiClient.localities(): Localities = one("GET", "/localities", Localities.serializer())
 
 /**
- * The details form (D464): every key is sent, so `name_he`, `name_en`, `email` and `home_address` go out as explicit JSON
- * nulls when empty (the server's body is strict and a missing key is INVALID_REQUEST). No branch, no acting role.
+ * The details form (D464): every key is sent, so the four name parts (`first_name_he`, `last_name_he`, `first_name_en`,
+ * `last_name_en`), `email` and `home_address` go out as explicit JSON nulls when empty, and the full names `name_he` and `name_en` are not sent (the server's body is strict and a missing key is INVALID_REQUEST). No branch, no acting role.
  */
 suspend fun ApiClient.putMyDetails(body: MyDetailsBody, m: Mutation): MyDetailsResult =
     one(
         "PUT",
         "/me/details",
         MyDetailsResult.serializer(),
-        withNulls(body, MyDetailsBody.serializer(), setOf("name_he", "name_en", "email", "home_address")),
+        withNulls(body, MyDetailsBody.serializer(), setOf("first_name_he", "last_name_he", "first_name_en", "last_name_en", "email", "home_address")),
         JsonObject.serializer(),
         mutation = m,
     )
@@ -699,6 +708,7 @@ fun RegisteredMember.toMember(): Member = Member(
     credit = credit, couples_credit = couples_credit, counselling_credit = counselling_credit,
     assigned_consultant = assigned_consultant?.let { MemberAssignedConsultant(it.staff_id, it.display_name) },
     couple_id = couple_id, partner = partner, version = version, name_he = name_he, name_en = name_en,
+    first_name_he = first_name_he, last_name_he = last_name_he, first_name_en = first_name_en, last_name_en = last_name_en,
     trainee_colour = trainee_colour, couple_colour = couple_colour, gender = gender, age = age, birth_date = birth_date,
     email = email, photo = photo,
 )
@@ -707,8 +717,9 @@ suspend fun ApiClient.updateClientNumber(branchId: String, role: ActingRole, mem
     one("PATCH", memberPath(branchId, memberId, "/client-number"), Member.serializer(), body, UpdateClientNumberBody.serializer(), role = role, mutation = m)
 
 /**
- * Changes a member's Hebrew and English names (`members.edit_names`); null clears one, and at least one must stay. The
- * default JSON drops null fields, so the body is written by hand and both keys always reach the server.
+ * Changes a member's names (`members.edit_names`): the four parts, first and last name in Hebrew and in English; null clears one, and a
+ * language keeps both or neither. The default JSON drops null fields, so the body is written by hand and all four keys always reach the
+ * server; the full names `name_he` and `name_en` of the body are never sent (the server would then split them).
  */
 suspend fun ApiClient.updateMemberNames(branchId: String, role: ActingRole, memberId: String, body: UpdateMemberNamesBody, m: Mutation): Member =
     one(
@@ -716,8 +727,7 @@ suspend fun ApiClient.updateMemberNames(branchId: String, role: ActingRole, memb
         memberPath(branchId, memberId, "/names"),
         Member.serializer(),
         buildJsonObject {
-            put("name_he", body.name_he?.let { JsonPrimitive(it) } ?: JsonNull)
-            put("name_en", body.name_en?.let { JsonPrimitive(it) } ?: JsonNull)
+            putNameParts(body.first_name_he, body.last_name_he, body.first_name_en, body.last_name_en)
             put("expected_member_version", JsonPrimitive(body.expected_member_version))
         },
         JsonObject.serializer(),
@@ -873,15 +883,14 @@ suspend fun ApiClient.createStaff(branchId: String, role: ActingRole, body: Crea
 suspend fun ApiClient.changeStaffRoles(branchId: String, staffId: String, role: ActingRole, body: StaffRolesBody, m: Mutation): StaffRow =
     one("POST", staffPath(branchId, staffId, "/roles"), StaffRow.serializer(), body, StaffRolesBody.serializer(), role = role, mutation = m)
 
-/** Changes a staff member's Hebrew and English names (`staff.admin`); written by hand like [updateMemberNames] so a null name is sent. */
+/** Changes a staff member's four name parts (`staff.admin`); written by hand like [updateMemberNames] so a null part is sent. */
 suspend fun ApiClient.updateStaffNames(branchId: String, role: ActingRole, staffId: String, body: UpdateStaffNamesBody, m: Mutation): StaffRow =
     one(
         "PATCH",
         staffPath(branchId, staffId, "/names"),
         StaffRow.serializer(),
         buildJsonObject {
-            put("name_he", body.name_he?.let { JsonPrimitive(it) } ?: JsonNull)
-            put("name_en", body.name_en?.let { JsonPrimitive(it) } ?: JsonNull)
+            putNameParts(body.first_name_he, body.last_name_he, body.first_name_en, body.last_name_en)
             put("expected_version", JsonPrimitive(body.expected_version))
         },
         JsonObject.serializer(),

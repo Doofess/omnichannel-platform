@@ -10,6 +10,7 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.NamePart
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -52,7 +53,8 @@ class StaffWindowModelTest {
     }
 
     private fun StaffWindowModel.fillAdd(roles: List<String> = listOf("trainer")) {
-        setNameEn("  Noa Levi ")
+        setName(NamePart.FirstEn, "  Noa ")
+        setName(NamePart.LastEn, " Levi ")
         setStartedOn("15/01/2020")
         setPhone("050-123 4567")
         for (x in roles) toggle(x)
@@ -72,11 +74,11 @@ class StaffWindowModelTest {
 
     @Test fun `add refuses a bad phone and no role, with no missing-name error, and sends nothing`() = runBlocking {
         val m = model(StaffMode.Add, row = null)
-        m.setNameEn("   ")
+        m.setName(NamePart.FirstEn, "   ")
         m.setPhone("12345")
         m.next()
         val s = m.state.value
-        assertFalse(s.namesMissing)
+        assertTrue(s.nameErrors.isEmpty())
         assertTrue(s.phoneError)
         assertTrue(s.rolesError)
         assertFalse(s.confirming)
@@ -94,7 +96,8 @@ class StaffWindowModelTest {
         m.press()
         awaitUntil { m.state.value.done != null }
         val b = body(STAFF)
-        assertEquals("Noa Levi", b["name_en"]!!.jsonPrimitive.content)
+        assertEquals("Noa", b["first_name_en"]!!.jsonPrimitive.content)
+        assertEquals("Levi", b["last_name_en"]!!.jsonPrimitive.content)
         assertFalse("display_name" in b)
         assertEquals("+972501234567", b["phone_e164"]!!.jsonPrimitive.content)
         assertEquals(listOf("consultant", "trainer"), b["roles"]!!.jsonArray.map { it.jsonPrimitive.content })
@@ -104,25 +107,30 @@ class StaffWindowModelTest {
         assertEquals(1, stale)
     }
 
-    @Test fun add_sends_two_names() = runBlocking {
+    @Test fun `add sends the four parts`() = runBlocking {
         fake.on("POST", STAFF, Answer.ok(StaffFixtures.row("s5", 20, "Noa Levi", listOf("trainer"))))
         val m = model(StaffMode.Add, row = null)
-        m.setNameHe("  נועה לוי ")
-        m.setNameEn("Noa Levi")
+        m.setName(NamePart.FirstHe, "  נועה ")
+        m.setName(NamePart.LastHe, "לוי ")
+        m.setName(NamePart.FirstEn, "Noa")
+        m.setName(NamePart.LastEn, "Levi")
         m.setPhone("050-123 4567")
         m.setStartedOn("15/01/2020")
         m.toggle("trainer")
         m.next()
         m.press()
         val b = body(STAFF)
-        assertEquals("נועה לוי", b["name_he"]!!.jsonPrimitive.content)
-        assertEquals("Noa Levi", b["name_en"]!!.jsonPrimitive.content)
-        assertFalse("display_name" in b)
+        assertEquals("נועה", b["first_name_he"]!!.jsonPrimitive.content)
+        assertEquals("לוי", b["last_name_he"]!!.jsonPrimitive.content)
+        assertEquals("Noa", b["first_name_en"]!!.jsonPrimitive.content)
+        assertEquals("Levi", b["last_name_en"]!!.jsonPrimitive.content)
+        assertFalse("no full names go out", "name_he" in b || "name_en" in b || "display_name" in b)
     }
 
     @Test fun `nothing is sent before the confirmation step`() = runBlocking {
         val m = model(StaffMode.Add, row = null)
-        m.setNameEn("Noa")
+        m.setName(NamePart.FirstEn, "Noa")
+        m.setName(NamePart.LastEn, "Levi")
         m.setPhone("0501234567")
         m.toggle("trainer")
         m.confirm()
@@ -143,11 +151,12 @@ class StaffWindowModelTest {
 
     @Test fun `a typed bad name on the staff add form is refused`() = runBlocking {
         val m = model(StaffMode.Add, row = null)
-        m.setNameEn("Noa נועה")
+        m.setName(NamePart.FirstEn, "Noa נועה")
+        m.setName(NamePart.LastEn, "Levi")
         m.setPhone("050-123 4567")
         m.toggle("trainer")
         m.next()
-        assertEquals(K.NAMES_EN_LETTERS, m.state.value.enError)
+        assertEquals(K.NAMES_EN_LETTERS, m.state.value.nameErrors[NamePart.FirstEn])
         assertFalse(m.state.value.confirming)
         assertEquals(0, fake.requests.size)
     }
@@ -351,7 +360,8 @@ class StaffWindowModelTest {
         val s = m.state.value
         assertNull(s.clientMove)
         assertFalse(s.confirming)
-        assertEquals("Noa Levi", s.nameEn.trim())
+        assertEquals("Noa", s.names.firstEn.trim())
+        assertEquals("Levi", s.names.lastEn.trim())
         assertEquals("050-123 4567", s.phone)
         assertEquals(listOf("trainer"), s.selected)
         assertNull(s.error)
@@ -419,7 +429,8 @@ class StaffWindowModelTest {
     private fun dated() = StaffWindowModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager), appScope(), StaffMode.Add, { null }, { stale++; list }, { "key-${keys++}" }, clock = { today })
 
     private fun StaffWindowModel.fillWithDate(typed: String) {
-        setNameEn("Noa Levi")
+        setName(NamePart.FirstEn, "Noa")
+        setName(NamePart.LastEn, "Levi")
         setPhone("050-123 4567")
         toggle("trainer")
         setStartedOn(typed)

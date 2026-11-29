@@ -16,6 +16,7 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.NamePart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -57,7 +58,8 @@ class RegisterMemberModelTest {
         )
 
     private fun RegisterMemberModel.fill(phone: String = "052-123 4567", client: String = "12345") {
-        setNameEn("  Dana Levi ")
+        setName(NamePart.FirstEn, "  Dana ")
+        setName(NamePart.LastEn, " Levi ")
         setPhone(phone)
         setClientNumber(client)
         next()
@@ -79,12 +81,12 @@ class RegisterMemberModelTest {
 
     @Test fun `next with an unreadable phone or a three-digit client number marks those fields, and a blank name is no error`() {
         val m = model()
-        m.setNameEn("   ")
+        m.setName(NamePart.FirstEn, "   ")
         m.setPhone("12345")
         m.setClientNumber("123")
         m.next()
         val s = m.state.value
-        assertFalse("names are optional", s.namesMissing)
+        assertTrue("names are optional", s.nameErrors.isEmpty())
         assertTrue(s.phoneError)
         assertEquals("CLIENT_NUMBER_INVALID", s.clientNumberError)
         assertFalse(s.confirming)
@@ -92,20 +94,88 @@ class RegisterMemberModelTest {
         assertEquals("nothing goes before the confirmation", 0, fake.requests.size)
     }
 
-    @Test fun english_only_name_registers() = runBlocking {
+    @Test fun `sends the four parts and no full names`() = runBlocking {
         fake.on("POST", list, registered())
         fake.on("GET", one, answered())
         val m = model(mayActivate = false)
-        m.setNameEn("Dana Levi")
+        m.setName(NamePart.FirstHe, " אנה מריה ")
+        m.setName(NamePart.LastHe, "כהן")
+        m.setName(NamePart.FirstEn, "Ana Maria")
+        m.setName(NamePart.LastEn, "Cohen")
         m.setPhone("052-123 4567")
         m.setClientNumber("12345")
         m.next()
         assertTrue(m.state.value.confirming)
         m.press()
         val b = body(list)
-        assertEquals("Dana Levi", b["name_en"]!!.jsonPrimitive.content)
+        assertEquals("אנה מריה", b["first_name_he"]!!.jsonPrimitive.content)
+        assertEquals("כהן", b["last_name_he"]!!.jsonPrimitive.content)
+        assertEquals("Ana Maria", b["first_name_en"]!!.jsonPrimitive.content)
+        assertEquals("Cohen", b["last_name_en"]!!.jsonPrimitive.content)
         assertFalse("name_he" in b)
+        assertFalse("name_en" in b)
         assertFalse("display_name" in b)
+    }
+
+    @Test fun english_only_name_registers() = runBlocking {
+        fake.on("POST", list, registered())
+        fake.on("GET", one, answered())
+        val m = model(mayActivate = false)
+        m.setName(NamePart.FirstEn, "Dana")
+        m.setName(NamePart.LastEn, "Levi")
+        m.setPhone("052-123 4567")
+        m.setClientNumber("12345")
+        m.next()
+        assertTrue(m.state.value.confirming)
+        m.press()
+        val b = body(list)
+        assertEquals("Dana", b["first_name_en"]!!.jsonPrimitive.content)
+        assertEquals("Levi", b["last_name_en"]!!.jsonPrimitive.content)
+        assertFalse("a language with no text sends no part", "first_name_he" in b || "last_name_he" in b)
+    }
+
+    @Test fun `a first name alone shows the last-name error`() {
+        val m = model()
+        m.setName(NamePart.FirstHe, "דנה")
+        m.setPhone("052-123 4567")
+        m.setClientNumber("12345")
+        m.next()
+        assertEquals(K.NAMES_LAST_MISSING, m.state.value.nameErrors[NamePart.LastHe])
+        assertNull(m.state.value.nameErrors[NamePart.FirstHe])
+        assertFalse(m.state.value.confirming)
+        m.setName(NamePart.LastHe, "לוי")
+        assertNull("typing clears that part's error", m.state.value.nameErrors[NamePart.LastHe])
+        m.next()
+        assertTrue(m.state.value.confirming)
+    }
+
+    @Test fun `a last name alone shows the first-name error`() {
+        val m = model()
+        m.setName(NamePart.LastEn, "Levi")
+        m.setPhone("052-123 4567")
+        m.setClientNumber("12345")
+        m.next()
+        assertEquals(K.NAMES_FIRST_MISSING, m.state.value.nameErrors[NamePart.FirstEn])
+        assertFalse(m.state.value.confirming)
+    }
+
+    @Test fun `a part is cut to fifty characters`() {
+        val m = model()
+        m.setName(NamePart.FirstEn, "A".repeat(60))
+        assertEquals(50, m.state.value.names[NamePart.FirstEn].length)
+    }
+
+    @Test fun `no name at all still registers`() = runBlocking {
+        fake.on("POST", list, registered())
+        fake.on("GET", one, answered())
+        val m = model(mayActivate = false)
+        m.setPhone("052-123 4567")
+        m.setClientNumber("12345")
+        m.next()
+        assertTrue(m.state.value.nameErrors.isEmpty())
+        assertTrue(m.state.value.confirming)
+        m.press()
+        assertEquals("""{"phone_e164":"+972521234567","client_number":"12345"}""", fake.requestsTo("POST", list).single().body)
     }
 
     @Test fun `both names empty registers with phone and client number only`() = runBlocking {
@@ -115,7 +185,6 @@ class RegisterMemberModelTest {
         m.setPhone("052-123 4567")
         m.setClientNumber("12345")
         m.next()
-        assertFalse(m.state.value.namesMissing)
         assertTrue(m.state.value.confirming)
         m.press()
         assertEquals("""{"phone_e164":"+972521234567","client_number":"12345"}""", fake.requestsTo("POST", list).single().body)
@@ -123,11 +192,12 @@ class RegisterMemberModelTest {
 
     @Test fun `a typed bad Latin name in the English field is refused`() {
         val m = model()
-        m.setNameEn("Dana דנה")
+        m.setName(NamePart.FirstEn, "Dana דנה")
+        m.setName(NamePart.LastEn, "Levi")
         m.setPhone("052-123 4567")
         m.setClientNumber("12345")
         m.next()
-        assertEquals(K.NAMES_EN_LETTERS, m.state.value.enError)
+        assertEquals(K.NAMES_EN_LETTERS, m.state.value.nameErrors[NamePart.FirstEn])
         assertFalse(m.state.value.confirming)
     }
 
@@ -184,24 +254,28 @@ class RegisterMemberModelTest {
 
     @Test fun latin_in_hebrew_field_errors() {
         val m = model()
-        m.setNameHe("Dana")
+        m.setName(NamePart.FirstHe, "Dana")
+        m.setName(NamePart.LastHe, "לוי")
         m.setPhone("052-123 4567")
         m.setClientNumber("12345")
         m.next()
-        assertEquals(K.NAMES_HE_LETTERS, m.state.value.heError)
+        assertEquals(K.NAMES_HE_LETTERS, m.state.value.nameErrors[NamePart.FirstHe])
         assertFalse(m.state.value.confirming)
-        m.setNameHe("דנה")
-        assertNull("typing clears the line", m.state.value.heError)
+        m.setName(NamePart.FirstHe, "דנה")
+        assertNull("typing clears the line", m.state.value.nameErrors[NamePart.FirstHe])
     }
 
     @Test fun confirm_uses_viewer_language() {
         val m = model()
-        m.setNameHe("דנה")
-        m.setNameEn("Dana")
-        assertEquals("דנה", m.state.value.shownName(Lang.he))
-        assertEquals("Dana", m.state.value.shownName(Lang.en))
-        m.setNameEn("")
-        assertEquals("דנה", m.state.value.shownName(Lang.en))
+        m.setName(NamePart.FirstHe, "דנה")
+        m.setName(NamePart.LastHe, "לוי")
+        m.setName(NamePart.FirstEn, "Dana")
+        m.setName(NamePart.LastEn, "Levi")
+        assertEquals("דנה לוי", m.state.value.shownName(Lang.he))
+        assertEquals("Dana Levi", m.state.value.shownName(Lang.en))
+        m.setName(NamePart.FirstEn, "")
+        m.setName(NamePart.LastEn, "")
+        assertEquals("דנה לוי", m.state.value.shownName(Lang.en))
     }
 
     @Test fun `the client number keeps digits only, at most five`() {
@@ -218,7 +292,7 @@ class RegisterMemberModelTest {
         assertTrue(m.state.value.confirming)
         m.press()
         val sent = OmniJson.json.decodeFromString(RegisterMemberBody.serializer(), fake.requestsTo("POST", list).single().body)
-        assertEquals(RegisterMemberBody(name_en = "Dana Levi", phone_e164 = "+972521234567", client_number = "12345"), sent)
+        assertEquals(RegisterMemberBody(first_name_en = "Dana", last_name_en = "Levi", phone_e164 = "+972521234567", client_number = "12345"), sent)
         assertFalse("form_of_address" in body(list))
         assertEquals("manager", fake.requestsTo("POST", list).single().headers["x-acting-role"])
     }

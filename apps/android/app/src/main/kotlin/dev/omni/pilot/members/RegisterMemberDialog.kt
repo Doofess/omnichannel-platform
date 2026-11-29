@@ -33,6 +33,7 @@ import dev.omni.pilot.ui.NameFields
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.formatPhone
+import dev.omni.pilot.ui.joinName
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.OmniPhoneField
@@ -70,7 +71,7 @@ internal fun SwitchRow(label: String, checked: Boolean, tag: String, enabled: Bo
  * D286, D345): the form, then the confirmation, then the writes. When the registration is saved but the activation is not,
  * it offers the retry and the member's page. [onDismiss] closes it; the screen closes it when [RegisterMemberModel.open] or
  * [RegisterMemberModel.closed] fires. The close cross is off while a write or the follow-up read is out.
- * Tags: `register-dialog`, `register-error`, `register-name-he`, `register-name-en`, `names-missing`, `register-names`, `register-phone`, `register-client`, `register-more-details`, `register-gender-<x>`, `register-birth-date`, `register-email`,
+ * Tags: `register-dialog`, `register-error`, `register-name-first-he`, `register-name-last-he`, `register-name-first-en`, `register-name-last-en`, `register-names`, `register-phone`, `register-client`, `register-more-details`, `register-gender-<x>`, `register-birth-date`, `register-email`,
  * `register-activate`, `register-starts-inactive`, `register-open-existing`, `register-existing-not-found`,
  * `register-cancel`, `register-continue`, `register-summary`, `register-back`, `register-confirm`,
  * `register-activation-failed`, `register-retry`, `register-open-member`.
@@ -117,12 +118,12 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                         color = LocalOmniColors.current.text, modifier = Modifier.testTag("register-summary"),
                     )
                     Text(
-                        str(K.NAMES_CONFIRM, "he" to (s.nameHe.trim().ifEmpty { str(K.NAMES_NONE) }), "en" to (s.nameEn.trim().ifEmpty { str(K.NAMES_NONE) })),
+                        str(K.NAMES_CONFIRM, "he" to (joinName(s.names.firstHe, s.names.lastHe) ?: str(K.NAMES_NONE)), "en" to (joinName(s.names.firstEn, s.names.lastEn) ?: str(K.NAMES_NONE))),
                         color = LocalOmniColors.current.text, modifier = Modifier.testTag("register-names"),
                     )
                 }
                 else -> {
-                    NameFields("register-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn, hint = false)
+                    NameFields("register-name", s.names, { s.nameErrors[it] }, missing = false, onChange = model::setName, hint = false)
                     OmniPhoneField(
                         value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE),
                         error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("register-phone"), required = true,

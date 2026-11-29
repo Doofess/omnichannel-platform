@@ -10,6 +10,8 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.NamePart
+import dev.omni.pilot.ui.NamePartsDraft
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -30,11 +32,11 @@ class EditNamesModelTest {
     private val path = "/branches/b1/members/m1/names"
     private var keys = 0
     private var reloads = 0
-    private var current: Member? = MemberPageFixtures.member(version = 3, nameHe = "דנה", nameEn = "Dana")
+    private var current: Member? = MemberPageFixtures.member(version = 3, nameHe = "דנה כהן", nameEn = "Dana Cohen")
 
     @Before fun clean() = Feedback.clear()
 
-    private fun saved(version: Int = 4) = Answer.ok(MemberPageFixtures.json(version = version, nameHe = "דנה", nameEn = "Dana"))
+    private fun saved(version: Int = 4) = Answer.ok(MemberPageFixtures.json(version = version, nameHe = "דנה כהן", nameEn = "Dana Cohen"))
 
     // 2026-06-15 12:00 in Asia/Jerusalem.
     private val today = java.time.ZonedDateTime.of(2026, 6, 15, 12, 0, 0, 0, dev.omni.pilot.calendar.JerusalemTime.ZONE).toInstant().toEpochMilli()
@@ -54,35 +56,40 @@ class EditNamesModelTest {
 
     @Test fun `prefills both fields`() {
         val m = model()
-        assertEquals("דנה", m.state.value.nameHe)
-        assertEquals("Dana", m.state.value.nameEn)
+        assertEquals(NamePartsDraft("דנה", "כהן", "Dana", "Cohen"), m.state.value.names)
     }
 
     @Test fun `keeps an unchanged legacy name`() = runBlocking {
         current = MemberPageFixtures.member(version = 3, nameHe = "דנה Cohen", nameEn = null)
         fake.on("PATCH", path, saved())
         val m = model()
-        m.setNameEn("Dana")
+        m.setName(NamePart.FirstEn, "Dana")
+        m.setName(NamePart.LastEn, "Cohen")
         assertTrue(m.confirm())
-        assertEquals("דנה Cohen", body()["name_he"]!!.jsonPrimitive.content)
-        assertEquals("Dana", body()["name_en"]!!.jsonPrimitive.content)
+        assertEquals("דנה", body()["first_name_he"]!!.jsonPrimitive.content)
+        assertEquals("Cohen", body()["last_name_he"]!!.jsonPrimitive.content)
+        assertEquals("Dana", body()["first_name_en"]!!.jsonPrimitive.content)
+        assertEquals("Cohen", body()["last_name_en"]!!.jsonPrimitive.content)
+        assertFalse("the full names are never sent", "name_he" in body() || "name_en" in body())
         assertEquals("3", body()["expected_member_version"]!!.jsonPrimitive.content)
     }
 
     @Test fun `sends null for a cleared field`() = runBlocking {
         fake.on("PATCH", path, saved())
         val m = model()
-        m.setNameEn("")
+        m.setName(NamePart.FirstEn, "")
+        m.setName(NamePart.LastEn, "")
         assertTrue(m.confirm())
-        assertEquals(JsonNull, body()["name_en"])
-        assertEquals("דנה", body()["name_he"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, body()["first_name_en"])
+        assertEquals(JsonNull, body()["last_name_en"])
+        assertEquals("דנה", body()["first_name_he"]!!.jsonPrimitive.content)
+        assertEquals("כהן", body()["last_name_he"]!!.jsonPrimitive.content)
     }
 
     @Test fun `both fields empty sends nothing`() = runBlocking {
         fake.on("PATCH", path, saved())
         val m = model()
-        m.setNameHe("")
-        m.setNameEn("")
+        for (p in NamePart.entries) m.setName(p, "")
         assertFalse(m.confirm())
         assertTrue(m.state.value.missing)
         assertTrue(fake.requestsTo("PATCH", path).isEmpty())
@@ -90,12 +97,12 @@ class EditNamesModelTest {
 
     @Test fun `version conflict reloads`() = runBlocking {
         fake.on("PATCH", path, Answer.problem(409, "VERSION_CONFLICT"), saved(version = 7))
-        val m = model { reloads++; current = MemberPageFixtures.member(version = 6, nameHe = "דנה", nameEn = "Dana"); true }
-        m.setNameEn("Danny")
+        val m = model { reloads++; current = MemberPageFixtures.member(version = 6, nameHe = "דנה כהן", nameEn = "Dana Cohen"); true }
+        m.setName(NamePart.FirstEn, "Danny")
         assertFalse(m.confirm())
         assertEquals(1, reloads)
         assertEquals("VERSION_CONFLICT", m.state.value.error)
-        assertEquals("Danny", m.state.value.nameEn)
+        assertEquals("Danny", m.state.value.names.firstEn)
         assertTrue(m.confirm())
         assertEquals("6", body(1)["expected_member_version"]!!.jsonPrimitive.content)
         assertNotEquals(key(0), key(1))
@@ -104,16 +111,16 @@ class EditNamesModelTest {
     @Test fun `name invalid shows error`() = runBlocking {
         fake.on("PATCH", path, Answer.problem(400, "NAME_INVALID"))
         val m = model()
-        m.setNameEn("Danny")
+        m.setName(NamePart.FirstEn, "Danny")
         assertFalse(m.confirm())
         assertEquals("NAME_INVALID", m.state.value.error)
-        assertEquals("Danny", m.state.value.nameEn)
+        assertEquals("Danny", m.state.value.names.firstEn)
     }
 
     @Test fun `success shows the note`() = runBlocking {
         fake.on("PATCH", path, saved())
         val m = model()
-        m.setNameEn("Danny")
+        m.setName(NamePart.FirstEn, "Danny")
         assertTrue(m.confirm())
         assertEquals(K.FEEDBACK_NAMES, Feedback.message.value)
     }
@@ -122,7 +129,7 @@ class EditNamesModelTest {
         fake.on("PATCH", path, saved(version = 4))
         fake.on("PATCH", details, Answer.ok(MemberPageFixtures.json(version = 5, nameHe = "דנה", nameEn = "Danny", gender = "female", birthDate = "2000-06-15")))
         val m = model()
-        m.setNameEn("Danny")
+        m.setName(NamePart.FirstEn, "Danny")
         m.setGender("female")
         m.setBirthDate("15/06/2000")
         assertTrue(m.confirm())
@@ -138,7 +145,7 @@ class EditNamesModelTest {
     @Test fun `only names changed sends no details call`() = runBlocking {
         fake.on("PATCH", path, saved())
         val m = model()
-        m.setNameEn("Danny")
+        m.setName(NamePart.FirstEn, "Danny")
         assertTrue(m.confirm())
         assertTrue(fake.requestsTo("PATCH", details).isEmpty())
     }
@@ -169,7 +176,7 @@ class EditNamesModelTest {
     }
 
     @Test fun `clearing the gender and the birth date sends explicit nulls`() = runBlocking {
-        current = MemberPageFixtures.member(version = 3, nameHe = "דנה", nameEn = "Dana", gender = "female", birthDate = "2000-06-15")
+        current = MemberPageFixtures.member(version = 3, nameHe = "דנה כהן", nameEn = "Dana Cohen", gender = "female", birthDate = "2000-06-15")
         fake.on("PATCH", details, Answer.ok(MemberPageFixtures.json(version = 4)))
         val m = model()
         assertEquals("female", m.state.value.gender)
@@ -195,7 +202,7 @@ class EditNamesModelTest {
 
     @Test fun `a conflict on the details call reloads and keeps the input`() = runBlocking {
         fake.on("PATCH", details, Answer.problem(409, "VERSION_CONFLICT"))
-        val m = model { reloads++; current = MemberPageFixtures.member(version = 6, nameHe = "דנה", nameEn = "Dana"); true }
+        val m = model { reloads++; current = MemberPageFixtures.member(version = 6, nameHe = "דנה כהן", nameEn = "Dana Cohen"); true }
         m.setGender("male")
         assertFalse(m.confirm())
         assertEquals(1, reloads)
@@ -215,7 +222,8 @@ class EditNamesModelTest {
             fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(),
             { NamesSubject.Staff(row) }, { true }, newKey = { "key-${keys++}" }, clock = { today },
         )
-        m.setNameEn("Noa")
+        m.setName(NamePart.FirstEn, "Noa")
+        m.setName(NamePart.LastEn, "Cohen")
         m.setGender("female")
         m.setBirthDate("31/01/1990")
         assertTrue(m.confirm())
@@ -237,11 +245,13 @@ class EditNamesModelTest {
             fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(),
             { NamesSubject.Staff(row) }, { true }, onDone = { done++ }, newKey = { "key-${keys++}" },
         )
-        m.setNameEn("Noa")
+        m.setName(NamePart.FirstEn, "Noa")
+        m.setName(NamePart.LastEn, "Cohen")
         assertTrue(m.confirm())
         val b = Json.parseToJsonElement(fake.requestsTo("PATCH", sp)[0].body).jsonObject
         assertEquals("2", b["expected_version"]!!.jsonPrimitive.content)
-        assertEquals("Noa", b["name_en"]!!.jsonPrimitive.content)
+        assertEquals("Noa", b["first_name_en"]!!.jsonPrimitive.content)
+        assertEquals("Cohen", b["last_name_en"]!!.jsonPrimitive.content)
         assertEquals(1, done)
     }
 
@@ -458,7 +468,7 @@ class EditNamesModelTest {
     @Test fun `the member subject has no phone and sends no recovery`() = runBlocking {
         fake.on("PATCH", path, saved())
         val m = model()
-        m.setNameEn("Dana K")
+        m.setName(NamePart.FirstEn, "Dana K")
         assertTrue(m.confirm())
         assertEquals(1, fake.requestsTo("PATCH", path).size)
         assertEquals(0, fake.requestsTo("POST", "/branches/b1/recoveries").size)
@@ -509,11 +519,12 @@ class EditNamesModelTest {
     @Test fun `an English name someone else changed is sent as the new one beside the Hebrew name the viewer typed`() = runBlocking {
         val m = liveModel()
         live = liveRow(version = 4, nameEn = "Noah")
-        m.setNameHe("נועה כהן")
+        m.setName(NamePart.LastHe, "כהן")
         assertTrue(m.confirm())
         val b = Json.parseToJsonElement(fake.requestsTo("PATCH", staffNames)[0].body).jsonObject
-        assertEquals("נועה כהן", b["name_he"]!!.jsonPrimitive.content)
-        assertEquals("the English name is the stored one", "Noah", b["name_en"]!!.jsonPrimitive.content)
+        assertEquals("נועה", b["first_name_he"]!!.jsonPrimitive.content)
+        assertEquals("כהן", b["last_name_he"]!!.jsonPrimitive.content)
+        assertEquals("the English name is the stored one", "Noah", b["first_name_en"]!!.jsonPrimitive.content)
         assertEquals("4", b["expected_version"]!!.jsonPrimitive.content)
     }
 
@@ -536,14 +547,14 @@ class EditNamesModelTest {
     @Test fun `a field the viewer typed keeps the typed text when the person is read again, and is sent`() = runBlocking {
         val m = liveModel()
         m.setEmail("mine@example.test")
-        m.setNameEn("Noa K")
+        m.setName(NamePart.LastEn, "K")
         live = liveRow(version = 4, email = "other@example.test", nameEn = "Noah")
         m.follow()
         m.follow()
         assertEquals("mine@example.test", m.state.value.email)
-        assertEquals("Noa K", m.state.value.nameEn)
+        assertEquals("K", m.state.value.names.lastEn)
         assertTrue(m.confirm())
         assertEquals("mine@example.test", staffDetails()["email"]!!.jsonPrimitive.content)
-        assertEquals("Noa K", Json.parseToJsonElement(fake.requestsTo("PATCH", staffNames)[0].body).jsonObject["name_en"]!!.jsonPrimitive.content)
+        assertEquals("K", Json.parseToJsonElement(fake.requestsTo("PATCH", staffNames)[0].body).jsonObject["last_name_en"]!!.jsonPrimitive.content)
     }
 }

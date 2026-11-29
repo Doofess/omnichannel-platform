@@ -41,13 +41,19 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.formFor
 import dev.omni.pilot.ui.AddressDraft
 import dev.omni.pilot.ui.Feedback
-import dev.omni.pilot.ui.NAME_MAX
+import dev.omni.pilot.ui.NamePart
+import dev.omni.pilot.ui.NameParts
+import dev.omni.pilot.ui.NamePartsCheck
+import dev.omni.pilot.ui.NamePartsDraft
+import dev.omni.pilot.ui.NamesNeed
 import dev.omni.pilot.ui.birthDateFromIso
 import dev.omni.pilot.ui.birthDateToIso
 import dev.omni.pilot.ui.shapeBirthDate
 import dev.omni.pilot.ui.PersonDetails
 import dev.omni.pilot.ui.addressErrors
-import dev.omni.pilot.ui.checkNames
+import dev.omni.pilot.ui.checkNameParts
+import dev.omni.pilot.ui.isHe
+import dev.omni.pilot.ui.splitFullName
 import dev.omni.pilot.ui.toDraft
 import dev.omni.pilot.ui.toValues
 import dev.omni.pilot.upload.CropRect
@@ -82,8 +88,10 @@ class DetailsUploads(val prep: MediaPrep, val batch: UploadBatch, val discardPic
 data class DetailsDraft(
     val accountId: String,
     val base: Int,
-    val nameHe: String = "",
-    val nameEn: String = "",
+    val firstHe: String = "",
+    val lastHe: String = "",
+    val firstEn: String = "",
+    val lastEn: String = "",
     val gender: String? = null,
     val birthDate: String = "",
     val email: String = "",
@@ -99,7 +107,7 @@ data class DetailsDraft(
                 buildMap<String, Any> {
                     put("accountId", d.accountId)
                     put("base", d.base)
-                    put("nameHe", d.nameHe); put("nameEn", d.nameEn); put("birthDate", d.birthDate)
+                    put("firstHe", d.firstHe); put("lastHe", d.lastHe); put("firstEn", d.firstEn); put("lastEn", d.lastEn); put("birthDate", d.birthDate)
                     put("email", d.email); put("cityText", d.cityText); put("street", d.street); put("houseNumber", d.houseNumber)
                     d.gender?.let { put("gender", it) }
                     d.cityCode?.let { put("cityCode", it) }
@@ -111,7 +119,14 @@ data class DetailsDraft(
                 // A draft saved without a base (an older build) is not restored: it cannot be tied to anything.
                 (m["base"] as? Int)?.let { base ->
                     fun str(k: String) = m[k] as? String ?: ""
-                    DetailsDraft(str("accountId"), base, str("nameHe"), str("nameEn"), m["gender"] as? String, str("birthDate"), str("email"), m["cityCode"] as? Int, str("cityText"), str("street"), str("houseNumber"))
+                    // A draft of the previous build holds the full names (`nameHe`, `nameEn`): each is split at its first space.
+                    val old = "firstHe" !in m && "lastHe" !in m && "firstEn" !in m && "lastEn" !in m
+                    val he = if (old) splitFullName(str("nameHe")) else NameParts(str("firstHe"), str("lastHe"))
+                    val en = if (old) splitFullName(str("nameEn")) else NameParts(str("firstEn"), str("lastEn"))
+                    DetailsDraft(
+                        str("accountId"), base, he.first.orEmpty(), he.last.orEmpty(), en.first.orEmpty(), en.last.orEmpty(),
+                        m["gender"] as? String, str("birthDate"), str("email"), m["cityCode"] as? Int, str("cityText"), str("street"), str("houseNumber"),
+                    )
                 }
             },
         )
@@ -131,8 +146,7 @@ data class DetailsDraft(
 /** The form's starting state for the details the server gave (none: an empty member form). */
 private fun initialDetails(d: MyDetails?, lang: Lang = Lang.he) = DetailsState(
     staff = d?.kind?.name == "staff",
-    nameHe = d?.name_he.orEmpty(),
-    nameEn = d?.name_en.orEmpty(),
+    names = heldNames(d).let { (he, en) -> NamePartsDraft(he.first.orEmpty(), he.last.orEmpty(), en.first.orEmpty(), en.last.orEmpty()) },
     gender = d?.gender?.name,
     birthDate = birthDateFromIso(d?.birth_date),
     email = d?.email.orEmpty(),
@@ -141,6 +155,13 @@ private fun initialDetails(d: MyDetails?, lang: Lang = Lang.he) = DetailsState(
     photoRequired = d?.kind?.name == "staff" && d.missing.any { it == Missing.PHOTO },
 )
 
+private fun partsOf(first: String?, last: String?, full: String?): NameParts =
+    if (first == null && last == null) splitFullName(full) else NameParts(first, last)
+
+/** The first and last name of each language as the server holds them (Hebrew, English); an answer without parts is split from the full name. */
+private fun heldNames(d: MyDetails?): Pair<NameParts, NameParts> =
+    partsOf(d?.first_name_he, d?.last_name_he, d?.name_he) to partsOf(d?.first_name_en, d?.last_name_en, d?.name_en)
+
 /**
  * A fingerprint of what the form started from: the account version and the detail values the server gave. Built from strings
  * only (no enum or object identity), so it is the same number in every process. A manager's edit of a staff member's details
@@ -148,9 +169,10 @@ private fun initialDetails(d: MyDetails?, lang: Lang = Lang.he) = DetailsState(
  */
 internal fun detailsBase(me: Me): Int {
     val s = initialDetails(me.details)
-    // The city's code, not its name: the name changes with the language and the base must not.
+    // The city's code, not its name: the name changes with the language and the base must not. The full names, as before the name
+    // parts, so a draft of the previous build still belongs to the details it started from.
     val a = s.address
-    return listOf(me.account_version.toString(), s.nameHe, s.nameEn, s.gender ?: "", s.birthDate, s.email, a.cityCode?.toString() ?: "", a.street, a.houseNumber).hashCode()
+    return listOf(me.account_version.toString(), me.details?.name_he.orEmpty(), me.details?.name_en.orEmpty(), s.gender ?: "", s.birthDate, s.email, a.cityCode?.toString() ?: "", a.street, a.houseNumber).hashCode()
 }
 
 /** A certificate waiting for the Save: its title, the prepared file and preview, and a small picture of the preview. */
@@ -160,14 +182,14 @@ data class DetailsCertificate(val title: String, val prepared: PreparedCertifica
 data class DetailsCertificateDraft(val title: String, val prepared: PreparedCertificate?, val thumb: ImageBitmap?)
 
 /**
- * What the form holds. [errors] maps a field (`names`, `name_he`, `name_en`, `gender`, `birth_date`, `email`, `city_code`, `street`, `house_number`) to
- * the catalog key of its message. [locked] names the fields the account confirmed once (D467): they show read-only and go back
+ * What the form holds. [names] are the four typed name parts and [nameErrors] the catalog key of the message under a part. [errors] maps a
+ * field (`names` for no language at all, `gender`, `birth_date`, `email`, `city_code`, `street`, `house_number`, `photo`) to the catalog key of its
+ * message. [locked] names the fields the account confirmed once (D467), a language as a whole (`name_he`, `name_en`): they show read-only and go back
  * as received. [error] is an errorRef. [form] is the Hebrew form of address the screen reads in (the chosen gender, slash until chosen).
  */
 data class DetailsState(
     val staff: Boolean,
-    val nameHe: String = "",
-    val nameEn: String = "",
+    val names: NamePartsDraft = NamePartsDraft(),
     val gender: String? = null,
     val birthDate: String = "",
     val email: String = "",
@@ -179,6 +201,7 @@ data class DetailsState(
     /** The server still needs a staff photo before it takes the form (`me.details.missing` lists `photo`): the photo is starred and saved first. */
     val photoRequired: Boolean = false,
     val errors: Map<String, String> = emptyMap(),
+    val nameErrors: Map<NamePart, String> = emptyMap(),
     val photo: PictureSlot = PictureSlot.Keep,
     val certificates: List<DetailsCertificate> = emptyList(),
     val certificateDraft: DetailsCertificateDraft? = null,
@@ -261,8 +284,10 @@ class DetailsFormModel(
         if (d == null || d.accountId != me.account_id || d.base != detailsBase(me)) return s
         fun keep(field: String) = !s.isLocked(field)
         return s.copy(
-            nameHe = if (keep("name_he")) d.nameHe else s.nameHe,
-            nameEn = if (keep("name_en")) d.nameEn else s.nameEn,
+            names = NamePartsDraft(
+                firstHe = if (keep("name_he")) d.firstHe else s.names.firstHe, lastHe = if (keep("name_he")) d.lastHe else s.names.lastHe,
+                firstEn = if (keep("name_en")) d.firstEn else s.names.firstEn, lastEn = if (keep("name_en")) d.lastEn else s.names.lastEn,
+            ),
             gender = if (keep("gender")) d.gender else s.gender,
             birthDate = if (keep("birth_date")) d.birthDate else s.birthDate,
             email = d.email,
@@ -271,14 +296,14 @@ class DetailsFormModel(
     }
 
     /** The typed text as it is now, for the screen to keep. */
-    fun draft(): DetailsDraft = _state.value.let { DetailsDraft(me.account_id, detailsBase(me), it.nameHe, it.nameEn, it.gender, it.birthDate, it.email, it.address.cityCode, it.address.cityText, it.address.street, it.address.houseNumber) }
+    fun draft(): DetailsDraft = _state.value.let { DetailsDraft(me.account_id, detailsBase(me), it.names.firstHe, it.names.lastHe, it.names.firstEn, it.names.lastEn, it.gender, it.birthDate, it.email, it.address.cityCode, it.address.cityText, it.address.street, it.address.houseNumber) }
 
     /** Changes a field the person may edit; a locked field and a form that is saving ignore it. The field's own error goes away. */
     private fun edit(field: String, change: (DetailsState) -> DetailsState) {
         _state.update { s ->
             if (s.isLocked(field) || s.busy || s.saved) return@update s
             val gone = when {
-                field.startsWith("name") -> setOf("names", "name_he", "name_en")
+                field.startsWith("name") -> setOf("names")
                 field == ADDRESS_FIELD -> setOf("city_code", "street", "house_number")
                 else -> setOf(field)
             }
@@ -286,8 +311,9 @@ class DetailsFormModel(
         }
     }
 
-    fun setNameHe(v: String) = edit("name_he") { it.copy(nameHe = v.take(NAME_MAX)) }
-    fun setNameEn(v: String) = edit("name_en") { it.copy(nameEn = v.take(NAME_MAX)) }
+
+    /** Types into one name part (cut to 50); a locked language ignores it. The error under that part goes away, and so does the "no language" line. */
+    fun setName(part: NamePart, v: String) = edit(if (part.isHe) "name_he" else "name_en") { it.copy(names = it.names.typed(part, v), nameErrors = it.nameErrors - part) }
     fun setGender(v: String) = edit("gender") { if (v in PersonDetails.GENDERS) it.copy(gender = v) else it }
     fun setBirthDate(v: String) = edit("birth_date") { it.copy(birthDate = shapeBirthDate(v)) }
     fun setEmail(v: String) = edit(EMAIL_FIELD) { it.copy(email = v.take(PersonDetails.EMAIL_MAX + 1)) }
@@ -463,14 +489,11 @@ class DetailsFormModel(
     private fun today(): String = Instant.ofEpochMilli(clock()).atZone(JerusalemTime.ZONE).toLocalDate().toString()
 
     /** What each field holds as it goes to the server: a locked field exactly as `me.details` has it, the others trimmed (empty is null). */
-    private class Merged(val nameHe: String?, val nameEn: String?, val gender: String?, val birthDate: String?, val email: String?, val address: AddressDraft)
+    private class Merged(val gender: String?, val birthDate: String?, val email: String?, val address: AddressDraft)
 
     private fun merged(s: DetailsState, d: MyDetails?): Merged {
-        val names = checkNames(s.nameHe, s.nameEn)
         fun blank(v: String): String? = v.trim().ifEmpty { null }
         return Merged(
-            nameHe = if (s.isLocked("name_he")) d?.name_he else names.nameHe,
-            nameEn = if (s.isLocked("name_en")) d?.name_en else names.nameEn,
             gender = if (s.isLocked("gender")) d?.gender?.name else s.gender,
             // The field holds `DD/MM/YYYY`; the model and the body keep ISO. Text that is not a date yet is passed on as it is (it is
             // present, so not "missing"; the check below says it is invalid) and never reaches the body.
@@ -481,33 +504,49 @@ class DetailsFormModel(
         )
     }
 
-    /** The field errors of [s] (empty: nothing to fix). Locked fields are never checked: they hold what the server has. */
-    private fun validate(s: DetailsState): Map<String, String> {
+    /** What the form shows as wrong: [errors] by field and [nameErrors] under the name parts. */
+    private class Found(val errors: Map<String, String>, val nameErrors: Map<NamePart, String>) {
+        val isEmpty: Boolean get() = errors.isEmpty() && nameErrors.isEmpty()
+    }
+
+    /** The names as they are checked and sent: a locked language is exactly as `me.details` holds it (and passes as its own stored value), the others as typed. */
+    private fun namesCheck(s: DetailsState, d: MyDetails?): NamePartsCheck {
+        val (heldHe, heldEn) = heldNames(d)
+        val lockedHe = s.isLocked("name_he")
+        val lockedEn = s.isLocked("name_en")
+        val draft = NamePartsDraft(
+            firstHe = if (lockedHe) heldHe.first.orEmpty() else s.names.firstHe, lastHe = if (lockedHe) heldHe.last.orEmpty() else s.names.lastHe,
+            firstEn = if (lockedEn) heldEn.first.orEmpty() else s.names.firstEn, lastEn = if (lockedEn) heldEn.last.orEmpty() else s.names.lastEn,
+        )
+        // On a first form there is no stored name to compare with, as the server checks it; a held language is its own stored value.
+        return checkNameParts(draft, if (lockedHe) heldHe else null, if (lockedEn) heldEn else null, if (s.staff) NamesNeed.Both else NamesNeed.One)
+    }
+
+    private fun nameErrorsOf(check: NamePartsCheck): Map<NamePart, String> =
+        NamePart.entries.mapNotNull { p -> check.errorKey(p)?.let { k -> p to k } }.toMap()
+
+    /** The problems of [s] (empty: nothing to fix). Locked fields are never checked: they hold what the server has. */
+    private fun validate(s: DetailsState): Found {
         val m = merged(s, details)
         val out = linkedMapOf<String, String>()
+        // The names are checked by their parts below; this only reads gender, birth date and email.
         val missing = PersonDetails.missingDetails(
             if (s.staff) "staff" else "member",
-            PersonDetails.Details(m.nameHe, m.nameEn, m.gender, m.birthDate, m.email),
+            PersonDetails.Details("x", "x", m.gender, m.birthDate, m.email),
         )
         for (field in missing) out[field] = missingKey(field)
-        // The letters of a name that is not locked (checked as the server does on a first form: with no stored name to compare).
-        val names = checkNames(
-            if (s.isLocked("name_he")) "" else s.nameHe,
-            if (s.isLocked("name_en")) "" else s.nameEn,
-        )
-        if (names.heError != null && "name_he" !in out) out["name_he"] = names.heError
-        if (names.enError != null && "name_en" !in out) out["name_en"] = names.enError
+        val names = namesCheck(s, details)
+        if (names.missing) out["names"] = K.NAMES_ONE_REQUIRED
         val birth = m.birthDate
         if (birth != null && !s.isLocked("birth_date") && !PersonDetails.isBirthDate(birth, today())) out["birth_date"] = K.DETAILS_BIRTH_DATE_INVALID
         if (m.email != null && !PersonDetails.isEmail(m.email)) out[EMAIL_FIELD] = K.DETAILS_EMAIL_INVALID
         if (s.staff) out.putAll(addressErrors(m.address, details?.home_address.toValues()))
         if (s.photoRequired && s.photo !is PictureSlot.New) out["photo"] = K.DETAILS_REQUIRED
-        return out
+        return Found(out, nameErrorsOf(names))
     }
 
     private fun missingKey(field: String) = when (field) {
         "names" -> K.NAMES_ONE_REQUIRED
-        "name_he", "name_en" -> K.DETAILS_BOTH_NAMES_REQUIRED
         else -> K.DETAILS_REQUIRED
     }
 
@@ -530,12 +569,12 @@ class DetailsFormModel(
                 leave()
                 return
             }
-            val errors = validate(s)
-            if (errors.isNotEmpty()) {
-                _state.update { it.copy(errors = errors, error = null) }
+            val found = validate(s)
+            if (!found.isEmpty) {
+                _state.update { it.copy(errors = found.errors, nameErrors = found.nameErrors, error = null) }
                 return
             }
-            _state.update { it.copy(busy = true, errors = emptyMap(), error = null) }
+            _state.update { it.copy(busy = true, errors = emptyMap(), nameErrors = emptyMap(), error = null) }
             if (s.photoRequired) {
                 // The server refuses the form without a staff photo, so the photo goes onto the card first; a failure sends nothing else.
                 val file = (s.photo as PictureSlot.New).file
@@ -573,9 +612,12 @@ class DetailsFormModel(
 
     private fun bodyFrom(s: DetailsState): MyDetailsBody {
         val m = merged(s, details)
+        val names = namesCheck(s, details)
         return MyDetailsBody(
-            name_he = m.nameHe,
-            name_en = m.nameEn,
+            first_name_he = names.he.first,
+            last_name_he = names.he.last,
+            first_name_en = names.en.first,
+            last_name_en = names.en.last,
             gender = Gender.valueOf(m.gender ?: error("gender checked before sending")),
             birth_date = m.birthDate ?: error("birth date checked before sending"),
             email = m.email,
@@ -615,7 +657,7 @@ class DetailsFormModel(
                     }
                 }
                 if (e is ApiProblem && e.code == "DETAILS_INCOMPLETE") {
-                    _state.update { it.copy(errors = incompleteFields(it, e), error = null) }
+                    _state.update { s -> incompleteFields(s, e).let { f -> s.copy(errors = f.errors, nameErrors = f.nameErrors, error = null) } }
                 } else {
                     _state.update { it.copy(error = errorRef(e)) }
                 }
@@ -634,8 +676,12 @@ class DetailsFormModel(
             s.copy(
                 locked = locked,
                 photoRequired = s.photoRequired && d.missing.any { it == Missing.PHOTO },
-                nameHe = if ("name_he" in locked) d.name_he.orEmpty() else s.nameHe,
-                nameEn = if ("name_en" in locked) d.name_en.orEmpty() else s.nameEn,
+                names = heldNames(d).let { (he, en) ->
+                    NamePartsDraft(
+                        firstHe = if ("name_he" in locked) he.first.orEmpty() else s.names.firstHe, lastHe = if ("name_he" in locked) he.last.orEmpty() else s.names.lastHe,
+                        firstEn = if ("name_en" in locked) en.first.orEmpty() else s.names.firstEn, lastEn = if ("name_en" in locked) en.last.orEmpty() else s.names.lastEn,
+                    )
+                },
                 gender = if ("gender" in locked) d.gender?.name else s.gender,
                 birthDate = if ("birth_date" in locked) birthDateFromIso(d.birth_date) else s.birthDate,
             )
@@ -647,16 +693,26 @@ class DetailsFormModel(
      * again without the stored-address exemption: the server has refused it), then the ones
      * `me.details.missing` lists, then any the answer names.
      */
-    private fun incompleteFields(s: DetailsState, e: ApiProblem): Map<String, String> {
+    private fun incompleteFields(s: DetailsState, e: ApiProblem): Found {
         val m = merged(s, details)
+        val names = namesCheck(s, details)
+        val localNames = Found(if (names.missing) mapOf("names" to K.NAMES_ONE_REQUIRED) else emptyMap(), nameErrorsOf(names))
         val local = PersonDetails.missingDetails(
             if (s.staff) "staff" else "member",
-            PersonDetails.Details(m.nameHe, m.nameEn, m.gender, m.birthDate, m.email),
+            PersonDetails.Details("x", "x", m.gender, m.birthDate, m.email),
         ) + (if (s.staff) PersonDetails.missingAddressFields(m.address.values()) else emptyList()) +
             (if (s.photoRequired && s.photo !is PictureSlot.New) listOf("photo") else emptyList())
         val named = e.fieldErrors.map { it.field }.filter { it in FIELDS }
-        val fields = local.ifEmpty { named }.ifEmpty { details?.missing?.map { it.value }.orEmpty() }.ifEmpty { listOf(if (s.staff) "name_he" else "names") }
-        return fields.associateWith { missingKey(it) }
+        // The form's own findings first; the server's list only when this form finds nothing (a name the server calls missing is both parts of that language).
+        if (local.isNotEmpty() || !localNames.isEmpty) return Found(local.associateWith { missingKey(it) } + localNames.errors, localNames.nameErrors)
+        val fields = named.ifEmpty { details?.missing?.map { it.value }.orEmpty() }.ifEmpty { listOf(if (s.staff) "name_he" else "names") }
+        val nameErrors = buildMap {
+            for (f in fields) {
+                if (f == "name_he") { put(NamePart.FirstHe, K.NAMES_FIRST_MISSING); put(NamePart.LastHe, K.NAMES_LAST_MISSING) }
+                if (f == "name_en") { put(NamePart.FirstEn, K.NAMES_FIRST_MISSING); put(NamePart.LastEn, K.NAMES_LAST_MISSING) }
+            }
+        }
+        return Found(fields.filter { it != "name_he" && it != "name_en" }.associateWith { missingKey(it) }, nameErrors)
     }
 
     /**

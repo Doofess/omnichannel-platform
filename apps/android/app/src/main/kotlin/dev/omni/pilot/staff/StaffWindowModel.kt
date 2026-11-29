@@ -19,10 +19,13 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
-import dev.omni.pilot.ui.NAME_MAX
+import dev.omni.pilot.ui.NamePart
+import dev.omni.pilot.ui.NamePartsDraft
+import dev.omni.pilot.ui.NamesNeed
 import dev.omni.pilot.ui.PersonDetails
 import dev.omni.pilot.ui.birthDateToIso
-import dev.omni.pilot.ui.checkNames
+import dev.omni.pilot.ui.checkNameParts
+import dev.omni.pilot.ui.joinName
 import dev.omni.pilot.ui.shownName
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -43,16 +46,13 @@ enum class StaffMode { Add, Roles }
  * `move_client`; any edit, going back or a No takes it away again.
  */
 data class StaffWindowState(
-    val nameHe: String = "",
-    val nameEn: String = "",
+    val names: NamePartsDraft = NamePartsDraft(),
+    val nameErrors: Map<NamePart, String> = emptyMap(),
     val phone: String = "",
     val startedOn: String = "",
     val startedOnError: String? = null,
     val selected: List<String> = emptyList(),
     val reason: String = "",
-    val heError: String? = null,
-    val enError: String? = null,
-    val namesMissing: Boolean = false,
     val phoneError: Boolean = false,
     val rolesError: Boolean = false,
     val reasonError: Boolean = false,
@@ -66,7 +66,7 @@ data class StaffWindowState(
     val moveClient: Boolean = false,
 ) {
     /** The name the confirmation shows: the viewer's language, the other one when that is empty. */
-    fun shownName(lang: Lang): String = shownName(nameHe, nameEn, lang)
+    fun shownName(lang: Lang): String = shownName(joinName(names.firstHe, names.lastHe), joinName(names.firstEn, names.lastEn), lang)
 }
 
 private const val REASON_MAX = 500
@@ -176,9 +176,8 @@ class StaffWindowModel(
         write.inputsChanged()
     }
 
-    fun setNameHe(text: String) = edit { it.copy(nameHe = text.take(NAME_MAX), heError = null, namesMissing = false) }
-
-    fun setNameEn(text: String) = edit { it.copy(nameEn = text.take(NAME_MAX), enError = null, namesMissing = false) }
+    /** Types into one name part (cut to 50); the error under that part goes away. */
+    fun setName(part: NamePart, text: String) = edit { it.copy(names = it.names.typed(part, text), nameErrors = it.nameErrors - part) }
 
     fun setPhone(text: String) = edit { it.copy(phone = text, phoneError = false) }
 
@@ -212,15 +211,14 @@ class StaffWindowModel(
     fun next() {
         val s = _state.value
         if (mode == StaffMode.Add) {
-            val names = checkNames(s.nameHe, s.nameEn)
+            val names = checkNameParts(s.names, need = NamesNeed.None)
             val badPhone = normalizePhone(s.phone.trim()) == null
             val badRoles = s.selected.isEmpty()
             val started = checkStartedOn(s.startedOn)
-            val namesOk = names.heError == null && names.enError == null
             _state.update {
-                it.copy(heError = names.heError, enError = names.enError, namesMissing = false, phoneError = badPhone, rolesError = badRoles, startedOnError = started.second)
+                it.copy(nameErrors = NamePart.entries.mapNotNull { p -> names.errorKey(p)?.let { k -> p to k } }.toMap(), phoneError = badPhone, rolesError = badRoles, startedOnError = started.second)
             }
-            if (!namesOk || badPhone || badRoles || started.second != null) return
+            if (!names.ok || badPhone || badRoles || started.second != null) return
         } else {
             val badReason = s.reason.isBlank()
             _state.update { it.copy(reasonError = badReason) }
@@ -261,13 +259,13 @@ class StaffWindowModel(
         return when (mode) {
             StaffMode.Add -> {
                 val phone = normalizePhone(s.phone.trim()) ?: return null
-                val names = checkNames(s.nameHe, s.nameEn)
-                if (names.heError != null || names.enError != null || s.selected.isEmpty()) return null
+                val names = checkNameParts(s.names, need = NamesNeed.None)
+                if (!names.ok || s.selected.isEmpty()) return null
                 val startedOn = checkStartedOn(s.startedOn).first ?: return null
                 StaffWrite.Add(
                     CreateStaffBody(
                         phone_e164 = phone,
-                        roles = sortRoles(s.selected).map { StaffRoleInput.valueOf(it) }, name_he = names.nameHe, name_en = names.nameEn,
+                        roles = sortRoles(s.selected).map { StaffRoleInput.valueOf(it) }, first_name_he = names.he.first, last_name_he = names.he.last, first_name_en = names.en.first, last_name_en = names.en.last,
                         move_client = if (s.moveClient) true else null, started_on = startedOn,
                     ),
                 )

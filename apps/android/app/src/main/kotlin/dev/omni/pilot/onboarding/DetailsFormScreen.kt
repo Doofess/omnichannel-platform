@@ -51,6 +51,7 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.NameFields
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.NameRule
+import dev.omni.pilot.ui.joinName
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.RequiredLabel
 import dev.omni.pilot.ui.Screen
@@ -76,8 +77,8 @@ private val GENDER_CHIPS = listOf(
  * S-08, the first-sign-in details form (D464). From the top: the round photo (optional), the names, gender as four chips, the birth
  * date, the email, and for staff the home address and certificates; then Save. Hebrew copy reads in the form of the chosen gender,
  * the slash form until one is chosen. A field the account confirmed once is shown read-only (D467). While a pick waits for its crop,
- * [CropScreen] covers the form. Android's back is swallowed while a Save is out. Tags: `details-photo`, `details-name-he`,
- * `details-name-en`, `details-gender-<value>`, `details-birth-date`, `details-email`, `details-address` (the block; `-country`, `-city`, `-city-option-<code>`, `-city-none`, `-street`, `-house`), `details-certificates`,
+ * [CropScreen] covers the form. Android's back is swallowed while a Save is out. Tags: `details-photo`, `details-name-first-he`,
+ * `details-name-last-he`, `details-name-first-en`, `details-name-last-en`, `details-gender-<value>`, `details-birth-date`, `details-email`, `details-address` (the block; `-country`, `-city`, `-city-option-<code>`, `-city-none`, `-street`, `-house`), `details-certificates`,
  * `details-save`, `details-error`, `sign-out`.
  */
 @Composable
@@ -121,17 +122,14 @@ private fun ColumnScope.Form(model: DetailsFormModel, state: DetailsState, onSig
 
     PhotoPicker(model, state, idle)
 
-    // Names: Hebrew first, English second. A member needs one of the two, staff both.
+    // Names: the Hebrew first and last name, then the English. A member needs one language, staff both; a locked language shows both its parts read-only.
     val e = state.errors
     NameFields(
         prefix = "details-name",
-        nameHe = state.nameHe,
-        nameEn = state.nameEn,
-        heError = e["name_he"],
-        enError = e["name_en"],
+        draft = state.names,
+        errors = { state.nameErrors[it] },
         missing = "names" in e,
-        onHe = model::setNameHe,
-        onEn = model::setNameEn,
+        onChange = model::setName,
         heEnabled = !state.isLocked("name_he") && !frozen,
         enEnabled = !state.isLocked("name_en") && !frozen,
         // Staff give both names, so "fill in at least one of the two" would mislead them.
@@ -208,11 +206,11 @@ private fun PhotoPicker(model: DetailsFormModel, state: DetailsState, idle: Bool
         RequiredLabel(str(K.CARD_EDIT_PHOTO), required = state.photoRequired && !frozen)
         Box(Modifier.size(112.dp).clip(CircleShape).background(c.border).testTag("details-photo-preview"), contentAlignment = Alignment.Center) {
             val thumb = (slot as? PictureSlot.New)?.thumb
+            val typedName = joinName(state.names.firstHe, state.names.lastHe) ?: joinName(state.names.firstEn, state.names.lastEn)
             when {
                 thumb != null -> Image(thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                 state.preparing -> CircularProgressIndicator(Modifier.size(32.dp), color = c.text)
-                state.nameHe.isNotBlank() || state.nameEn.isNotBlank() ->
-                    Avatar(state.nameHe.ifBlank { state.nameEn }, 112.dp)
+                typedName != null -> Avatar(typedName, 112.dp)
                 else -> Icon(AppIcons.User, contentDescription = null, tint = c.muted, modifier = Modifier.size(56.dp))
             }
         }

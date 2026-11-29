@@ -58,6 +58,7 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.NameFields
+import dev.omni.pilot.ui.joinName
 import dev.omni.pilot.ui.EditButton
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
@@ -455,7 +456,7 @@ fun StaffDialog(model: StaffWindowModel, onDone: () -> Unit, onDismiss: () -> Un
                 }
             } else {
                 if (mode == StaffMode.Add) {
-                    NameFields("staff-name", s.nameHe, s.nameEn, s.heError, s.enError, s.namesMissing, model::setNameHe, model::setNameEn, hint = false)
+                    NameFields("staff-name", s.names, { s.nameErrors[it] }, missing = false, onChange = model::setName, hint = false)
                     OmniPhoneField(
                         value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE),
                         error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("staff-phone"), required = true,
@@ -499,7 +500,7 @@ private fun Summary(model: StaffWindowModel, s: StaffWindowState) {
             val phone = dev.omni.pilot.onboarding.normalizePhone(s.phone.trim())?.let(::formatPhone) ?: s.phone
             Text(str(K.STAFF_CONFIRM_ADD, "name" to s.shownName(LocalStrings.current.lang).ifEmpty { str(K.PERSON_NO_NAME) }, "phone" to phone, "roles" to rolesText(s.selected)), color = c.text)
             Text(
-                str(K.NAMES_CONFIRM, "he" to (s.nameHe.trim().ifEmpty { str(K.NAMES_NONE) }), "en" to (s.nameEn.trim().ifEmpty { str(K.NAMES_NONE) })),
+                str(K.NAMES_CONFIRM, "he" to (joinName(s.names.firstHe, s.names.lastHe) ?: str(K.NAMES_NONE)), "en" to (joinName(s.names.firstEn, s.names.lastEn) ?: str(K.NAMES_NONE))),
                 color = c.text, modifier = Modifier.testTag("staff-names"),
             )
         }

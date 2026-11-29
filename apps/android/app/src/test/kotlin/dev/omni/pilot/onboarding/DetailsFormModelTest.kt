@@ -25,6 +25,9 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.LOCALITIES_JSON
 import dev.omni.pilot.ui.AddressDraft
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.NamePart
+import dev.omni.pilot.ui.NamePartsDraft
+import dev.omni.pilot.ui.splitFullName
 import dev.omni.pilot.upload.PhotoPurpose
 import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.MediaUploader
@@ -71,7 +74,11 @@ class DetailsFormModelTest {
         address: HomeAddress? = null,
         locked: List<String> = emptyList(),
         missing: List<String> = emptyList(),
-    ) = MyDetails(kind, he, en, gender, birth, email, address, missing.map { Missing(it) }, locked.map { Locked(it) })
+    ) = splitFullName(he).let { h ->
+        splitFullName(en).let { e ->
+            MyDetails(kind, he, en, gender, birth, email, address, missing.map { Missing(it) }, locked.map { Locked(it) }, h.first, h.last, e.first, e.last)
+        }
+    }
 
     private fun me(d: MyDetails?, version: Int = 7, staff: Boolean = d?.kind == DetailsKind.staff) = Me(
         account_id = "a1",
@@ -124,23 +131,24 @@ class DetailsFormModelTest {
     private fun putBody(i: Int = 0): JsonObject = Json.parseToJsonElement(h.fake.requestsTo("PUT", "/me/details")[i].body).jsonObject
 
     private fun fillMember(m: DetailsFormModel) {
-        m.setNameHe("דנה כהן")
+        m.setName(NamePart.FirstHe, "דנה")
+        m.setName(NamePart.LastHe, "כהן")
         m.setGender("female")
         m.setBirthDate("12041990")
     }
 
     private fun fillStaff(m: DetailsFormModel) {
         fillMember(m)
-        m.setNameEn("Dana Cohen")
+        m.setName(NamePart.FirstEn, "Dana")
+        m.setName(NamePart.LastEn, "Cohen")
         m.setEmail("dana@example.com")
         m.setAddress(herzl)
     }
 
     @Test fun `prefills from me details`() {
-        val m = model(me(details(he = "דנה", en = "Dana", gender = Gender.female, birth = "1990-04-12", email = "d@example.com")))
+        val m = model(me(details(he = "דנה לוי", en = "Dana Levi", gender = Gender.female, birth = "1990-04-12", email = "d@example.com")))
         val s = m.state.value
-        assertEquals("דנה", s.nameHe)
-        assertEquals("Dana", s.nameEn)
+        assertEquals(NamePartsDraft("דנה", "לוי", "Dana", "Levi"), s.names)
         assertEquals("female", s.gender)
         assertEquals("12/04/1990", s.birthDate)
         assertEquals("d@example.com", s.email)
@@ -163,12 +171,53 @@ class DetailsFormModelTest {
         assertEquals(1, done)
     }
 
-    @Test fun `staff needs all five, the address is optional`() = runBlocking {
+    @Test fun `staff need all four parts, the address is optional`() = runBlocking {
         val m = model(me(details(kind = DetailsKind.staff)))
         m.submit()
-        assertEquals(setOf("name_he", "name_en", "gender", "birth_date", "email"), m.state.value.errors.keys)
-        assertEquals(K.DETAILS_BOTH_NAMES_REQUIRED, m.state.value.errors["name_en"])
+        assertEquals(setOf("gender", "birth_date", "email"), m.state.value.errors.keys)
+        assertEquals(
+            mapOf(
+                NamePart.FirstHe to K.NAMES_FIRST_MISSING, NamePart.LastHe to K.NAMES_LAST_MISSING,
+                NamePart.FirstEn to K.NAMES_FIRST_MISSING, NamePart.LastEn to K.NAMES_LAST_MISSING,
+            ),
+            m.state.value.nameErrors,
+        )
         assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+    }
+
+    @Test fun `a member with a first name alone is asked for the last name`() = runBlocking {
+        val m = model(me(details()))
+        m.setName(NamePart.FirstHe, "דנה")
+        m.setGender("female")
+        m.setBirthDate("12041990")
+        m.submit()
+        assertEquals(mapOf(NamePart.LastHe to K.NAMES_LAST_MISSING), m.state.value.nameErrors)
+        assertFalse("a started language is not the no-language line", "names" in m.state.value.errors)
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+        m.setName(NamePart.LastHe, "כהן")
+        assertTrue("typing clears that part's line", m.state.value.nameErrors.isEmpty())
+    }
+
+    @Test fun `a prefilled one-word name asks for its last name on a first form`() = runBlocking {
+        val m = model(me(details(he = "דנה", gender = Gender.female, birth = "1990-04-12")))
+        assertEquals(NamePartsDraft("דנה", "", "", ""), m.state.value.names)
+        m.submit()
+        assertEquals(mapOf(NamePart.LastHe to K.NAMES_LAST_MISSING), m.state.value.nameErrors)
+        assertTrue(h.fake.requestsTo("PUT", "/me/details").isEmpty())
+    }
+
+    @Test fun `a part typed in the wrong script shows the letters error under that part`() = runBlocking {
+        val m = model(me(details()))
+        fillMember(m)
+        m.setName(NamePart.LastHe, "Cohen")
+        m.submit()
+        assertEquals(mapOf(NamePart.LastHe to K.NAMES_HE_LETTERS), m.state.value.nameErrors)
+    }
+
+    @Test fun `a part is cut to fifty characters`() {
+        val m = model(me(details()))
+        m.setName(NamePart.LastEn, "A".repeat(80))
+        assertEquals(50, m.state.value.names.lastEn.length)
     }
 
     @Test fun `future birth date shows details birthDateInvalid`() = runBlocking {
@@ -216,8 +265,11 @@ class DetailsFormModelTest {
         fillMember(m)
         m.submit()
         val b = putBody()
-        assertEquals(JsonPrimitive("דנה כהן"), b["name_he"])
-        assertEquals(JsonNull, b["name_en"])
+        assertEquals(JsonPrimitive("דנה"), b["first_name_he"])
+        assertEquals(JsonPrimitive("כהן"), b["last_name_he"])
+        assertEquals(JsonNull, b["first_name_en"])
+        assertEquals(JsonNull, b["last_name_en"])
+        assertFalse("the full names are never sent", "name_he" in b || "name_en" in b || "display_name" in b)
         assertEquals(JsonNull, b["email"])
         assertEquals(JsonNull, b["home_address"])
         assertEquals(JsonPrimitive("female"), b["gender"])
@@ -501,26 +553,30 @@ class DetailsFormModelTest {
     }
 
     @Test fun `locked fields are read-only and sent back as received`() = runBlocking {
-        // A stored legacy name with a trailing space: it must come back byte for byte, or the server answers 403.
-        val stored = details(he = "דנה כהן ", en = "Dana", gender = Gender.female, birth = "1990-04-12", email = null, locked = listOf("name_he", "name_en", "gender", "birth_date"))
+        // The held parts, one of them a two-word first name, come back exactly as the server has them, or it answers 403.
+        val stored = details(he = "אנה מריה כהן", en = "Dana Levi", gender = Gender.female, birth = "1990-04-12", email = null, locked = listOf("name_he", "name_en", "gender", "birth_date"))
+            .copy(first_name_he = "אנה מריה", last_name_he = "כהן")
         h.fake.on("PUT", "/me/details", Answer.ok(resultJson(stored.copy(email = "dana@example.com"))))
         val m = model(me(stored))
         assertEquals(setOf("name_he", "name_en", "gender", "birth_date"), m.state.value.locked)
-        m.setNameHe("אחר")
-        m.setNameEn("Other")
+        m.setName(NamePart.FirstHe, "אחר")
+        m.setName(NamePart.LastHe, "אחר")
+        m.setName(NamePart.FirstEn, "Other")
+        m.setName(NamePart.LastEn, "Other")
         m.setGender("male")
         m.setBirthDate("01012000")
         val s = m.state.value
-        assertEquals("דנה כהן ", s.nameHe)
-        assertEquals("Dana", s.nameEn)
+        assertEquals(NamePartsDraft("אנה מריה", "כהן", "Dana", "Levi"), s.names)
         assertEquals("female", s.gender)
         assertEquals("12/04/1990", s.birthDate)
         // Email is never locked.
         m.setEmail("dana@example.com")
         m.submit()
         val b = putBody()
-        assertEquals(JsonPrimitive("דנה כהן "), b["name_he"])
-        assertEquals(JsonPrimitive("Dana"), b["name_en"])
+        assertEquals(JsonPrimitive("אנה מריה"), b["first_name_he"])
+        assertEquals(JsonPrimitive("כהן"), b["last_name_he"])
+        assertEquals(JsonPrimitive("Dana"), b["first_name_en"])
+        assertEquals(JsonPrimitive("Levi"), b["last_name_en"])
         assertEquals(JsonPrimitive("female"), b["gender"])
         assertEquals(JsonPrimitive("1990-04-12"), b["birth_date"])
         assertEquals(JsonPrimitive("dana@example.com"), b["email"])
@@ -540,10 +596,10 @@ class DetailsFormModelTest {
     @Test fun `a first form locks nothing`() {
         val m = model(me(details(he = "דנה", gender = Gender.female, birth = "1990-04-12")))
         assertTrue(m.state.value.locked.isEmpty())
-        m.setNameHe("דנה כהן")
+        m.setName(NamePart.LastHe, "כהן")
         m.setGender("male")
         m.setBirthDate("01011991")
-        assertEquals("דנה כהן", m.state.value.nameHe)
+        assertEquals(NamePartsDraft("דנה", "כהן", "", ""), m.state.value.names)
         assertEquals("male", m.state.value.gender)
         assertEquals("01/01/1991", m.state.value.birthDate)
         assertFalse(m.state.value.isLocked("name_he"))
@@ -566,14 +622,16 @@ class DetailsFormModelTest {
             ),
         )
         val m = model(me(first, version = 7))
-        m.setNameHe("אחרת")
+        m.setName(NamePart.FirstHe, "אחרת")
+        m.setName(NamePart.LastHe, "כהן")
         m.setGender("male")
         m.setBirthDate("01012000")
         m.submit()
         assertEquals(2, h.fake.requestsTo("PUT", "/me/details").size)
         assertEquals(JsonPrimitive(7), putBody(0)["expected_version"])
         assertEquals(JsonPrimitive(9), putBody(1)["expected_version"])
-        assertEquals(JsonPrimitive("דנה"), putBody(1)["name_he"])
+        assertEquals(JsonPrimitive("דנה"), putBody(1)["first_name_he"])
+        assertEquals(JsonNull, putBody(1)["last_name_he"])
         assertEquals(JsonPrimitive("female"), putBody(1)["gender"])
         assertEquals(JsonPrimitive("1990-04-12"), putBody(1)["birth_date"])
         assertEquals(1, done)
@@ -699,12 +757,12 @@ class DetailsFormModelTest {
         h.fake.on("GET", "/me", Answer.ok(meJson(required = true, details = lockedDetailsJson)))
         val m = model(me(details(), version = 7))
         fillMember(m)
-        m.setNameHe("אחרת")
+        m.setName(NamePart.FirstHe, "אחרת")
         m.submit()
         assertEquals(0, done)
         assertEquals("FORBIDDEN", m.state.value.error)
         assertEquals(setOf("name_he", "gender", "birth_date"), m.state.value.locked)
-        assertEquals("דנה", m.state.value.nameHe)
+        assertEquals(NamePartsDraft("דנה", "", "", ""), m.state.value.names)
         assertFalse(m.state.value.done)
     }
 
@@ -712,14 +770,15 @@ class DetailsFormModelTest {
         h.fake.on("PUT", "/me/details", Answer.problem(409, "VERSION_CONFLICT", "\"current_version\":9"))
         h.fake.on("GET", "/me", Answer.ok(meJson(required = true, details = lockedDetailsJson)))
         val m = model(me(details(), version = 7))
-        m.setNameHe("אחרת")
+        m.setName(NamePart.FirstHe, "אחרת")
+        m.setName(NamePart.LastHe, "כהן")
         m.setGender("male")
         m.setBirthDate("01012000")
         m.submit()
         // The retry meets the conflict again: the form now holds the server's fields, read-only, and shows the error.
         assertEquals(2, h.fake.requestsTo("PUT", "/me/details").size)
         assertEquals(setOf("name_he", "gender", "birth_date"), m.state.value.locked)
-        assertEquals("דנה", m.state.value.nameHe)
+        assertEquals(NamePartsDraft("דנה", "", "", ""), m.state.value.names)
         assertEquals("female", m.state.value.gender)
         assertEquals("12/04/1990", m.state.value.birthDate)
         assertEquals("VERSION_CONFLICT", m.state.value.error)
@@ -742,7 +801,8 @@ class DetailsFormModelTest {
     private fun staffModel(stored: HomeAddress? = null): DetailsFormModel {
         val m = model(me(details(kind = DetailsKind.staff, address = stored)))
         fillMember(m)
-        m.setNameEn("Dana Cohen")
+        m.setName(NamePart.FirstEn, "Dana")
+        m.setName(NamePart.LastEn, "Cohen")
         m.setEmail("dana@example.com")
         return m
     }
@@ -909,8 +969,7 @@ class DetailsFormModelTest {
         val draft = first.draft()
         val again = modelFrom(me(details(kind = DetailsKind.staff)), draft)
         val s = again.state.value
-        assertEquals("דנה כהן", s.nameHe)
-        assertEquals("Dana Cohen", s.nameEn)
+        assertEquals(NamePartsDraft("דנה", "כהן", "Dana", "Cohen"), s.names)
         assertEquals("female", s.gender)
         assertEquals("12/04/1990", s.birthDate)
         assertEquals("dana@example.com", s.email)
@@ -919,13 +978,12 @@ class DetailsFormModelTest {
 
     @Test fun `a locked field keeps the server value over the draft`() {
         val served = me(details(he = "דנה", gender = Gender.female, birth = "1990-04-12", locked = listOf("name_he", "gender", "birth_date")))
-        val d = DetailsDraft(accountId = "a1", base = detailsBase(served), nameHe = "אחר", nameEn = "Other", gender = "male", birthDate = "01/01/2000", email = "x@example.com")
+        val d = DetailsDraft(accountId = "a1", base = detailsBase(served), firstHe = "אחר", lastHe = "אחר", firstEn = "Other", lastEn = "Other", gender = "male", birthDate = "01/01/2000", email = "x@example.com")
         val m = modelFrom(served, d)
         val s = m.state.value
-        assertEquals("דנה", s.nameHe)
+        assertEquals("the locked Hebrew language keeps the server's parts", NamePartsDraft("דנה", "", "Other", "Other"), s.names)
         assertEquals("female", s.gender)
         assertEquals("12/04/1990", s.birthDate)
-        assertEquals("Other", s.nameEn)
         assertEquals("x@example.com", s.email)
     }
 
@@ -937,8 +995,7 @@ class DetailsFormModelTest {
         assertEquals("a1", draft.accountId)
         val other = me(details(kind = DetailsKind.staff)).copy(account_id = "a2")
         val s = modelFrom(other, draft).state.value
-        assertEquals("", s.nameHe)
-        assertEquals("", s.nameEn)
+        assertEquals(NamePartsDraft(), s.names)
         assertEquals(null, s.gender)
         assertEquals("", s.birthDate)
         assertEquals("", s.email)
@@ -950,8 +1007,7 @@ class DetailsFormModelTest {
         fillStaff(first)
         val changed = me(details(kind = DetailsKind.staff, email = "new@example.com"))
         val s = modelFrom(changed, first.draft()).state.value
-        assertEquals("", s.nameHe)
-        assertEquals("", s.nameEn)
+        assertEquals(NamePartsDraft(), s.names)
         assertEquals(null, s.gender)
         assertEquals("", s.birthDate)
         assertEquals("new@example.com", s.email)
@@ -962,7 +1018,7 @@ class DetailsFormModelTest {
         val first = model(me(details(kind = DetailsKind.staff), version = 7))
         fillStaff(first)
         val s = modelFrom(me(details(kind = DetailsKind.staff), version = 8), first.draft()).state.value
-        assertEquals("", s.nameHe)
+        assertEquals(NamePartsDraft(), s.names)
         assertEquals("", s.email)
     }
 
@@ -970,7 +1026,7 @@ class DetailsFormModelTest {
         val first = model(me(details(kind = DetailsKind.staff, email = "old@example.com")))
         fillStaff(first)
         val s = modelFrom(me(details(kind = DetailsKind.staff, email = "old@example.com")), first.draft()).state.value
-        assertEquals("דנה כהן", s.nameHe)
+        assertEquals(NamePartsDraft("דנה", "כהן", "Dana", "Cohen"), s.names)
         assertEquals("dana@example.com", s.email)
     }
 
@@ -980,21 +1036,21 @@ class DetailsFormModelTest {
     }
 
     @Test fun `a saved draft without a base is not restored`() {
-        val d = DetailsDraft(accountId = "a1", base = 123, nameHe = "דנה")
+        val d = DetailsDraft(accountId = "a1", base = 123, firstHe = "דנה")
         val saved = with(DetailsDraft.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) } as Map<*, *>
         assertNull(DetailsDraft.Saver.restore(saved.filterKeys { it != "base" }))
         assertEquals(d, DetailsDraft.Saver.restore(saved))
     }
 
     @Test fun `the draft survives the saver`() {
-        val d = DetailsDraft(accountId = "a1", base = 123, nameHe = "דנה", gender = null, birthDate = "12/04/1990", email = "d@example.com", cityCode = 3000, cityText = "ירושלים", street = "הרצל", houseNumber = "12א")
+        val d = DetailsDraft(accountId = "a1", base = 123, firstHe = "דנה", lastHe = "כהן", gender = null, birthDate = "12/04/1990", email = "d@example.com", cityCode = 3000, cityText = "ירושלים", street = "הרצל", houseNumber = "12א")
         val saved = with(DetailsDraft.Saver) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }
         assertEquals(d, DetailsDraft.Saver.restore(saved!!))
     }
 
     // What process death does to the saved value: it is written to a Parcel and read back by another class loader's rules.
     @Test fun `the saved draft comes back from a Parcel`() {
-        val d = DetailsDraft(accountId = "a1", base = 123, nameHe = "דנה", nameEn = "Dana", gender = "female", birthDate = "12/04/1990", email = "d@example.com", cityCode = 3000, cityText = "ירושלים", street = "הרצל", houseNumber = "12א")
+        val d = DetailsDraft(accountId = "a1", base = 123, firstHe = "דנה", lastHe = "כהן", firstEn = "Dana", lastEn = "Levi", gender = "female", birthDate = "12/04/1990", email = "d@example.com", cityCode = 3000, cityText = "ירושלים", street = "הרצל", houseNumber = "12א")
         val saved = with(DetailsDraft.Optional) { androidx.compose.runtime.saveable.SaverScope { true }.save(d) }
         val parcel = android.os.Parcel.obtain()
         try {
