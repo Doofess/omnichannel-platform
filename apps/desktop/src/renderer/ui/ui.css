@@ -361,6 +361,16 @@ html:has(dialog:modal) {
   margin-block-start: calc((1lh - 1.2em) / 2);
 }
 
+/* The company's round badge (ChainLogo): square, never stretched; the file is transparent outside the circle. */
+.chain-logo {
+  flex: none;
+  display: block;
+  inline-size: 40px;
+  block-size: 40px;
+  object-fit: contain;
+  user-select: none;
+}
+
 /* A switch (the phone's SwitchRow): the label at the start, the track at the end. Off is a surface track with a border and a
    text-coloured thumb; on is the accent track with an on-accent thumb, the thumb moving to the end side, so it mirrors in
    Hebrew. Yellow is only ever the track fill, never text (D143). */
