@@ -19,6 +19,7 @@ import { isFailure } from '../auth/support';
 import { AccountPage } from '../account/AccountPage';
 import { readThemePreference } from '../account/themePreference';
 import { DeskPage } from '../desk/DeskPage';
+import { greetingName } from '../desk/greeting';
 import { CalendarPage } from '../calendar/CalendarPage';
 import { BranchPage } from '../branch/BranchPage';
 import { MembersPage } from '../members/MembersPage';
@@ -169,6 +170,8 @@ function AppSections({
 
   const here = me.branches.find((b) => b.branch_id === branchId);
   const displayName = here?.staff_display_name ?? null;
+  // The Home greeting uses the saved first name (Q1, D542); Settings keeps the full display name.
+  const greeting = greetingName(here);
   // The Settings row names the branch in the screen language, falling back to the other one.
   const branchName = (lang === 'he' ? (here?.branch_name_he ?? here?.branch_name_en) : (here?.branch_name_en ?? here?.branch_name_he)) ?? null;
   let page: ReactNode = null;
@@ -178,7 +181,7 @@ function AppSections({
         branchId={branchId}
         role={role}
         staff={staff}
-        displayName={displayName}
+        displayName={greeting}
         ownStaffId={ownStaffId}
         onOpenAppointment={openAppointment}
         onOpenTour={openTour}

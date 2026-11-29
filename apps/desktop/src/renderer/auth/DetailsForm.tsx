@@ -1,6 +1,6 @@
 import type { ActingRole } from '@omni/api-client';
 import type { Me, MyDetailsBody, StaffCard } from '@omni/api-contract';
-import { checkNames, todayLocal } from '@omni/client-core';
+import { checkNameParts, inputOf, todayLocal, type NamePartsCheck, type NamePartsInput, type PartKey } from '@omni/client-core';
 import {
   GENDERS,
   formForGender,
@@ -10,7 +10,6 @@ import {
   type LockedField,
 } from '@omni/client-core/details';
 import { defaultRole, rolesAt } from '@omni/client-core/roles';
-import { NAME_MAX } from '@omni/api-contract';
 import { PROFILE_LIMITS } from '@omni/booking-domain/profile';
 import { formFor, t as translate, type StringKey } from '@omni/strings';
 import { useQueryClient } from '@tanstack/react-query';
@@ -26,6 +25,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { FileDrop } from '../ui/FileDrop';
 import { HomeAddressFields } from '../ui/HomeAddressFields';
+import { NameFields } from '../ui/NameFields';
 import { RequiredMark } from '../ui/RequiredMark';
 import { TextField } from '../ui/TextField';
 import { useMediaFailureText, useUpload } from '../ui/useUpload';
@@ -40,7 +40,7 @@ const GENDER_KEY: Record<Gender, StringKey> = {
   prefer_not_to_say: 'gender.preferNotToSay',
 };
 
-type Errors = Partial<Record<'names' | 'name_he' | 'name_en' | 'gender' | 'birth_date' | 'email' | 'photo', StringKey>>;
+type Errors = Partial<Record<'gender' | 'birth_date' | 'email' | 'photo', StringKey>>;
 type Phase = 'form' | 'photo-failed';
 
 /**
@@ -64,8 +64,8 @@ export function DetailsForm({ me, branchId }: { me: Me; branchId: string }) {
   const lockedIn = (d: Me['details']) => (d?.locked ?? []) as readonly string[];
   const isLocked = (f: LockedField) => lockedIn(details).includes(f);
 
-  const [nameHe, setNameHe] = useState(details?.name_he ?? '');
-  const [nameEn, setNameEn] = useState(details?.name_en ?? '');
+  const [names, setNames] = useState<NamePartsInput>(() => inputOf(details));
+  const [namesShown, setNamesShown] = useState<NamePartsCheck | null>(null);
   const [gender, setGender] = useState<Gender | null>(details?.gender ?? null);
   const [birth, setBirth] = useState(details?.birth_date ?? '');
   // A half-typed date reads '' but is not an empty field: it says the date is not valid, not that it is required.
@@ -113,20 +113,35 @@ export function DetailsForm({ me, branchId }: { me: Me; branchId: string }) {
   };
 
   /** The fields' errors; a locked field is never checked, the held value goes back as it came. */
-  function validate(d: Me['details']): { errors: Errors; address: AddressDraft; addressErrors: AddressErrors; body: Omit<MyDetailsBody, 'expected_version'> | null } {
+  function validate(d: Me['details']): {
+    errors: Errors;
+    names: NamePartsCheck;
+    address: AddressDraft;
+    addressErrors: AddressErrors;
+    body: Omit<MyDetailsBody, 'expected_version'> | null;
+  } {
     const isLocked = (f: LockedField) => lockedIn(d).includes(f);
     const found: Errors = {};
     const today = todayLocal().toString();
-    // No stored names to compare with: the server checks every name of a form that is not locked, the prefilled one too.
-    const names = checkNames({ he: nameHe, en: nameEn });
-    if (!isLocked('name_he')) {
-      if (names.name_he === null) found.names = 'details.bothNamesRequired';
-      else if (names.heError) found.name_he = names.heError;
-    }
-    if (!isLocked('name_en')) {
-      if (names.name_en === null) found.names = 'details.bothNamesRequired';
-      else if (names.enError) found.name_en = names.enError;
-    }
+    // Staff need both languages, each a first and a last name (D464, D542). A language the form holds (D467) is held as a whole: its
+    // stored parts stand in for the typed ones, so it is never checked and goes back as received. A language that is not held is
+    // compared with nothing: the server checks every name of a form that is not locked, the prefilled one too.
+    const held = inputOf(d);
+    const heHeld = isLocked('name_he');
+    const enHeld = isLocked('name_en');
+    const typed: NamePartsInput = {
+      firstHe: heHeld ? held.firstHe : names.firstHe,
+      lastHe: heHeld ? held.lastHe : names.lastHe,
+      firstEn: enHeld ? held.firstEn : names.firstEn,
+      lastEn: enHeld ? held.lastEn : names.lastEn,
+    };
+    const storedHeld = {
+      first_name_he: heHeld ? d?.first_name_he : null,
+      last_name_he: heHeld ? d?.last_name_he : null,
+      first_name_en: enHeld ? d?.first_name_en : null,
+      last_name_en: enHeld ? d?.last_name_en : null,
+    };
+    const checkedNames = checkNameParts(typed, storedHeld, 'both');
     if (!isLocked('gender') && gender === null) found.gender = 'details.required';
     if (!isLocked('birth_date')) {
       if (birthPartial) found.birth_date = 'details.birthDateInvalid';
@@ -139,13 +154,15 @@ export function DetailsForm({ me, branchId }: { me: Me; branchId: string }) {
     // Text typed in the city field and not picked is resolved when it names one city exactly; the address is optional (D507).
     const resolved = withExactCity(address, list.localities);
     const addressFound = addressErrors(resolved, d?.home_address);
-    const none = { errors: found, address: resolved, addressErrors: addressFound };
-    if (Object.keys(found).length > 0 || Object.keys(addressFound).length > 0 || gender === null) return { ...none, body: null };
+    const none = { errors: found, names: checkedNames, address: resolved, addressErrors: addressFound };
+    if (!checkedNames.ok || Object.keys(found).length > 0 || Object.keys(addressFound).length > 0 || gender === null) return { ...none, body: null };
     return {
       ...none,
       body: {
-        name_he: isLocked('name_he') ? (d?.name_he ?? null) : names.name_he,
-        name_en: isLocked('name_en') ? (d?.name_en ?? null) : names.name_en,
+        first_name_he: checkedNames.first_name_he,
+        last_name_he: checkedNames.last_name_he,
+        first_name_en: checkedNames.first_name_en,
+        last_name_en: checkedNames.last_name_en,
         gender: isLocked('gender') ? (d?.gender ?? gender) : gender,
         birth_date: isLocked('birth_date') ? (d?.birth_date ?? birth) : birth,
         email: email.trim(),
@@ -191,8 +208,10 @@ export function DetailsForm({ me, branchId }: { me: Me; branchId: string }) {
     const held = lockedIn(fresh);
     setPhotoRequired((was) => was && fresh?.missing.includes('photo') === true);
     if (!fresh) return;
-    if (held.includes('name_he')) setNameHe(fresh.name_he ?? '');
-    if (held.includes('name_en')) setNameEn(fresh.name_en ?? '');
+    // A language that is now held shows its stored parts, both of them; what else was typed stays.
+    const stored = inputOf(fresh);
+    if (held.includes('name_he')) setNames((cur) => ({ ...cur, firstHe: stored.firstHe, lastHe: stored.lastHe }));
+    if (held.includes('name_en')) setNames((cur) => ({ ...cur, firstEn: stored.firstEn, lastEn: stored.lastEn }));
     if (held.includes('gender')) setGender(fresh.gender ?? null);
     if (held.includes('birth_date')) {
       setBirth(fresh.birth_date ?? '');
@@ -206,6 +225,7 @@ export function DetailsForm({ me, branchId }: { me: Me; branchId: string }) {
       let current = details;
       let checked = validate(current);
       setErrors(checked.errors);
+      setNamesShown(checked.names);
       setAddressErrs(checked.addressErrors);
       setAddress(checked.address);
       if (!checked.body) return;
@@ -239,6 +259,7 @@ export function DetailsForm({ me, branchId }: { me: Me; branchId: string }) {
               current = fresh.data.details;
               checked = validate(current);
               setErrors(checked.errors);
+              setNamesShown(checked.names);
               setAddressErrs(checked.addressErrors);
               setAddress(checked.address);
               if (!checked.body) return;
@@ -303,37 +324,15 @@ export function DetailsForm({ me, branchId }: { me: Me; branchId: string }) {
           ) : null}
         </div>
 
-        <div className="dt-grid">
-          <TextField
-            label={tf('names.he')}
-            required
-            data-testid="details-name-he"
-            dir="rtl"
-            autoComplete="off"
-            maxLength={NAME_MAX}
-            value={nameHe}
-            disabled={isLocked('name_he')}
-            onChange={(e) => setNameHe(e.target.value)}
-            {...(errors.name_he ? { error: tf(errors.name_he) } : {})}
-          />
-          <TextField
-            label={tf('names.en')}
-            required
-            data-testid="details-name-en"
-            dir="ltr"
-            autoComplete="off"
-            maxLength={NAME_MAX}
-            value={nameEn}
-            disabled={isLocked('name_en')}
-            onChange={(e) => setNameEn(e.target.value)}
-            {...(errors.name_en ? { error: tf(errors.name_en) } : {})}
-          />
-        </div>
-        {errors.names ? (
-          <p className="field-error" role="alert">
-            {tf(errors.names)}
-          </p>
-        ) : null}
+        <NameFields
+          testIdPrefix="details-name"
+          value={names}
+          onChange={(k: PartKey, v: string) => (setNames((cur) => ({ ...cur, [k]: v })), setNamesShown(null))}
+          shown={namesShown}
+          hint={false}
+          rule="both"
+          locked={{ he: isLocked('name_he'), en: isLocked('name_en') }}
+        />
 
         <div className="dt-field" role="group" aria-labelledby="dt-gender-label">
           <span id="dt-gender-label" className="field-label">

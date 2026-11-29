@@ -374,7 +374,8 @@ async function openAdd(host: HTMLElement) {
   return dialog(host);
 }
 async function fillAdd(w: HTMLElement, phone = '050-123 4567', started: string | null = '2024-03-05') {
-  await typeText(field(w, 'Full name in English'), '  New Person ');
+  await typeText(field(w, 'First name in English'), '  New ');
+  await typeText(field(w, 'Last name in English'), ' Person ');
   await typeText(field(w, 'Phone'), phone);
   if (started !== null) await typeText(field(w, 'Start date'), started);
 }
@@ -395,8 +396,7 @@ describe('add', () => {
     const w = await openAdd(host);
     expectStarred(field(w, 'Phone'));
     expect(must(w.querySelector('.st-choice .appt-lead'), 'role heading').querySelector('.field-required')).not.toBeNull();
-    expectNotStarred(field(w, 'Full name in English'));
-    expectNotStarred(field(w, 'Full name in Hebrew'));
+    for (const label of ['First name in English', 'Last name in English', 'First name in Hebrew', 'Last name in Hebrew']) expectNotStarred(field(w, label));
   });
 
   it('refuses a bad phone and no role, with no request', async () => {
@@ -431,7 +431,7 @@ describe('add', () => {
     expect(calls(call, 'createStaff')[0]!.slice(0, 3)).toEqual([
       'createStaff',
       'b1',
-      { name_en: 'New Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['consultant', 'trainer'] },
+      { first_name_en: 'New', last_name_en: 'Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['consultant', 'trainer'] },
     ]);
     await vi.waitFor(() => expect(host.textContent).toContain('Staff member added'));
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
@@ -492,11 +492,26 @@ describe('add', () => {
     expect(w.textContent).not.toContain('Start date');
   });
 
+  it('a first name alone in the add form shows the last-name error and sends nothing', async () => {
+    const { host, call } = mount('manager');
+    await ready(host);
+    const w = await openAdd(host);
+    await typeText(field(w, 'First name in Hebrew'), 'אדם');
+    await typeText(field(w, 'Phone'), '050-123 4567');
+    await typeText(field(w, 'Start date'), '2024-03-05');
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    expect(field(w, 'Last name in Hebrew').closest('.field')!.textContent).toContain('Enter a last name.');
+    expect(buttonByText(w, 'Confirm')).toBeNull();
+    expect(calls(call, 'createStaff')).toHaveLength(0);
+  });
+
   it('the add form has no names hint (names are optional)', async () => {
     const { host } = mount('manager');
     await ready(host);
     const w = await openAdd(host);
     expect(w.textContent).not.toContain('Fill in at least one of the two.');
+    expect(w.textContent).not.toContain('Fill in a first and last name in at least one language.');
   });
 
   it('a nameless add confirms with the fallback, not an empty name', async () => {
@@ -510,17 +525,18 @@ describe('add', () => {
     expect(w.textContent).toContain('No name yet (');
   });
 
-  it('add sends both names', async () => {
+  it('add sends the four parts', async () => {
     const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
     await ready(host);
     const w = await openAdd(host);
     await fillAdd(w);
-    await typeText(field(w, 'Full name in Hebrew'), ' אדם חדש ');
+    await typeText(field(w, 'First name in Hebrew'), ' אדם ');
+    await typeText(field(w, 'Last name in Hebrew'), ' חדש ');
     await click(chip(w, 'trainer'));
     await press(w, 'Continue');
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
-    expect(calls(call, 'createStaff')[0]![2]).toEqual({ name_he: 'אדם חדש', name_en: 'New Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['trainer'] });
+    expect(calls(call, 'createStaff')[0]![2]).toEqual({ first_name_he: 'אדם', last_name_he: 'חדש', first_name_en: 'New', last_name_en: 'Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['trainer'] });
   });
 
   it('has no form-of-address choice and sends no form_of_address (D464)', async () => {
@@ -545,7 +561,7 @@ describe('add', () => {
     await press(w, 'Continue');
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(w.textContent).toContain('This number already belongs to another staff member.'));
-    expect(field(w, 'Full name in English').value).toBe('  New Person ');
+    expect(field(w, 'First name in English').value).toBe('  New ');
     expect(buttonByText(w, 'Continue')).not.toBeNull();
   });
 
@@ -558,7 +574,7 @@ describe('add', () => {
     await press(w, 'Continue');
     await press(w, 'Confirm');
     await vi.waitFor(() => expect(w.textContent).toContain("This number belongs to a client. A number can be a client's or a staff member's, not both."));
-    expect(field(w, 'Full name in English').value).toBe('  New Person ');
+    expect(field(w, 'First name in English').value).toBe('  New ');
     expect(buttonByText(w, 'Continue')).not.toBeNull();
   });
 
@@ -790,7 +806,7 @@ describe('moving a client to staff (D500)', () => {
     expect(calls(call, 'createStaff')[0]![2]).not.toHaveProperty('move_client');
     await press(m, 'Move to staff');
     await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(2));
-    expect(calls(call, 'createStaff')[1]![2]).toEqual({ name_en: 'New Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['trainer'], move_client: true });
+    expect(calls(call, 'createStaff')[1]![2]).toEqual({ first_name_en: 'New', last_name_en: 'Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['trainer'], move_client: true });
     expect(idemKey(calls(call, 'createStaff')[1]!)).not.toBe(idemKey(calls(call, 'createStaff')[0]!));
     await vi.waitFor(() => expect(host.textContent).toContain('Staff member added'));
     await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
@@ -817,7 +833,7 @@ describe('moving a client to staff (D500)', () => {
     await vi.waitFor(() => expect(dialog(host).textContent).toContain(moveTitle));
     await press(dialog(host), 'Move to staff');
     await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(3));
-    expect(calls(call, 'createStaff')[2]![2]).toEqual({ name_en: 'New Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['trainer'], move_client: true });
+    expect(calls(call, 'createStaff')[2]![2]).toEqual({ first_name_en: 'New', last_name_en: 'Person', phone_e164: '+972501234567', started_on: '2024-03-05', roles: ['trainer'], move_client: true });
     expect(idemKey(calls(call, 'createStaff')[2]!)).toBe(idemKey(calls(call, 'createStaff')[1]!));
     await vi.waitFor(() => expect(host.textContent).toContain('Staff member added'));
   });
@@ -834,7 +850,7 @@ describe('moving a client to staff (D500)', () => {
     await press(dialog(host), 'Cancel');
     const back = dialog(host);
     expect(back.textContent).not.toContain(moveTitle);
-    expect(field(back, 'Full name in English').value).toBe('  New Person ');
+    expect(field(back, 'First name in English').value).toBe('  New ');
     expect(field(back, 'Phone').value).toBe('050-123-4567');
     expect(chip(back, 'trainer').getAttribute('aria-pressed')).toBe('true');
     expect(calls(call, 'createStaff')).toHaveLength(1);

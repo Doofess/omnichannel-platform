@@ -1,5 +1,5 @@
 import type { StringKey } from '@omni/strings';
-import { checkNames, formatPhone, shownName, todayLocal, type NameCheck } from '@omni/client-core';
+import { checkNameParts, formatPhone, joinName, shownName, todayLocal, type NamePartsCheck, type NamePartsInput, type PartKey } from '@omni/client-core';
 import { useRef, useState } from 'react';
 import { START_DATE_MIN, isStartDate, latestStartDate, type CreateStaffBody, type StaffRolesBody, type StaffRow } from '@omni/api-contract';
 import { grantableRoles, roleDiff, sortRoles } from '@omni/client-core/staff';
@@ -53,8 +53,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const { t, tAbout, lang } = useLocale();
   const failureText = useFailureText();
   const [step, setStep] = useState<'form' | 'confirm'>('form');
-  const [nameHe, setNameHe] = useState('');
-  const [nameEn, setNameEn] = useState('');
+  const [nameParts, setNameParts] = useState<NamePartsInput>({ firstHe: '', lastHe: '', firstEn: '', lastEn: '' });
   const [phone, setPhone] = useState('');
   const [reason, setReason] = useState('');
   const [startedOn, setStartedOn] = useState('');
@@ -62,7 +61,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const [startPartial, setStartPartial] = useState(false);
   const [cur, setCur] = useState<StaffRow | null>(row ?? null);
   const [selected, setSelected] = useState<string[]>(() => (mode === 'roles' ? sortRoles(row?.roles ?? []) : []));
-  const [nameShown, setNameShown] = useState<NameCheck | null>(null);
+  const [nameShown, setNameShown] = useState<NamePartsCheck | null>(null);
   const [phoneError, setPhoneError] = useState(false);
   const [startError, setStartError] = useState<StringKey | null>(null);
   const [rolesError, setRolesError] = useState(false);
@@ -81,7 +80,10 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const locked = mode === 'roles' ? held.filter((r) => !grantable.includes(r)) : [];
   const shown = sortRoles(mode === 'roles' ? [...new Set([...grantable, ...held])] : grantable);
   const e164 = normalizePhone(phone.trim());
-  const names = checkNames({ he: nameHe, en: nameEn });
+  // D466: a name is optional, but a language that has any part needs both (D542): need 'none'.
+  const names = checkNameParts(nameParts, undefined, 'none');
+  const fullHe = joinName(names.first_name_he, names.last_name_he);
+  const fullEn = joinName(names.first_name_en, names.last_name_en);
   const trimmedReason = reason.trim();
   const diff = roleDiff(held, selected);
   const unchanged = mode === 'roles' && diff.add.length + diff.remove.length === 0;
@@ -120,15 +122,15 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
 
   const next = () => {
     if (mode === 'add') {
-      // D466: a staff member is added with the phone and the roles; a name is optional, and one that is typed keeps its letter rule.
-      const badName = names.heError !== null || names.enError !== null;
+      // D466: a staff member is added with the phone and the roles; a name is optional, and one that is typed needs both parts in their letters.
+      const badName = !names.ok;
       const badPhone = e164 === null;
       const badRoles = selected.length === 0;
       // D510: the start date is required; it is checked with the shared rule in Asia/Jerusalem.
       const start = startedOn.trim();
       const startBad: StringKey | null = startPartial ? 'staff.startedOnInvalid' : start === '' ? 'staff.startedOnMissing' : isStartDate(start, todayLocal().toString()) ? null : 'staff.startedOnInvalid';
       setStartError(startBad);
-      setNameShown({ ...names, missing: false });
+      setNameShown(names);
       setPhoneError(badPhone);
       setRolesError(badRoles);
       if (badName || badPhone || startBad !== null || badRoles) return;
@@ -151,8 +153,10 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
     const body: Body =
       mode === 'add'
         ? {
-            ...(names.name_he !== null ? { name_he: names.name_he } : {}),
-            ...(names.name_en !== null ? { name_en: names.name_en } : {}),
+            ...(names.first_name_he !== null ? { first_name_he: names.first_name_he } : {}),
+            ...(names.last_name_he !== null ? { last_name_he: names.last_name_he } : {}),
+            ...(names.first_name_en !== null ? { first_name_en: names.first_name_en } : {}),
+            ...(names.last_name_en !== null ? { last_name_en: names.last_name_en } : {}),
             phone_e164: e164!,
             started_on: startedOn.trim(),
             roles: sortRoles(selected) as CreateStaffBody['roles'],
@@ -184,7 +188,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const title = t(mode === 'add' ? 'staff.addTitle' : 'staff.rolesTitle');
   const summary =
     mode === 'add'
-      ? t('staff.confirmAdd', { name: shownName(names.name_he, names.name_en, lang) || t('person.noName'), phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
+      ? t('staff.confirmAdd', { name: shownName(fullHe, fullEn, lang) || t('person.noName'), phone: e164 ? formatPhone(e164) : phone, roles: rolesText(selected) })
       : '';
 
   if (move) {
@@ -233,7 +237,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
           <div className="st-summary" data-step="confirm">
             {summary ? <p>{summary}</p> : null}
             {mode === 'add' ? (
-              <p data-testid="staff-names">{t('names.confirm', { he: names.name_he ?? t('names.none'), en: names.name_en ?? t('names.none') })}</p>
+              <p data-testid="staff-names">{t('names.confirm', { he: fullHe ?? t('names.none'), en: fullEn ?? t('names.none') })}</p>
             ) : null}
             {mode === 'roles' ? (
               <>
@@ -249,10 +253,8 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
               <>
                 <NameFields
                   testIdPrefix="staff-name"
-                  he={nameHe}
-                  en={nameEn}
-                  onHe={(v) => (setNameHe(v), setNameShown(null))}
-                  onEn={(v) => (setNameEn(v), setNameShown(null))}
+                  value={nameParts}
+                  onChange={(k: PartKey, v: string) => (setNameParts((cur) => ({ ...cur, [k]: v })), setNameShown(null))}
                   shown={nameShown}
                   hint={false}
                 />

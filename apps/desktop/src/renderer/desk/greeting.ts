@@ -1,3 +1,4 @@
+import type { MeBranch } from '@omni/api-contract';
 import type { TitleIconName } from '../ui/TitleIcon';
 
 export type GreetingKey = 'greeting.morning' | 'greeting.afternoon' | 'greeting.evening' | 'greeting.night';
@@ -9,6 +10,16 @@ export const GREETING_ICON: Record<GreetingKey, TitleIconName> = {
   'greeting.evening': 'cloud-moon',
   'greeting.night': 'moon-stars',
 };
+
+/**
+ * The name the Home title greets (Q1, D542, revising D435): the signed-in staff member's saved first name in the screen language,
+ * as /me sends it for the acting branch. Null when the server sends none (a person with no name, or an older server): the title
+ * is then the greeting alone, never the full name.
+ */
+export function greetingName(branch: Pick<MeBranch, 'staff_first_name'> | undefined): string | null {
+  const name = branch?.staff_first_name?.trim() ?? '';
+  return name === '' ? null : name;
+}
 
 const HOUR_MS = 3_600_000;
 /** Hours (Israel wall time) at which the greeting changes. */

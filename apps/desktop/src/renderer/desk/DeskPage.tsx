@@ -28,7 +28,7 @@ export function DeskPage({
   branchId: string;
   role: StaffRole;
   staff: StaffPowers;
-  /** The signed-in staff member's name at this branch; none shows the greeting alone. */
+  /** The signed-in staff member's saved first name at this branch (Q1, D542); none shows the greeting alone. */
   displayName: string | null;
   ownStaffId?: string | undefined;
   onOpenAppointment: (a: Appointment) => void;

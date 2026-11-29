@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { checkNames, formatPhone, shownName, todayLocal, type NameCheck } from '@omni/client-core';
+import { checkNameParts, formatPhone, joinName, shownName, todayLocal, type NamePartsCheck, type NamePartsInput, type PartKey } from '@omni/client-core';
 import { isBirthDate, isEmail, type Gender } from '@omni/client-core/details';
 import type { ActivityBody, Member, RegisteredMember, RegisterMemberBody } from '@omni/api-contract';
 import { normalizePhone } from '../auth/support';
@@ -49,8 +49,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const failureText = useFailureText();
   const { success } = useFeedback();
   const [step, setStep] = useState<'form' | 'confirm'>('form');
-  const [nameHe, setNameHe] = useState('');
-  const [nameEn, setNameEn] = useState('');
+  const [nameParts, setNameParts] = useState<NamePartsInput>({ firstHe: '', lastHe: '', firstEn: '', lastEn: '' });
   const [phone, setPhone] = useState('');
   const [client, setClient] = useState('');
   const [gender, setGender] = useState<Gender | null>(null);
@@ -67,7 +66,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     if (moreFilled) setMoreOpen(true);
   }, [moreFilled]);
   const [activateNow, setActivateNow] = useState(false);
-  const [nameShown, setNameShown] = useState<NameCheck | null>(null);
+  const [nameShown, setNameShown] = useState<NamePartsCheck | null>(null);
   const [phoneError, setPhoneError] = useState(false);
   const [clientError, setClientError] = useState(false);
   const [registered, setRegistered] = useState<Member | null>(null);
@@ -105,7 +104,10 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   };
 
   const e164 = normalizePhone(phone.trim());
-  const names = checkNames({ he: nameHe, en: nameEn });
+  // Names are optional (D466), but a language that has any part needs both (D542): need 'none'.
+  const names = checkNameParts(nameParts, undefined, 'none');
+  const fullHe = joinName(names.first_name_he, names.last_name_he);
+  const fullEn = joinName(names.first_name_en, names.last_name_en);
   const willActivate = mayActivate && activateNow;
 
   const reg = useSubmit<RegisterMemberBody, RegisteredMember>(async (body, m) => {
@@ -146,13 +148,13 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   };
 
   const next = () => {
-    // Names are optional (D466): a field that is filled must still be in its own letters.
-    const badName = names.heError !== null || names.enError !== null;
+    // Names are optional (D466): a language that has any part needs both, each part in its own letters.
+    const badName = !names.ok;
     const badPhone = e164 === null;
     const badClient = !CLIENT.test(client);
     const badBirth = birthPartial || (birth.trim() !== '' && !isBirthDate(birth.trim(), todayLocal().toString()));
     const badEmail = email.trim() !== '' && !isEmail(email.trim());
-    setNameShown({ ...names, missing: false });
+    setNameShown(names);
     setPhoneError(badPhone);
     setClientError(badClient);
     setBirthError(badBirth);
@@ -191,8 +193,10 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     let m = regRef.current;
     if (!m) {
       const r = await reg.submit({
-        ...(names.name_he !== null ? { name_he: names.name_he } : {}),
-        ...(names.name_en !== null ? { name_en: names.name_en } : {}),
+        ...(names.first_name_he !== null ? { first_name_he: names.first_name_he } : {}),
+        ...(names.last_name_he !== null ? { last_name_he: names.last_name_he } : {}),
+        ...(names.first_name_en !== null ? { first_name_en: names.first_name_en } : {}),
+        ...(names.last_name_en !== null ? { last_name_en: names.last_name_en } : {}),
         phone_e164: e164!,
         client_number: client,
         ...(gender ? { gender } : {}),
@@ -239,7 +243,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
 
   const pending = reg.pending || act.pending || working;
   const summary = t(willActivate ? 'memberAdmin.confirmRegisterActive' : 'memberAdmin.confirmRegister', {
-    name: shownName(names.name_he, names.name_en, lang) || t('person.noName'),
+    name: shownName(fullHe, fullEn, lang) || t('person.noName'),
     phone: e164 ? formatPhone(e164) : phone,
     number: client,
   });
@@ -297,17 +301,15 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
           <div className="st-summary" data-step="confirm">
             <p>{summary}</p>
             <p data-testid="register-names">
-              {t('names.confirm', { he: names.name_he ?? t('names.none'), en: names.name_en ?? t('names.none') })}
+              {t('names.confirm', { he: fullHe ?? t('names.none'), en: fullEn ?? t('names.none') })}
             </p>
           </div>
         ) : (
           <>
             <NameFields
               testIdPrefix="register-name"
-              he={nameHe}
-              en={nameEn}
-              onHe={(v) => (setNameHe(v), setNameShown(null))}
-              onEn={(v) => (setNameEn(v), setNameShown(null))}
+              value={nameParts}
+              onChange={(k: PartKey, v: string) => (setNameParts((cur) => ({ ...cur, [k]: v })), setNameShown(null))}
               shown={nameShown}
               hint={false}
             />

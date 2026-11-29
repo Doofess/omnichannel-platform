@@ -20,7 +20,7 @@ afterEach(() => {
 const fresh = member({ id: 'M9', display_name: 'Dana Levi', phone_e164: '+972521234567', active: false, version: 1 });
 const active = member({ id: 'M9', display_name: 'Dana Levi', phone_e164: '+972521234567', active: true, version: 2 });
 const problem = (code: string, status = 409) => ({ ok: false, problem: { status, code, fieldErrors: [] } });
-const BODY = { name_en: 'Dana Levi', phone_e164: '+972521234567', client_number: '12345' };
+const BODY = { first_name_en: 'Dana', last_name_en: 'Levi', phone_e164: '+972521234567', client_number: '12345' };
 
 function mount(role: 'manager' | 'receptionist' | 'trainer', handlers: Record<string, Handler> = {}) {
   const onRegistered = vi.fn();
@@ -35,9 +35,12 @@ function mount(role: 'manager' | 'receptionist' | 'trainer', handlers: Record<st
 }
 const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.calls.filter((c) => c[0] === method);
 const id = (host: ParentNode, tid: string) => host.querySelector<HTMLElement>(`[data-testid="${tid}"]`);
-async function fill(host: HTMLElement, over: { he?: string; en?: string; phone?: string; client?: string } = {}) {
-  if (over.he) await typeInto(id(host, 'register-name-he'), over.he);
-  await typeInto(id(host, 'register-name-en'), over.en ?? ' Dana Levi ');
+type Over = { firstHe?: string; lastHe?: string; firstEn?: string; lastEn?: string; phone?: string; client?: string };
+async function fill(host: HTMLElement, over: Over = {}) {
+  if (over.firstHe) await typeInto(id(host, 'register-name-first-he'), over.firstHe);
+  if (over.lastHe) await typeInto(id(host, 'register-name-last-he'), over.lastHe);
+  await typeInto(id(host, 'register-name-first-en'), over.firstEn ?? ' Dana ');
+  await typeInto(id(host, 'register-name-last-en'), over.lastEn ?? ' Levi ');
   await typeInto(id(host, 'register-phone'), over.phone ?? '052-123-4567');
   await typeInto(id(host, 'register-client'), over.client ?? '12345');
 }
@@ -63,8 +66,7 @@ describe('RegisterMemberDialog', () => {
     const { host } = mount('manager');
     expectStarred(id(host, 'register-phone'));
     expectStarred(id(host, 'register-client'));
-    expectNotStarred(id(host, 'register-name-he'));
-    expectNotStarred(id(host, 'register-name-en'));
+    for (const part of ['first-he', 'last-he', 'first-en', 'last-en']) expectNotStarred(id(host, `register-name-${part}`));
     await click(id(host, 'register-more') && id(host, 'register-more')!.querySelector('summary'));
     expectNotStarred(id(host, 'register-email'));
   });
@@ -181,21 +183,34 @@ describe('RegisterMemberDialog', () => {
     expect(text(host)).toContain('No name yet (');
   });
 
-  it('sends name_he and name_en', async () => {
+  it('sends the four parts', async () => {
     const { host, call } = mount('manager');
-    await fill(host, { he: ' דנה לוי ', en: 'Dana Levi' });
+    await fill(host, { firstHe: ' אנה מריה ', lastHe: ' כהן ' });
     await click(id(host, 'register-continue'));
     expect(text(host)).toContain('Dana Levi');
     await confirm(host);
     await flush();
-    expect(calls(call, 'registerMember')[0]![2]).toEqual({ ...BODY, name_he: 'דנה לוי' });
+    expect(calls(call, 'registerMember')[0]![2]).toEqual({ ...BODY, first_name_he: 'אנה מריה', last_name_he: 'כהן' });
+    expect(calls(call, 'registerMember')[0]![2]).not.toHaveProperty('name_he');
+    expect(calls(call, 'registerMember')[0]![2]).not.toHaveProperty('name_en');
   });
 
-  it('shows the Hebrew-letters error', async () => {
+  it('a first name alone shows the last-name error and sends nothing', async () => {
     const { host, call } = mount('manager');
-    await fill(host, { he: 'Dana', en: '' });
+    await fill(host, { firstHe: 'דנה', firstEn: '', lastEn: '' });
     await click(id(host, 'register-continue'));
-    expect(text(host)).toContain('The Hebrew name must be in Hebrew letters.');
+    expect(text(host)).toContain('Enter a last name.');
+    expect(id(host, 'register-name-last-he')!.closest('.field')!.textContent).toContain('Enter a last name.');
+    expect(id(host, 'register-name-first-he')!.closest('.field')!.textContent).not.toContain('Enter a');
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(calls(call, 'registerMember')).toHaveLength(0);
+  });
+
+  it('shows the Hebrew-letters error under the part that has the wrong letters', async () => {
+    const { host, call } = mount('manager');
+    await fill(host, { firstHe: 'Dana', lastHe: 'לוי', firstEn: '', lastEn: '' });
+    await click(id(host, 'register-continue'));
+    expect(id(host, 'register-name-first-he')!.closest('.field')!.textContent).toContain('The Hebrew name must be in Hebrew letters.');
     expect(id(host, 'register-confirm')).toBeNull();
     expect(calls(call, 'registerMember')).toHaveLength(0);
   });
@@ -384,7 +399,7 @@ describe('RegisterMemberDialog', () => {
     answer({ data: [fresh], next_cursor: null });
     await flush();
     expect(onRegistered).not.toHaveBeenCalled();
-    expect(id(host, 'register-name-en')).not.toBeNull();
+    expect(id(host, 'register-name-first-en')).not.toBeNull();
   });
 
   it('open existing with no hit shows existingNotFound', async () => {
@@ -432,7 +447,7 @@ describe('RegisterMemberDialog', () => {
     const back = must([...host.querySelectorAll('button')].find((b) => b.textContent === 'Back'), 'back');
     expect(back.disabled).toBe(true);
     await click(back);
-    expect(id(host, 'register-name-en')).toBeNull();
+    expect(id(host, 'register-name-first-en')).toBeNull();
     await confirm(host);
     release(fresh);
     await flush();
