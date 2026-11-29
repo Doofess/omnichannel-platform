@@ -299,6 +299,30 @@ class BranchTabScreenTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "w740dp-h360dp", fontScale = 2.0f)
+    fun `in landscape at twice the font size the pilot's name and address stay whole and the bar keeps under 40 percent of the screen`() {
+        show(
+            edit = BranchEditActions(info = {}), menu = true,
+            json = {
+                it.replace("\"name_he\":\"סניף\"", "\"name_he\":\"גולדס ג'ים לנדמרק\"")
+                    .replace("\"address_he\":\"כתובת\"", "\"address_he\":\"רחוב הארבעה 13, תל אביב-יפו\"")
+            },
+        )
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        val name = layoutOf("top-bar-title")
+        val address = layoutOf("top-bar-subtitle")
+        assertEquals("the bar runs at font scale 2", 2.0f, name.layoutInput.density.fontScale, 0.001f)
+        // Not hasVisualOverflow: for a text shorter than its line, the layout read through semantics is as wide as the
+        // column while the node hugs the text, so didOverflowWidth is set although every glyph is drawn (round-6 pixel check).
+        for (layout in listOf(name, address)) {
+            assertTrue("cut: ${layout.layoutInput.text.text}", !layout.didOverflowHeight && (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+        }
+        val bar = bounds("screen-top-bar")
+        assertTrue("the bar is ${bar.height / rule.density.density} dp of 360 (name ${name.lineCount} lines, address ${address.lineCount})", bar.height <= dp(144))
+        assertEquals(bar.bottom + dp(8), bounds("branch-page").top, 1f)
+    }
+
     @Test fun `the edit buttons follow branch hours_and_info from the permission matrix, not a role name`() {
         for (role in ActingRole.entries) {
             val expected = "branch.hours_and_info" in dev.omni.pilot.staff.rolePermissions(role)

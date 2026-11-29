@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1298651,
-      "sha256": "b066eb5d879a9648e8cd47a36e1324759a40aacafa7c286b2102ebc4bdad3e28"
+      "bytes": 1300087,
+      "sha256": "b8ccba905c0e3c2bf1e93aabd4d89954f7685205a74ef851d32d9f3c1874e37d"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3555,8 +3555,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-29-branch-page-title.md",
-      "bytes": 19381,
-      "sha256": "e317cb051ebcf7964df2ee75c7858f33e15fe7589666a5f99d9c06876d1fec69"
+      "bytes": 19430,
+      "sha256": "ef1968196fd0ba09c74ffb948bbbde5489cfa699e2a940f5e68f45dc9702ff3c"
     }
   ]
 }

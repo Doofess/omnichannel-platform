@@ -70,8 +70,9 @@ fun contentBottomPadding(base: Dp = 24.dp): Dp {
  * scrolls after the content on a short one (it is never pinned). [pinned] is what stays put: a bar (page colour, a thin
  * line on top) at the bottom of the page, for an edit page's Save. It rides above the tab bar, the keyboard and a [Feedback]
  * note, and the page scrolls in the space above it, never under it, so an item scrolled or focused into view is never behind
- * the bar. It may be combined with [bottom]. [subtitle] is a muted line under the title (the title may then take two lines)
- * and [actions] sit at the end of the bar; the content starts below the bar's measured height, whatever it is.
+ * the bar. It may be combined with [bottom]. [subtitle] is muted text under the title; with it, the title and the subtitle
+ * wrap to as many lines as they need and are never cut (only the Branch screen passes one: its name and address appear
+ * nowhere else), and [actions] sit at the end of the bar; the content starts below the bar's measured height, whatever it is.
  */
 @Composable
 fun Screen(

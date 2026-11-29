@@ -138,6 +138,6 @@ Recorded as D540 (S36) and D541 (S25, revising D496's branch-page clause).
 
 **Files:** `docs/DECISIONS.md` (D540, D541; D496 gets a pointer to D541), `docs/FRONTEND_PLAN.md` (one line beside D437/D496), `docs/superpowers/plans/2026-11-22-changes-slice-2.md` (S25 and S36 rows), `docs/STATUS.md` (one line), `docs/WORKLOG.md` (handoff), `FILE_MANIFEST.json`.
 
-- [ ] **Step 1:** Write the rows: D540 records S36 with the user's answers (logo clipped, pin kept) and Claude's rulings (decorative logo, Gold's only, "הסניף" while loading, two-line name, the body no longer repeats name and address, the measured bar); D541 records S25 (the pencil in the corner, the logo inside it; revises D496's branch-page clause; Windows "Gallery" and "Map location" not paired, D413).
+- [ ] **Step 1:** Write the rows: D540 records S36 with the user's answers (logo clipped, pin kept) and Claude's rulings (decorative logo, Gold's only, "הסניף" while loading, two-line name (round 5: name and address wrap without a limit), the body no longer repeats name and address, the measured bar); D541 records S25 (the pencil in the corner, the logo inside it; revises D496's branch-page clause; Windows "Gallery" and "Map location" not paired, D413).
 - [ ] **Step 2:** Full gate: `npx supabase db reset` is not needed (no database change): run `npx -y pnpm@12.4.1 typecheck`, `npx -y pnpm@12.4.1 test:desktop` and `bash scripts/android-gate.sh`; quote the results.
 - [ ] **Step 3:** Whole-branch review by `omni-reviewer`, one fix pass, then the PR and the `pre-merge-review` skill.
