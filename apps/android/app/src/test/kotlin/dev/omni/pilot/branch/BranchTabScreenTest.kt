@@ -318,6 +318,43 @@ class BranchTabScreenTest {
         }
     }
 
+    // Review round 9 (user, 2026-11-29: "icons to the top"): in a bar with a subtitle the menu button, the pin, the badge and the
+    // pencil line up with the name's first line, in the top corner, not in the middle of a tall bar.
+    private val barIcons = listOf("shell-menu-button", "title-icon", "chain-logo", "branch-edit-open-info")
+
+    private fun assertIconsOnFirstLine() {
+        val layout = layoutOf("top-bar-title")
+        val firstLineCentre = bounds("top-bar-title").top + (layout.getLineTop(0) + layout.getLineBottom(0)) / 2
+        for (tag in barIcons) {
+            val b = bounds(tag)
+            assertEquals("$tag's centre is on the name's first line", firstLineCentre, (b.top + b.bottom) / 2, dp(2))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp", fontScale = 1.3f)
+    fun `in a tall bar the menu button, the pin, the badge and the pencil line up with the name's first line, in the top corner`() {
+        show(edit = BranchEditActions(info = {}), menu = true, json = { it.replace("\"name_he\":\"סניף\"", "\"name_he\":\"גולדס ג'ים לנדמרק תל אביב, ליד שרונה מרקט\"") })
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        rule.waitForIdle()
+        val layout = layoutOf("top-bar-title")
+        assertEquals("the name runs at font scale 1.3", 1.3f, layout.layoutInput.density.fontScale, 0.001f)
+        assertTrue("the name takes ${layout.lineCount} lines", layout.lineCount >= 3)
+        assertIconsOnFirstLine()
+        val bar = bounds("screen-top-bar")
+        assertTrue("the pencil is in the bar's top third", bounds("branch-edit-open-info").top < bar.top + bar.height / 3)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun `in the pilot's normal two-line bar the icons line up with the name's first line too`() {
+        show(edit = BranchEditActions(info = {}), menu = true, lang = Lang.en)
+        rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        rule.waitForIdle()
+        assertEquals("the name runs at font scale 1", 1.0f, layoutOf("top-bar-title").layoutInput.density.fontScale, 0.001f)
+        assertIconsOnFirstLine()
+    }
+
     @Test
     @Config(qualifiers = "w740dp-h360dp", fontScale = 2.0f)
     fun `in landscape at twice the font size the pilot's name and address stay whole and the bar keeps under 40 percent of the screen`() {

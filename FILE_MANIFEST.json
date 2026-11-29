@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 599400,
-      "sha256": "b4fe1b5fc77c83f7a5ac0f7bf16c7ec178be40de7fc0a3455336ff5732156af4"
+      "bytes": 599699,
+      "sha256": "17785f3b47f6a03f8c2d530ebd059dccd6fb498f93ec5efba65181e5c72f39a8"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 125886,
-      "sha256": "2de39b5853c2b70d162cdf5f559567eff4fd15f2b5039461e93d9e9988e35986"
+      "bytes": 125955,
+      "sha256": "87aa43974410c1d83dc7c94b0d052533e84a6ab134ec033e68484eb7cd070951"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1303943,
-      "sha256": "18ae49137d3b1cf363e2adcd2208526a5049e8bcb3baa7abb66d0d96b1673617"
+      "bytes": 1305516,
+      "sha256": "75b456fc8ffa895e3c289e19a9a643dfb0e54c9a6c5e0cb734db05a5ac86a81a"
     },
     {
       "path": "FILE_MANIFEST.json",

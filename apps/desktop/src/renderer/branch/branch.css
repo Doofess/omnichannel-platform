@@ -10,12 +10,19 @@
   block-size: var(--branch-block-size);
 }
 /* The header row (D540, D541): pin, name and address at the start; the badge, then the pencil, at the end. The end
-   group takes the row's reading end with `margin-inline-start: auto`, so it is on the left in Hebrew. */
+   group takes the row's reading end with `margin-inline-start: auto`, so it is on the left in Hebrew. Both children sit at
+   the row's top (D541, the pencil is in the corner), however many lines the name and address take: the badge and pencil
+   (--branch-end-size, as .chain-logo and the buttons) are centred on the name's first line (--branch-title-line, the
+   heading's size times the body's 1.5). Whichever is shorter drops by half the difference: at today's sizes the 27px
+   line is shorter than the 40px icons, so the name drops 6.5px and the end group 0. When the end group wraps below the
+   title on a narrow window its offset is 0 too, so no extra gap opens above it. */
 .branch-head {
+  --branch-end-size: 40px;
+  --branch-title-line: calc(1.5 * var(--step-1));
   flex: none;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-s) var(--space-m);
 }
 /* The page shows the name and address nowhere else, so they are never cut: a long one scrolls inside this block (at most
@@ -31,13 +38,16 @@
   align-items: center;
   gap: var(--space-s);
   margin-inline-start: auto;
+  margin-block-start: max(0px, calc((var(--branch-title-line) - var(--branch-end-size)) / 2));
 }
 .branch-head-end:empty {
   display: none;
 }
 .branch-title {
   margin: 0;
+  margin-block-start: max(0px, calc((var(--branch-end-size) - var(--branch-title-line)) / 2));
   font-size: var(--step-1);
+  line-height: var(--branch-title-line);
   overflow-wrap: anywhere;
 }
 /* Muted, lined up with the name's first letter: the pin's width (1.2em of the heading) plus the heading's gap. It wraps rather

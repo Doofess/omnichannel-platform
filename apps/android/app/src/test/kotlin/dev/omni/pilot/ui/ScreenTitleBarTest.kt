@@ -96,6 +96,15 @@ class ScreenTitleBarTest {
         assertEquals(dp(64), bounds("first").top, 1f)
     }
 
+    // Only a bar with a subtitle puts its icons and actions on the title's first line; every other bar stays centred.
+    @Test fun `without a subtitle the actions stay centred in the bar`() {
+        rule.setOmni { Screen(title = "Name", actions = { Box(Modifier.size(40.dp).testTag("a")) }) { first() } }
+        rule.waitForIdle()
+        val bar = bounds("screen-top-bar")
+        val action = bounds("a")
+        assertEquals((bar.top + bar.bottom) / 2, (action.top + action.bottom) / 2, 1f)
+    }
+
     @Test fun `in Hebrew actions sit at the left end of the bar`() {
         rule.setOmni(Lang.he) { Screen(title = "Name", actions = { Box(Modifier.size(40.dp).testTag("a")) }) { first() } }
         assertTrue(bounds("a").left < bounds("top-bar-title").left)

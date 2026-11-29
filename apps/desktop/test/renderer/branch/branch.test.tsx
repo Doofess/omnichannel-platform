@@ -213,6 +213,21 @@ describe('branch section', () => {
     expect(branchCss).toMatch(/\.branch-head-end\s*\{[^}]*margin-inline-start:\s*auto/);
   });
 
+  it("the logo and pencil sit at the header's top, centred on the name's first line, not on the block", () => {
+    // jsdom has no layout, so the alignment is held by the CSS itself (D541: the pencil is in the corner).
+    const head = /\.branch-head\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(head).toMatch(/align-items:\s*flex-start/);
+    expect(head).not.toMatch(/align-items:\s*center/);
+    expect(head).toMatch(/--branch-end-size:\s*40px/);
+    expect(head).toMatch(/--branch-title-line:\s*calc\(1\.5 \* var\(--step-1\)\)/);
+    // the end group drops by half of what the first line lacks of the 40px icons; the name drops by the opposite half
+    const end = /\.branch-head-end\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(end).toMatch(/margin-block-start:\s*max\(0px,\s*calc\(\(var\(--branch-title-line\) - var\(--branch-end-size\)\) \/ 2\)\)/);
+    const title = /\.branch-title\s*\{([^}]*)\}/.exec(branchCss)![1]!;
+    expect(title).toMatch(/line-height:\s*var\(--branch-title-line\)/);
+    expect(title).toMatch(/margin-block-start:\s*max\(0px,\s*calc\(\(var\(--branch-end-size\) - var\(--branch-title-line\)\) \/ 2\)\)/);
+  });
+
   it('the address wraps rather than being cut, since the page shows it nowhere else', () => {
     const rule = /\.branch-address\s*\{([^}]*)\}/.exec(branchCss);
     expect(rule).not.toBeNull();
