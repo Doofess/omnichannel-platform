@@ -9349,3 +9349,38 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - Branch `worktree-q2-flagship`, PR #233: `421eb17a` (D545 and the plan), `820aedf3` (the research and the picks), `cc206eab` (pre-merge review round 1), then the round-2 fixes in the PR's head commit.
+
+## November 30, 2026 — Claude — Q3: material3 1.5.0 (D555), and PR #233's round-4 wording points
+
+**Changed files**
+- Android: `apps/android/gradle/libs.versions.toml` (a `material3 = "1.5.0"` version on `compose-material3`), `ui/DatePickerDialog.kt` (`PickerLanguage` provides `LocalProvidableLocaleList`), `ui/OmniDropdown.kt` (the `ExposedDropdownMenu` import), `test/.../ui/DatePickerDialogTest.kt` (Material's new wording of the month-and-year button).
+- Docs: the plan `docs/superpowers/plans/2026-11-30-material3-1-5.md`; the D555 implementation note in `docs/DECISIONS.md`; the slice table's Q3 row; `docs/STATUS.md`; `FILE_MANIFEST.json`.
+- PR #233's round-4 points (the user's rule: wording found in round 4 is fixed in the Q3 PR):
+  - D548's example and research A03 (a booking for another provider than the calendar shows);
+  - FRONTEND_PLAN's D412 and D414 lines (notes for D549 and D552);
+  - `AGENTS.md` and `docs/pilot/README.md` ("queued as", not "built as");
+  - research section 8 (D556 sets the order).
+
+**Source and status**
+- D555 is the user's pick of 2026-11-30. The android agent's ruling, for the user to overrule: pin material3 1.5.0 instead of moving to BOM 2026.11.01. D555 allows the pin, and the BOM's ui and foundation 1.13.0 need `compileSdk` 37.1, which this PC does not have.
+- Correction to the Q2 entry above (WORKLOG is append-only, so it is corrected here): PR #233's round 2 is `6ec4347e` and round 3 is `debec340`, the merged head; the PR merged as `891c89d2`.
+- Not changed from round 4: source [14]'s build name. Its article is titled "Android 17 QPR1 Beta 3: System UI adds more blur to Pixel" (9to5Google, 2026-05-19, reopened 2026-11-30), as the research says.
+
+**Verification**
+- The android agent:
+  - the date picker tests went red under 1.5.0 (11 failures in `DatePickerDialogTest` and `SalesScreenTest`: English names in the Hebrew app), then green after the fix;
+  - Android gate: exit 0, 3494 tests, 0 failures, 1 skipped (the existing Windows-only `FileProviderTest` skip).
+- Claude read the diff. Claude's gate run on the merged head follows in the PR.
+- Review Focus answers (the agent's):
+  - no Slider, `SecureTextField`, bottom sheet or `TopAppBar` is used;
+  - the checkbox's mark geometry was recalibrated in 1.5.0, and no test pins it (two display-only checkboxes, `RecoveryDialog.kt:69` and `PhoneChangeDialog.kt:48`);
+  - Haze and maps-compose resolve against ui 1.12.1.
+
+**Open questions**
+- `compileSdk` 37.1 (installing that SDK platform on this PC, and in CI once it runs again) before the newer Compose BOM, for the user.
+
+**Next action**
+- The PR and its pre-merge review, then Q4 (D546, the solid surfaces).
+
+**Commit or PR**
+- Branch `worktree-q3-material-15`: `13f22d98` (material3 1.5.0), a merge of `main`, then the docs in the PR's head commit.
