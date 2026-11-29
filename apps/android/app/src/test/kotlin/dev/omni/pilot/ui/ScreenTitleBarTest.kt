@@ -6,15 +6,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.Lang
@@ -113,12 +120,46 @@ class ScreenTitleBarTest {
         rule.setOmni(Lang.en) {
             Box(Modifier.height(400.dp)) { Screen(title = "Name", subtitle = longSubtitle, modifier = Modifier.width(240.dp)) { first() } }
         }
+        rule.waitForIdle()
         val bar = bounds("screen-top-bar")
         assertTrue("the bar is ${bar.height} px of ${dp(400)}", bar.height <= dp(400) * 0.4f + 1f)
         assertEquals(bar.bottom + dp(8), bounds("first").top, 1f)
         val layout = layoutOf("top-bar-subtitle")
         assertEquals(longSubtitle, layout.layoutInput.text.text)
         assertTrue("the subtitle is cut", (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+    }
+
+    // The bar's text scrolls only while it overflows the 40% cap; a scroll modifier that is merely switched off still takes a
+    // drag that starts on the title, so it must be absent when the text fits (review round 8).
+    @Test fun `the bar's text scrolls only while it overflows the cap, and a drag on the title reaches the page when it fits`() {
+        val longSubtitle = generateSequence { "HaArba'a St 13, Tel Aviv-Yafo, Israel" }.take(10).joinToString(", ").take(300)
+        var subtitle by mutableStateOf(longSubtitle)
+        rule.setOmni(Lang.en) {
+            Box(Modifier.height(400.dp)) {
+                Screen(title = "Name", subtitle = subtitle, modifier = Modifier.width(240.dp)) { Box(Modifier.fillMaxWidth().height(2000.dp).testTag("first")) }
+            }
+        }
+        fun config() = rule.onNodeWithTag("top-bar-text", useUnmergedTree = true).fetchSemanticsNode().config
+        rule.waitForIdle()
+        assertTrue("it overflows, so it scrolls", (config().getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f) > 0f)
+        assertTrue(bounds("screen-top-bar").height <= dp(400) * 0.4f + 1f)
+
+        subtitle = "Address"
+        rule.waitForIdle()
+        assertEquals("it fits, so it does not scroll", null, config().getOrNull(SemanticsActions.ScrollBy))
+        assertEquals(null, config().getOrNull(SemanticsProperties.VerticalScrollAxisRange))
+        val bar = bounds("screen-top-bar")
+        assertTrue("the bar shrank to its text: ${bar.height} px", bar.height < dp(400) * 0.4f)
+        assertEquals(bar.bottom + dp(8), bounds("first").top, 1f)
+        val before = bounds("first").top
+        rule.onNodeWithTag("top-bar-title", useUnmergedTree = true).performTouchInput { swipe(center, center + Offset(0f, -dp(60)), 300) }
+        rule.waitForIdle()
+        assertTrue("a drag on the title scrolled the page by ${before - bounds("first").top} px", before - bounds("first").top > dp(20))
+
+        subtitle = longSubtitle
+        rule.waitForIdle()
+        assertTrue("it overflows again, so it scrolls again", config().getOrNull(SemanticsActions.ScrollBy) != null)
+        assertTrue(bounds("screen-top-bar").height <= dp(400) * 0.4f + 1f)
     }
 
     // The frame measures the bar, then composes the body with its height; a new size (the keyboard, a turn of the phone)

@@ -31,6 +31,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
@@ -74,8 +78,8 @@ fun contentBottomPadding(base: Dp = 24.dp): Dp {
  * note, and the page scrolls in the space above it, never under it, so an item scrolled or focused into view is never behind
  * the bar. It may be combined with [bottom]. [subtitle] is muted text under the title; with it, the title and the subtitle
  * wrap without a line limit and are never cut (only the Branch screen passes one: its name and address appear nowhere
- * else); the bar takes at most 40% of the screen's height, and longer text scrolls inside the bar, so the page always shows.
- * [actions] sit at the end of the bar; the content starts below the bar's measured height, whatever it is.
+ * else); the bar takes at most 40% of the screen's height, and text taller than that scrolls inside the bar (and only then),
+ * so the page always shows. [actions] sit at the end of the bar; the content starts below the bar's measured height, whatever it is.
  */
 @Composable
 fun Screen(
@@ -172,13 +176,16 @@ private fun ScreenFrame(
     val openMenu = LocalOpenMenu.current
     val bottomPadding = contentBottomPadding(24.dp + noteHeight)
     val pinnedLift = contentBottomPadding(0.dp) + noteHeight
+    // Whether the bar's text scrolls: only while a bar with a subtitle is taller than its cap (see the measure block).
+    var barScrolls by remember { mutableStateOf(false) }
+    val scrollText = barScrolls
     // Built here, not inside the measure block below: a lambda created per measure pass is a new instance each time, so the bar
     // slot would recompose on every pass and GlassTopBar could never skip.
     val barContent: (@Composable () -> Unit)? = if (title == null) null else {
         {
             CompositionLocalProvider(LocalHazeState provides haze) {
                 GlassTopBar(
-                    title, Modifier.testTag("screen-top-bar"), icon, subtitle,
+                    title, Modifier.testTag("screen-top-bar"), icon, subtitle, scrollText,
                     navigationIcon = if (openMenu != null) ({ MenuButton(openMenu) }) else null,
                     actions = actions,
                 )
@@ -188,11 +195,21 @@ private fun ScreenFrame(
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets)) {
         SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
             val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            // A bar with a subtitle (the branch's name and address) takes at most 40% of the frame, status bar included; its text
-            // scrolls inside it. Every other bar is measured loose, as before.
-            val barConstraints = if (subtitle == null || constraints.maxHeight == Constraints.Infinity) loose
-            else loose.copy(maxHeight = (constraints.maxHeight * SubtitleBarMaxShare).roundToInt())
+            // A bar with a subtitle (the branch's name and address) takes at most 40% of the frame, status bar included, so it is
+            // always measured at that cap (a Measurable can be measured only once per pass, so it cannot be tried loose first). Its
+            // text scrolls only when it overflows, because a scroll modifier takes every drag that starts on the text, even a
+            // disabled one: [barScrolls] switches it on when the bar fills the cap (the text may be taller) and off when the bar
+            // comes out shorter than the cap (the text fits). Stable: a bar shorter than the cap stays off, one that fills it stays
+            // on, whatever the state it was measured in, so the switch settles after one extra pass and never flips back and forth.
+            // Every other bar is measured loose, as before.
+            val cap = if (subtitle == null || constraints.maxHeight == Constraints.Infinity) null
+            else (constraints.maxHeight * SubtitleBarMaxShare).roundToInt()
+            val barConstraints = if (cap == null) loose else loose.copy(maxHeight = cap)
             val bar = if (barContent == null) null else subcompose(FrameSlot.Bar, barContent).map { it.measure(barConstraints) }
+            if (bar != null && cap != null) {
+                val fills = bar.maxOf { it.height } >= cap
+                if (fills != scrollText) barScrolls = fills
+            }
             val top = if (bar == null) 24.dp else bar.maxOf { it.height }.toDp() + 8.dp
             val content = subcompose(FrameSlot.Body) {
                 if (pinned == null) {

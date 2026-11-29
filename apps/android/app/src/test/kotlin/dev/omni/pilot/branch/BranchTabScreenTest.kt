@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.detail.ExternalLinks
@@ -231,6 +232,23 @@ class BranchTabScreenTest {
         assertTrue("the logo is the corner", bounds("chain-logo").left - bounds("screen-top-bar").left <= dp(16))
     }
 
+    @Test fun `a drag that starts on the short branch name scrolls the page, as one on the page does`() {
+        show(background = true, gallery = true)
+        rule.waitUntil(5_000) { exists("branch-hours") }
+        fun dragFrom(tag: String, dy: Float): Float {
+            val before = bounds("branch-page").top
+            rule.onNodeWithTag(tag, useUnmergedTree = true).performTouchInput { swipe(center, center + Offset(0f, dy), 300) }
+            rule.waitForIdle()
+            return before - bounds("branch-page").top
+        }
+        // The page first, as the control (it must be taller than the screen), then back to the top, then the bar.
+        val fromPage = dragFrom("branch-hours", -dp(120))
+        dragFrom("branch-hours", dp(600))
+        val top = bounds("branch-page").top
+        val fromBar = dragFrom("top-bar-title", -dp(120))
+        assertTrue("a drag on the page scrolls it by $fromPage px, on the bar's name by $fromBar px (from $top)", fromPage > dp(40) && fromBar > dp(40))
+    }
+
     @Test fun `the page's first item starts below the loaded two-line bar`() {
         show(background = true)
         rule.waitUntil(5_000) { exists("branch-hours") }
@@ -344,6 +362,7 @@ class BranchTabScreenTest {
         assertEquals(300, longAddress.length)
         showLongAddress()
         rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        rule.waitForIdle()
         val bar = bounds("screen-top-bar")
         assertTrue("the bar is ${bar.height} px of ${rootHeight()}", bar.height <= rootHeight() * 0.4f + 1f)
         assertEquals(bar.bottom + dp(8), bounds("branch-page").top, 1f)
@@ -372,6 +391,7 @@ class BranchTabScreenTest {
     fun `in landscape at twice the font size a 300-character address keeps the bar under 40 percent and the page on screen`() {
         showLongAddress()
         rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        rule.waitForIdle()
         val bar = bounds("screen-top-bar")
         assertTrue("the bar is ${bar.height} px of ${rootHeight()}", bar.height <= rootHeight() * 0.4f + 1f)
         assertEquals(bar.bottom + dp(8), bounds("branch-page").top, 1f)
@@ -381,14 +401,18 @@ class BranchTabScreenTest {
 
     @Test
     @Config(qualifiers = "w360dp-h740dp", fontScale = 1.3f)
-    fun `the pilot's short address fits under the cap, so the bar's text does not scroll`() {
+    fun `the pilot's short address fits under the cap, so the bar's text has no scroll at all`() {
         show(
             edit = BranchEditActions(info = {}), menu = true, lang = Lang.en,
             json = { it.replace("\"address_en\":\"Addr\"", "\"address_en\":\"HaArba'a St 13, Tel Aviv-Yafo, Israel\"") },
         )
         rule.waitUntil(5_000) { exists("branch-edit-open-info") }
+        rule.waitForIdle()
         assertTrue("the bar is under the cap", bounds("screen-top-bar").height < rootHeight() * 0.4f)
-        assertEquals(0f, scrollRange("top-bar-text")!!.maxValue(), 0.5f)
+        // Absent, not disabled: any scroll modifier on the text takes the drags that start on it, so they would not reach the page.
+        val config = rule.onNodeWithTag("top-bar-text", useUnmergedTree = true).fetchSemanticsNode().config
+        assertEquals(null, config.getOrNull(SemanticsProperties.VerticalScrollAxisRange))
+        assertEquals(null, config.getOrNull(SemanticsActions.ScrollBy))
     }
 
     @Test fun `the edit buttons follow branch hours_and_info from the permission matrix, not a role name`() {

@@ -37,8 +37,10 @@ internal val TitleIconName = SemanticsPropertyKey<String>("TitleIconName")
  * A floating glass title bar: optional navigation icon first, the title (with a [subtitle] under it), then actions at the end.
  * Text uses `text` on the tint. A bar with a subtitle lets the title and the subtitle wrap without a line limit, because the
  * screen that puts them there (the branch's name and address) shows them nowhere else; the bar grows with them, up to the
- * height its screen allows (40% of the screen, see `Screen`), and longer text scrolls inside the bar, so nothing is cut and
- * the page under the bar always shows. The icons and the actions stay put while the text scrolls. Without a subtitle the
+ * height its screen allows (40% of the screen, see `Screen`); when the text is taller than that the screen sets [scrollText]
+ * and the text scrolls inside the bar, so nothing is cut and the page under the bar always shows. The icons and the actions
+ * stay put while the text scrolls. [scrollText] is off by default and only the screen knows when the text overflows: a bar
+ * whose text fits has no scroll modifier, so a drag that starts on its title reaches the page. Without a subtitle the
  * title keeps one line, with an ellipsis.
  */
 @Composable
@@ -47,6 +49,7 @@ fun GlassTopBar(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     subtitle: String? = null,
+    scrollText: Boolean = false,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -66,9 +69,15 @@ fun GlassTopBar(
                 modifier = Modifier.padding(start = 8.dp).size(24.dp).testTag("title-icon").semantics { this[TitleIconName] = icon.name },
             )
         }
-        // One column after the icon, so the subtitle lines up with the title's first letter, not with the icon. With a subtitle it
-        // scrolls when its text is taller than the room the bar has (the screen caps the bar's height), and the padding scrolls with it.
-        val textColumn = if (subtitle != null) Modifier.weight(1f).testTag("top-bar-text").verticalScroll(rememberScrollState()) else Modifier.weight(1f)
+        // One column after the icon, so the subtitle lines up with the title's first letter, not with the icon. With [scrollText] it
+        // scrolls, and the padding scrolls with it. The scroll modifier is absent otherwise, not disabled: even a disabled one
+        // takes every drag that starts on the text, so on a title that fits, a drag would no longer reach the page under the bar.
+        val textScroll = rememberScrollState()
+        val textColumn = when {
+            subtitle == null -> Modifier.weight(1f)
+            scrollText -> Modifier.weight(1f).testTag("top-bar-text").verticalScroll(textScroll)
+            else -> Modifier.weight(1f).testTag("top-bar-text")
+        }
         Column(textColumn.padding(horizontal = 8.dp, vertical = if (subtitle != null) 8.dp else 0.dp)) {
             Text(
                 title,

@@ -27,8 +27,9 @@ import dev.omni.pilot.ui.AppIcons
 import kotlinx.coroutines.launch
 
 /**
- * The signed-in Branch tab (plan 37 Task 7), read-only: the branch page with the team list in its slot; a team row calls
- * [onOpenCard] with the staff id. It reads [branch] and [team] when it opens. A gallery tap opens the picture popup over the
+ * The signed-in Branch tab (plan 37 Task 7): the branch page with the team list in its slot, and the branch's name, address,
+ * badge and, for an editor ([edit]), the round pencil in its title bar (D540, D541); a team row calls [onOpenCard] with the
+ * staff id. It reads [branch] and [team] when it opens. A gallery tap opens the picture popup over the
  * tab, from local state. Tag `branch-tab`.
  */
 @Composable
