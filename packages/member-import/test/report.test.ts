@@ -157,7 +157,7 @@ describe('writeReport', () => {
     const included = wb.getWorksheet('ייובאו')!;
     expect(rowValues(included, 2, 3)).toEqual([3, '01236', 'דנה לוי']);
     expect(rowValues(included, 3, 3)).toEqual([4, '01237', 'Ron Cohen']);
-    expect(allRows(wb.getWorksheet('לא ייובאו')!, 5)).toContainEqual(['חברים', 5, '01238', null, 'שם מלא: חסר']);
+    expect(allRows(wb.getWorksheet('לא ייובאו')!, 5)).toContainEqual(['חברים', 5, '01238', null, 'שם פרטי ושם משפחה: חסר']);
   });
 
   it('staff_mapping_reads_serial_name_and_role', async () => {

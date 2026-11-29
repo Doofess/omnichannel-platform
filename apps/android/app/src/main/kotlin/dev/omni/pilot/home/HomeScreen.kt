@@ -49,8 +49,8 @@ import java.time.Instant
 import kotlinx.coroutines.delay
 
 /**
- * Home, titled with a greeting by the hour in Israel and the person's [name] ("Good morning, Dana Levi"; the greeting alone with
- * no name). The greeting is re-read from [now] at each boundary (05:00, 12:00, 17:00, 22:00), so an open Home changes by itself.
+ * Home, titled with a greeting by the hour in Israel and the person's saved first [name] (D542: "Good morning, Dana", from
+ * `greetingNameFor`; null gives the greeting alone, with no fallback to the full name). The greeting is re-read from [now] at each boundary (05:00, 12:00, 17:00, 22:00), so an open Home changes by itself.
  * The tab label stays "Home". The next appointment as a card that runs [onOpen] with its id, or a line saying there is none. Credit
  * requests are not here: they are rows of the Activity tab (S34). A role with a Sales section gets its card, which runs [onSales] (D328). A role
  * with none of these keeps the "coming soon" line.
