@@ -13,7 +13,9 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.BirthDateField
+import dev.omni.pilot.ui.FieldTarget
 import dev.omni.pilot.ui.PersonDetails
+import dev.omni.pilot.ui.fieldTarget
 import java.time.LocalDate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
@@ -28,7 +30,7 @@ private val GENDER_CHIPS = listOf(
  * Gender as four chips and a birth date field, shared by the register window and the details window (D464, D465; port of the
  * desktop `GenderBirthFields`). [onGender] gets the pressed value, and the model clears it when it is the chosen one.
  * A staff subject also gets the start date in the chain under the birth date ([startedOn] null: no such field; S04, D510), tagged
- * `details-started-on`. Tags: `<prefix>-gender-<value>`, `<prefix>-birth-date`.
+ * `details-started-on`. [birthTarget] makes the birth date field a reveal target (constraint 18). Tags: `<prefix>-gender-<value>`, `<prefix>-birth-date`.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -43,12 +45,14 @@ fun GenderBirthFields(
     startedOn: String? = null,
     startedError: String? = null,
     onStartedOn: (String) -> Unit = {},
+    birthTarget: FieldTarget? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GenderField(prefix, gender, onGender, enabled)
         BirthDateField(
             value = birthDate, onValueChange = onBirthDate, label = str(K.DETAILS_BIRTH_DATE),
-            modifier = Modifier.testTag("$prefix-birth-date"), error = birthError?.let { str(it) }, enabled = enabled,
+            modifier = (if (birthTarget != null) Modifier.fieldTarget(birthTarget, focusable = true) else Modifier).testTag("$prefix-birth-date"),
+            error = birthError?.let { str(it) }, enabled = enabled,
         )
         if (startedOn != null) StartedOnField(startedOn, onStartedOn, Modifier.testTag("details-started-on"), startedError?.let { str(it) }, enabled)
     }

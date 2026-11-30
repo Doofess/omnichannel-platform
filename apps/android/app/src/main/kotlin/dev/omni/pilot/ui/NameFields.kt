@@ -20,7 +20,8 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
  * languages; there is no heading over a group, the field labels say the language. The keyboard's action key is Next on every field.
  * [errors] gives the `names.*` key shown under a part, [missing] the "fill in at least one language" line after a refused save, and
  * [hint] the line that says both parts of a language are needed. A language that cannot be edited ([heEnabled], [enEnabled]: a name
- * the account confirmed once, D467) shows both its parts disabled, value kept. The stars follow [partRequired].
+ * the account confirmed once, D467) shows both its parts disabled, value kept. The stars follow [partRequired]. [targets] gives a
+ * part's reveal target (constraint 18) when the window scrolls to the first field in error; null for none.
  * Tags: `<prefix>-first-he`, `<prefix>-last-he`, `<prefix>-first-en`, `<prefix>-last-en`, `names-missing`, `names-hint`.
  */
 @Composable
@@ -35,17 +36,18 @@ fun NameFields(
     /** The "first and last name in at least one language" line: off where the names are optional (register, staff add). */
     hint: Boolean = true,
     rule: NameRule = NameRule.None,
+    targets: ((NamePart) -> FieldTarget)? = null,
 ) {
     Column {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (p in listOf(NamePart.FirstHe, NamePart.LastHe)) {
-                NamePartField(prefix, p, draft[p], { onChange(p, it) }, errors(p), heEnabled, partRequired(rule, draft, p))
+                NamePartField(prefix, p, draft[p], { onChange(p, it) }, errors(p), heEnabled, partRequired(rule, draft, p), targets?.invoke(p))
             }
         }
         Spacer(Modifier.height(24.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (p in listOf(NamePart.FirstEn, NamePart.LastEn)) {
-                NamePartField(prefix, p, draft[p], { onChange(p, it) }, errors(p), enEnabled, partRequired(rule, draft, p))
+                NamePartField(prefix, p, draft[p], { onChange(p, it) }, errors(p), enEnabled, partRequired(rule, draft, p), targets?.invoke(p))
             }
         }
         if (missing) {
@@ -69,6 +71,7 @@ fun NamePartField(
     error: String?,
     enabled: Boolean = true,
     required: Boolean = false,
+    target: FieldTarget? = null,
 ) {
     val (label, tag) = when (part) {
         NamePart.FirstHe -> K.NAMES_FIRST_HE to "first-he"
@@ -78,7 +81,7 @@ fun NamePartField(
     }
     OmniTextField(
         value = value, onValueChange = onChange, label = str(label), maxLength = NAME_PART_MAX, ltr = !part.isHe,
-        error = error?.let { str(it) }, modifier = Modifier.testTag("$prefix-$tag"), enabled = enabled, required = required,
+        error = error?.let { str(it) }, modifier = (if (target != null) Modifier.fieldTarget(target, focusable = true) else Modifier).testTag("$prefix-$tag"), enabled = enabled, required = required,
         imeAction = ImeAction.Next,
     )
 }
