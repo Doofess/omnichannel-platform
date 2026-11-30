@@ -1,4 +1,4 @@
-package dev.omni.pilot.members
+package dev.omni.pilot.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester

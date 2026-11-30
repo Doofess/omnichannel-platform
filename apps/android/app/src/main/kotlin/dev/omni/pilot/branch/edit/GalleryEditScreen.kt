@@ -18,8 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import dev.omni.pilot.members.fieldTarget
-import dev.omni.pilot.members.rememberFieldTarget
+import dev.omni.pilot.ui.fieldTarget
+import dev.omni.pilot.ui.rememberFieldTarget
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope

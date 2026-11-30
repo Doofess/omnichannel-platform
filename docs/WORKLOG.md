@@ -9350,6 +9350,52 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 **Commit or PR**
 - Branch `worktree-q2-flagship`, PR #233: `421eb17a` (D545 and the plan), `820aedf3` (the research and the picks), `cc206eab` (pre-merge review round 1), then the round-2 fixes in the PR's head commit.
 
+## November 30, 2026 — Claude — Issue #213: the register window brings the first field in error into view
+
+**Changed files**
+- Android: `members/RegisterMemberModel.kt` (`focusTick`), `members/RegisterMemberDialog.kt` (targets and the reveal), `ui/NameFields.kt` and `members/GenderBirthFields.kt` (optional targets). `members/FieldTarget.kt` moved to `ui/FieldTarget.kt`, with the imports of 6 `branch/edit` and 12 `members` files. Tests: `RegisterMemberModelTest` (7 new) and `RegisterMemberDialogTest` (13 new).
+- Windows: `members/RegisterMemberDialog.tsx` (focus on the first `aria-invalid` field; Open existing for a duplicate phone). Tests: `test/renderer/members/register.test.tsx` (15 new).
+- Docs: the plan `docs/superpowers/plans/2026-11-30-register-reveal.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- Issue #213, found in the pre-merge review of #212 (S29); constraint 18; D431.
+- Rulings for the user to overrule:
+  - The reveal follows each press that finds an error, so the same error again reveals again.
+  - Field errors come before the banner.
+  - A duplicate phone (`PHONE_ALREADY_REGISTERED`) brings "Open existing" into view on both apps and focuses it on Windows, and on Android while a keyboard is in use (Compose gives a button the focus only then; on touch the reveal is the scroll).
+  - A failed activation after a saved registration brings its banner into view on Android and focuses Retry on Windows.
+- Not paired (it was so before this branch): `PHONE_IS_STAFF` is a banner on Android and an inline phone error on Windows.
+
+**Verification**
+- Built by the android and desktop agents in parallel, test-first; Claude read each diff and moved one Windows effect below its helpers.
+- Before the review, at `67f4f868`:
+  - Android gate: exit 0, 3510 tests passed (Claude's run).
+  - Desktop: 2223 passed (the agent's run); Claude's run of `register.test.tsx`: 49 passed.
+  - `pnpm typecheck`: exit 0.
+- Whole-branch review (omni-reviewer): no critical or important findings, 3 minor. All three were fixed:
+  1. `ui` imported `FieldTarget` from `members`; it moved to `ui`.
+  2. The Android banner test passed without the change. It now runs in a 640 x 200 dp window at font scale 2, where the confirmation scrolls, and failed when the banner reveal was removed.
+  3. Windows focused nothing after a duplicate phone; Open existing now takes the focus.
+- After the fix pass, the agents' runs: Android gate exit 0 with 3511 tests; desktop 2223 passed; typecheck exit 0.
+- Claude's local checks on the merged head `faf5adae`: `bash scripts/android-gate.sh` exit 0, 3511 tests passed, drift, Kotlin models, strings and calendar vectors ok; `pnpm typecheck` exit 0; `pnpm test:hooks` 298 passed, 0 failed; `pnpm test:desktop` 2223 passed; `pnpm test` 1755 passed, 1 skipped.
+- Pre-merge review round 1 (`/code-review high`, 5 small findings): four fixed (the `focusTick` KDoc now covers a failure that stays on the confirmation; the Windows test count is 15; the plan's `FieldTarget` path and ticks; the two Windows effects note their narrow dependencies). Not changed: on Android a `PHONE_IS_STAFF` refusal reveals its banner and focuses no field, because the banner is the only line that explains it and focusing the phone field would scroll it away on a short screen; the difference from Windows predates this branch.
+- Pre-merge review round 2 (5 small findings):
+  - fixed: a failed activation after a saved registration (and a failed retry) now grows `focusTick` on Android, so its banner comes into view (2 model tests and a 360 x 360 dp window test at font scale 2, each red without the fix; the agent's gate: exit 0, 3514 tests); the plan's constraints say what shipped; this entry names PR #234 and every commit.
+  - not changed: a duplicate phone on a short screen scrolls to Open existing and can leave the banner above. That button is the way on and its words say why, while `PHONE_IS_STAFF` has no action, so its banner is what stays in view.
+  - not changed: on Windows a failure that stays on the confirmation reveals nothing. The confirmation body there is short and its banner sits at its top in view, so the two apps differ only in code, not in what a person sees.
+
+- Pre-merge review round 3 (3 small findings; the user chose "Fix all three, last round"): Windows now focuses Retry after a failed activation, with tests; the Android test counts are 7 and 13; the Android KDoc and these docs say Open existing takes the focus only with a keyboard.
+
+**Open questions**
+- A flaky test to watch: one gate run under heavy load (three Android builds at once) failed `SettingsScreenTest` "a failed list load shows the load error and the address can still be cleared" on a 60 s Compose idle timeout (84.7 s); it passed alone (47/47, 0.97 s) and in the next full gate. That file is not changed here.
+
+**Next action**
+- The pull request and its pre-merge review, then merge.
+- Then Q3 (D555, material3 1.5.0), whose PR also carries the round-4 wording points of PR #233.
+
+**Commit or PR**
+- Branch `worktree-i213-register-reveal`, PR #234: `67f4f868` (the fix), `f20a9709` (the whole-branch review fixes), a merge of `main`, `faf5adae` (this entry), `c234ec69` (pre-merge review round 1), then round 2's fixes in the PR's head commit.
+
 ## November 30, 2026 — Claude — Q3: material3 1.5.0 (D555), and PR #233's round-4 wording points
 
 **Changed files**
