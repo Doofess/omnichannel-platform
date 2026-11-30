@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 130890,
-      "sha256": "76543aaa2d2480a35706192c50f9a328b9b978844b3588de3a4ab718a0b1f49a"
+      "bytes": 131013,
+      "sha256": "92011a336d467a471f96a2e899aec5dbb1f6136ff91d0fc7874c8c4de798413c"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1324613,
-      "sha256": "28c69c4108ade2024d07c8c2c2ebf19c77ca6913c65052dee1025d26fb4b1f55"
+      "bytes": 1325829,
+      "sha256": "3a721f2e45c20d2ede317af47230d67e85d878ff4537e7e172b1ab84deba2dcb"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3575,8 +3575,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-30-material3-1-5.md",
-      "bytes": 4186,
-      "sha256": "989e5b4f3f21e061504da82fce2b20779ed6aa62f8a96257a8fef66259fb227f"
+      "bytes": 4614,
+      "sha256": "77a7a259b5714c5a53275afa7605fb7598d929ad1af624755743992037f5869c"
     }
   ]
 }

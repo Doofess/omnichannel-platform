@@ -9374,6 +9374,11 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
   - `bash scripts/android-gate.sh`: exit 0, 3494 tests passed, with drift, Kotlin models, strings and calendar vectors ok;
   - `pnpm typecheck` exit 0; `pnpm test:hooks` 298 passed, 0 failed; `pnpm test:desktop` 2208 passed; `pnpm test` 1755 passed, 1 skipped.
 - Pre-merge review round 1 (`/code-review high`, 4 small findings, all fixed): the plan now says what was built (the pin) and ticks its steps; this entry quotes Claude's gate run; FRONTEND_PLAN's D552 note no longer splits its sentence; the `ExposedDropdownMenu` import is in order.
+- Pre-merge review round 2 (1 important, 5 small, all fixed):
+  - important: `PickerLanguage` provided `LocalProvidableLocaleList`, which Compose restricts to its own library group and to tests. The picker now takes its locale through material3's public `DatePickerState(locale, ...)`.
+    Claude's runs after the change (the android agent's run ended in the laptop's standby): `DatePickerDialogTest`, `SalesScreenTest` and `StaffScreenTest` pass; with the locale replaced by `Locale.US`, 10 of 29 date picker and sales tests fail; restored, the full gate: exit 0, 3494 tests. The factory carries no experimental annotation (javap on `DatePickerKt`). The agent's earlier gate failed only on two `StaffScreenTest` 60 s Compose idle timeouts during the standby; that class passed in Claude's run.
+  - a comment beside the `material3` pin says when it goes; the plan notes the relaxed test constraint; this entry's commit list and Windows line; STATUS says "no intended change in look".
+- Windows (D431): not paired. The material3 move and the picker's locale are Android-only; the Windows app keeps its own date input and has no material3.
 - Review Focus answers (the agent's):
   - no Slider, `SecureTextField`, bottom sheet or `TopAppBar` is used;
   - the checkbox's mark geometry was recalibrated in 1.5.0, and no test pins it (two display-only checkboxes, `RecoveryDialog.kt:69` and `PhoneChangeDialog.kt:48`);
@@ -9386,4 +9391,4 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - The PR and its pre-merge review, then Q4 (D546, the solid surfaces).
 
 **Commit or PR**
-- Branch `worktree-q3-material-15`: `13f22d98` (material3 1.5.0), a merge of `main`, then the docs in the PR's head commit.
+- Branch `worktree-q3-material-15`, PR #235: `13f22d98` (material3 1.5.0), a merge of `main`, `806b4a75` (the docs), `7f3ae82e` (pre-merge review round 1), then round 2's fixes in the PR's head commit.
