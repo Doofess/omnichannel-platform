@@ -83,6 +83,8 @@ internal fun SwitchRow(label: String, checked: Boolean, tag: String, enabled: Bo
  * `register-activation-failed`, `register-retry`, `register-open-member`.
  * A press that found something wrong (Continue, a refused registration, a failed activation) brings the first field in error into view and focuses it, in the
  * order the fields show, then Open existing for a duplicate phone, or the banner when only the banner has the error (constraint 18, issue #213); opening the window reveals nothing.
+ * Open existing is a button: on a touch screen it is only brought into view, because Compose gives a button the focus only while a
+ * keyboard is in use (the Robolectric tests run that way).
  */
 @Composable
 fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
@@ -108,7 +110,8 @@ fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
                 s.clientNumberError != null -> clientAt.reveal(focusIt = true)
                 s.birthError != null -> birthAt.reveal(focusIt = true)
                 s.emailError != null -> emailAt.reveal(focusIt = true)
-                // A duplicate phone offers the member already registered: that button is the way on, not the banner.
+                // A duplicate phone offers the member already registered: that button is the way on, not the banner. It takes the
+                // focus only with a keyboard; on touch the reveal is the scroll.
                 s.existing -> existingAt.reveal(focusIt = true)
                 s.error != null -> bannerAt.reveal()
             }

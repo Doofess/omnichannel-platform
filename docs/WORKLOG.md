@@ -9353,7 +9353,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 ## November 30, 2026 — Claude — Issue #213: the register window brings the first field in error into view
 
 **Changed files**
-- Android: `members/RegisterMemberModel.kt` (`focusTick`), `members/RegisterMemberDialog.kt` (targets and the reveal), `ui/NameFields.kt` and `members/GenderBirthFields.kt` (optional targets). `members/FieldTarget.kt` moved to `ui/FieldTarget.kt`, with the imports of 6 `branch/edit` and 12 `members` files. Tests: `RegisterMemberModelTest` (5 new) and `RegisterMemberDialogTest` (12 new).
+- Android: `members/RegisterMemberModel.kt` (`focusTick`), `members/RegisterMemberDialog.kt` (targets and the reveal), `ui/NameFields.kt` and `members/GenderBirthFields.kt` (optional targets). `members/FieldTarget.kt` moved to `ui/FieldTarget.kt`, with the imports of 6 `branch/edit` and 12 `members` files. Tests: `RegisterMemberModelTest` (7 new) and `RegisterMemberDialogTest` (13 new).
 - Windows: `members/RegisterMemberDialog.tsx` (focus on the first `aria-invalid` field; Open existing for a duplicate phone). Tests: `test/renderer/members/register.test.tsx` (15 new).
 - Docs: the plan `docs/superpowers/plans/2026-11-30-register-reveal.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
 
@@ -9362,7 +9362,8 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - Rulings for the user to overrule:
   - The reveal follows each press that finds an error, so the same error again reveals again.
   - Field errors come before the banner.
-  - A duplicate phone (`PHONE_ALREADY_REGISTERED`) brings "Open existing" into view and focuses it on both apps.
+  - A duplicate phone (`PHONE_ALREADY_REGISTERED`) brings "Open existing" into view on both apps and focuses it on Windows, and on Android while a keyboard is in use (Compose gives a button the focus only then; on touch the reveal is the scroll).
+  - A failed activation after a saved registration brings its banner into view on Android and focuses Retry on Windows.
 - Not paired (it was so before this branch): `PHONE_IS_STAFF` is a banner on Android and an inline phone error on Windows.
 
 **Verification**
@@ -9382,6 +9383,8 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
   - fixed: a failed activation after a saved registration (and a failed retry) now grows `focusTick` on Android, so its banner comes into view (2 model tests and a 360 x 360 dp window test at font scale 2, each red without the fix; the agent's gate: exit 0, 3514 tests); the plan's constraints say what shipped; this entry names PR #234 and every commit.
   - not changed: a duplicate phone on a short screen scrolls to Open existing and can leave the banner above. That button is the way on and its words say why, while `PHONE_IS_STAFF` has no action, so its banner is what stays in view.
   - not changed: on Windows a failure that stays on the confirmation reveals nothing. The confirmation body there is short and its banner sits at its top in view, so the two apps differ only in code, not in what a person sees.
+
+- Pre-merge review round 3 (3 small findings; the user chose "Fix all three, last round"): Windows now focuses Retry after a failed activation, with tests; the Android test counts are 7 and 13; the Android KDoc and these docs say Open existing takes the focus only with a keyboard.
 
 **Open questions**
 - A flaky test to watch: one gate run under heavy load (three Android builds at once) failed `SettingsScreenTest` "a failed list load shows the load error and the address can still be cleared" on a 60 s Compose idle timeout (84.7 s); it passed alone (47/47, 0.97 s) and in the next full gate. That file is not changed here.

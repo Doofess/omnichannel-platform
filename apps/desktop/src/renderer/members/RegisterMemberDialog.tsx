@@ -163,6 +163,14 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     if (fieldFailure) revealFirstError();
     else if (existing) body.current?.querySelector<HTMLElement>('[data-testid="register-open-existing"]')?.focus();
   }, [regFailure]); // eslint-disable-line react-hooks/exhaustive-deps -- `fieldFailure` and `existing` are read from `regFailure`
+  // A refused activation after the registration was saved (or a failed retry) swaps Confirm for the failed state, so the focus
+  // would fall to the page body. Retry takes it, which scrolls the failed state into view. Each answer is a new object, and a
+  // retry clears it first, so every failure reveals again; Retry mounts one render after the failure, hence `activationShown`.
+  const activationFailure = act.failure;
+  const activationShown = registered !== null && activationFailed;
+  useEffect(() => {
+    if (activationFailure && activationShown) body.current?.closest('dialog')?.querySelector<HTMLElement>('[data-testid="register-retry"]')?.focus();
+  }, [activationFailure, activationShown]);
 
   const next = () => {
     // Names are optional (D466): a language that has any part needs both, each part in its own letters.

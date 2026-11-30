@@ -626,6 +626,44 @@ describe('RegisterMemberDialog reveals the first field in error (#213)', () => {
     expect(focused()).not.toBeInstanceOf(HTMLInputElement);
   });
 
+  /** Activate now is on, the registration is saved and the activation is refused; the focus was on Confirm. */
+  const refusedActivation = async () => {
+    const m = mount('manager', { setMemberActivity: () => problem('FORBIDDEN', 403) });
+    await fill(m.host);
+    await click(id(m.host, 'register-activate'));
+    await click(id(m.host, 'register-continue'));
+    id(m.host, 'register-confirm')!.focus();
+    await confirm(m.host);
+    await flush();
+    return m;
+  };
+
+  it('a refused activation after a saved registration focuses Retry, which brings the failed state into view', async () => {
+    const { host } = await refusedActivation();
+    // The Confirm button that held the focus is gone; the keyboard lands on Retry, not on the document body.
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(focused()).toBe(id(host, 'register-retry'));
+  });
+
+  it('a second refusal after pressing Retry focuses Retry again', async () => {
+    const { host, call } = await refusedActivation();
+    id(host, 'register-open-member')!.focus();
+    expect(focused()).not.toBe(id(host, 'register-retry'));
+    await click(id(host, 'register-retry'));
+    await flush();
+    expect(calls(call, 'setMemberActivity')).toHaveLength(2);
+    expect(focused()).toBe(id(host, 'register-retry'));
+  });
+
+  it('a registration with no activation never focuses Retry', async () => {
+    const { host } = mount('manager', { registerMember: () => problem('PHONE_ALREADY_REGISTERED') });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(id(host, 'register-retry')).toBeNull();
+    expect(focused()).toBe(id(host, 'register-open-existing'));
+  });
+
   it('opening, typing, a clean Continue and Back from the confirmation focus no field (Review Focus 5)', async () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     const { host } = mount('manager');

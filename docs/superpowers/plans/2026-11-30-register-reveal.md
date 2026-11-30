@@ -17,7 +17,7 @@
 - No string, contract, API or migration change.
 - The order of reveal is the order on screen: Hebrew first name, Hebrew last name, English first name, English last name, phone, client number, birth date, email.
 - Reveal and focus happen only on a press that found an error, never while typing and never on open: a Continue with an error; a refused registration, whether it returns to the form with a field error (`PHONE_INVALID`, `CLIENT_NUMBER_INVALID`, `CLIENT_NUMBER_TAKEN`) or stays on the confirmation with its banner; and, on Android, a failed activation after a saved registration.
-- As built after the reviews: a duplicate phone (`PHONE_ALREADY_REGISTERED`) brings "Open existing" into view and focuses it on both apps, because that button is the way on and its words say why. Other banner-only errors (`PHONE_IS_STAFF` on Android, any other `error`) reveal the banner at the top, as `CardEditScreen` does with `bannerAt`, and focus no field, because the banner is the only line that explains them.
+- As built after the reviews: a duplicate phone (`PHONE_ALREADY_REGISTERED`) brings "Open existing" into view on both apps and focuses it (on Android only while a keyboard is in use, since Compose gives a button the focus only then), because that button is the way on and its words say why. Other banner-only errors (`PHONE_IS_STAFF` on Android, any other `error`) reveal the banner at the top, as `CardEditScreen` does with `bannerAt`, and focus no field, because the banner is the only line that explains them.
 - `NameFields`' other callers keep working unchanged: the new parameter is optional.
 
 ## Review Focus
