@@ -1,5 +1,8 @@
 package dev.omni.pilot.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -102,6 +105,22 @@ class DatePickerDialogTest {
         assertTrue(!rule.isSelectableDate(dayToPickerMillis(max.plusDays(1))))
         assertTrue(rule.isSelectableYear(2024) && rule.isSelectableYear(2026))
         assertTrue(!rule.isSelectableYear(2023) && !rule.isSelectableYear(2027))
+    }
+
+    @Test fun `a day tapped while the window is open stays chosen when the caller's range moves`() {
+        // The Sales To picker's max is today: at midnight it moves on while the window is open.
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Jerusalem"))
+        var hi by mutableStateOf(max)
+        rule.setOmni(Lang.he) {
+            OmniDatePickerDialog("title-text", start, min, hi, onChoose = { chosen = it }, onDismiss = { dismissed++ })
+        }
+        rule.waitForIdle()
+        rule.onNode(dayHe(15, "בנובמבר", 2026)).performClick()
+        hi = max.plusDays(1)
+        rule.waitForIdle()
+        rule.onNodeWithTag("date-picker-choose").performClick()
+        rule.waitForIdle()
+        assertEquals(LocalDate.of(2026, 11, 15), chosen)
     }
 
     @Test fun `the window greys out the day after max and keeps max itself`() {

@@ -178,7 +178,9 @@ internal fun pickerLocale(lang: Lang): Locale = Locale.forLanguageTag(if (lang =
  * The picker's state in the app's language: material3 1.5.0's public `DatePickerState(locale, ...)` factory takes the locale
  * itself (month and weekday names, the first day of the week, the day buttons' texts), so nothing restricted is provided. Kept
  * across recomposition and a configuration change like `rememberDatePickerState` keeps it (the chosen day and the month on
- * show), and made again when the language, the day it opens on or the range change.
+ * show) for as long as the window is open, and made again only when the language changes: like `rememberDatePickerState`, it
+ * keeps the day it opened on and the range it was made with, so a caller's range that moves while the window is open (the Sales
+ * To picker's today, at midnight) does not drop a day the person has just tapped.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -200,7 +202,7 @@ private fun rememberPickerState(lang: Lang, shown: LocalDate, min: LocalDate, ma
             },
         )
     }
-    return rememberSaveable(lang, shown, min, max, saver = saver) {
+    return rememberSaveable(lang, saver = saver) {
         DatePickerState(
             locale = locale,
             initialSelectedDateMillis = dayToPickerMillis(shown),
