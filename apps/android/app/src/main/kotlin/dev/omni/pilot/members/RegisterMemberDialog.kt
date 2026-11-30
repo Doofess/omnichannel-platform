@@ -81,7 +81,7 @@ internal fun SwitchRow(label: String, checked: Boolean, tag: String, enabled: Bo
  * `register-activate`, `register-starts-inactive`, `register-open-existing`, `register-existing-not-found`,
  * `register-cancel`, `register-continue`, `register-summary`, `register-back`, `register-confirm`,
  * `register-activation-failed`, `register-retry`, `register-open-member`.
- * A press that found something wrong (Continue, a refused registration) brings the first field in error into view and focuses it, in the
+ * A press that found something wrong (Continue, a refused registration, a failed activation) brings the first field in error into view and focuses it, in the
  * order the fields show, then Open existing for a duplicate phone, or the banner when only the banner has the error (constraint 18, issue #213); opening the window reveals nothing.
  */
 @Composable

@@ -48,8 +48,8 @@ import kotlinx.coroutines.launch
  * registration is saved but the follow-up activation was not done. [existing] is the duplicate-phone state (the window
  * offers the member already registered), [existingNotFound] says that member could not be listed. [restored] says the register
  * answer was the hidden earlier card of a number that came back from the staff pool (D500), not a new one. [focusTick] grows each
- * time a press found something wrong: a Continue with an error, or any refused registration (one that returns to the form, or another
- * failure that stays on the confirmation with its banner), so the window brings the first field in error, Open existing or the banner
+ * time a press found something wrong: a Continue with an error, any refused registration (one that returns to the form, or another
+ * failure that stays on the confirmation with its banner), or a failed activation (after the registration, or on its retry), so the window brings the first field in error, Open existing or the banner
  * into view (constraint 18, issue #213); typing, opening and [RegisterMemberModel.back] leave it.
  */
 data class RegisterMemberState(
@@ -150,7 +150,8 @@ class RegisterMemberModel(
             val answered = api.setMemberActivity(acting.branchId, acting.role, id, body, Mutation(key))
             _state.update { it.copy(registered = answered) }
         },
-        onError = { e -> _state.update { it.copy(activationFailed = true, error = errorRef(e)) } },
+        // The retry's failure comes through here too, so every refused activation grows the tick.
+        onError = { e -> _state.update { it.copy(activationFailed = true, error = errorRef(e), focusTick = it.focusTick + 1) } },
         reload = {
             val id = _state.value.registered?.id
             if (id == null) {

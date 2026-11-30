@@ -271,6 +271,28 @@ class RegisterMemberDialogTest {
         rule.onNodeWithTag("register-client").assertIsNotFocused()
     }
 
+    /**
+     * The registration is saved and the activation refused: the window swaps the confirmation for the failed-activation view, whose
+     * first banner fills the scrolling body of this short window at large text (the three stacked buttons take the rest), so the
+     * error banner under it starts below the fold unless the window reveals it. The confirmation is not scrolled first: a scroll
+     * kept from it would be clamped to the bottom of the shorter view and show the banner anyway.
+     */
+    @Config(sdk = [35], qualifiers = "w360dp-h360dp", fontScale = 2.0f)
+    @Test fun `a refused activation after the registration brings the error banner into view`() {
+        val row = MemberFixtures.member().replace(""""active":true""", """"active":false""")
+        fake.on("POST", "/branches/b1/members", Answer.ok(row.dropLast(1) + ""","restored":false}"""))
+        fake.on("POST", "/branches/b1/members/m1/activity", Answer.problem(403, "FORBIDDEN"))
+        val model = valid()
+        model.setActivateNow(true)
+        model.next()
+        show(model)
+        rule.waitUntil(5_000) { exists("register-confirm") }
+        rule.onNodeWithTag("register-confirm").performClick()
+        rule.waitUntil(5_000) { exists("register-error") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("register-error").assertIsDisplayed()
+    }
+
     @Config(sdk = [35], qualifiers = "w360dp-h640dp")
     @Test fun `a refusal with PHONE_ALREADY_REGISTERED brings Open existing into view and focuses it`() {
         fake.on("POST", "/branches/b1/members", Answer.problem(409, "PHONE_ALREADY_REGISTERED"))

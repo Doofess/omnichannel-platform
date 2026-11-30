@@ -639,6 +639,34 @@ class RegisterMemberModelTest {
         assertEquals("PHONE_IS_STAFF", staff.state.value.error)
     }
 
+    @Test fun `focusTick grows when the activation is refused after the registration went through`() = runBlocking {
+        fake.on("POST", list, registered())
+        fake.on("POST", activity, Answer.problem(403, "FORBIDDEN"))
+        val m = model()
+        m.setActivateNow(true)
+        m.fill()
+        assertEquals(0, m.state.value.focusTick)
+        m.press()
+        assertTrue(m.state.value.activationFailed)
+        assertEquals("FORBIDDEN", m.state.value.error)
+        assertEquals(1, m.state.value.focusTick)
+    }
+
+    @Test fun `focusTick grows again when the retry of the activation fails`() = runBlocking {
+        fake.on("POST", list, registered())
+        fake.on("POST", activity, Answer.problem(403, "FORBIDDEN"), Answer.problem(403, "FORBIDDEN"))
+        val m = model()
+        m.setActivateNow(true)
+        m.fill()
+        m.press()
+        assertEquals(1, m.state.value.focusTick)
+        m.retryActivation()
+        awaitUntil { !m.state.value.busy }
+        assertEquals(2, fake.requestsTo("POST", activity).size)
+        assertTrue(m.state.value.activationFailed)
+        assertEquals(2, m.state.value.focusTick)
+    }
+
     @Test fun `focusTick grows for PHONE_INVALID, CLIENT_NUMBER_INVALID, PHONE_ALREADY_REGISTERED and another failure`() = runBlocking {
         for ((status, code) in listOf(400 to "PHONE_INVALID", 400 to "CLIENT_NUMBER_INVALID", 409 to "PHONE_ALREADY_REGISTERED", 500 to "INTERNAL")) {
             fake.on("POST", list, Answer.problem(status, code))
