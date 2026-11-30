@@ -13,10 +13,11 @@ import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,15 +59,12 @@ fun OmniDatePickerDialog(
     testTag: String = "date-picker",
 ) {
     val shown = if (max < min) start else start.coerceIn(min, max)
+    val lang = LocalStrings.current.lang
     OmniDialog(title = title, onDismiss = onDismiss, testTag = testTag) {
         // The calendar and the words Material speaks itself (its month and year buttons' descriptions) follow the app's language,
         // not the device's.
-        PickerLanguage(LocalStrings.current.lang) {
-            val state = rememberDatePickerState(
-                initialSelectedDateMillis = dayToPickerMillis(shown),
-                yearRange = minOf(min.year, shown.year)..maxOf(max.year, shown.year),
-                selectableDates = selectableBetween(min, max),
-            )
+        PickerLanguage(lang) {
+            val state = rememberPickerState(lang, shown, min, max)
             FitWidth {
                 DatePicker(
                     state = state,
@@ -177,8 +175,47 @@ internal fun selectableBetween(min: LocalDate, max: LocalDate): SelectableDates 
 internal fun pickerLocale(lang: Lang): Locale = Locale.forLanguageTag(if (lang == Lang.he) "he-IL" else "en-IL")
 
 /**
- * Runs [content] with [LocalConfiguration] and [LocalContext] in the app's language: the calendar reads its locale from the
- * configuration (month and weekday names, first day of the week), and Material reads its own texts from the context's resources.
+ * The picker's state in the app's language: material3 1.5.0's public `DatePickerState(locale, ...)` factory takes the locale
+ * itself (month and weekday names, the first day of the week, the day buttons' texts), so nothing restricted is provided. Kept
+ * across recomposition and a configuration change like `rememberDatePickerState` keeps it (the chosen day and the month on
+ * show) for as long as the window is open, and made again only when the language changes: like `rememberDatePickerState`, it
+ * keeps the day it opened on and the range it was made with, so a caller's range that moves while the window is open (the Sales
+ * To picker's today, at midnight) does not drop a day the person has just tapped.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberPickerState(lang: Lang, shown: LocalDate, min: LocalDate, max: LocalDate): DatePickerState {
+    val locale = pickerLocale(lang)
+    val years = minOf(min.year, shown.year)..maxOf(max.year, shown.year)
+    val selectable = remember(min, max) { selectableBetween(min, max) }
+    val saver = remember(locale, years, selectable) {
+        Saver<DatePickerState, List<Long?>>(
+            save = { arrayListOf(it.selectedDateMillis, it.displayedMonthMillis) },
+            restore = { saved ->
+                DatePickerState(
+                    locale = locale,
+                    initialSelectedDateMillis = saved[0],
+                    initialDisplayedMonthMillis = saved[1],
+                    yearRange = years,
+                    selectableDates = selectable,
+                )
+            },
+        )
+    }
+    return rememberSaveable(lang, saver = saver) {
+        DatePickerState(
+            locale = locale,
+            initialSelectedDateMillis = dayToPickerMillis(shown),
+            yearRange = years,
+            selectableDates = selectable,
+        )
+    }
+}
+
+/**
+ * Runs [content] with [LocalConfiguration] and [LocalContext] in the app's language: the calendar's own locale comes from its
+ * state ([rememberPickerState]), and Material reads its own texts (the month and year button's description, the month arrows)
+ * from the context's resources, which this makes the app's, not the device's.
  */
 @Composable
 internal fun PickerLanguage(lang: Lang, content: @Composable () -> Unit) {
@@ -188,5 +225,9 @@ internal fun PickerLanguage(lang: Lang, content: @Composable () -> Unit) {
         Configuration(current).apply { setLocale(pickerLocale(lang)) }
     }
     val context = remember(base, config) { base.createConfigurationContext(config) }
-    CompositionLocalProvider(LocalConfiguration provides config, LocalContext provides context, content = content)
+    CompositionLocalProvider(
+        LocalConfiguration provides config,
+        LocalContext provides context,
+        content = content,
+    )
 }

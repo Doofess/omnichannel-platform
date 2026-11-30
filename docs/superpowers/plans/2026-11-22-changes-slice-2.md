@@ -66,7 +66,7 @@ A PR goes up every few items. Later items get their tasks added here when they a
 | S36 | Branch page title: name and address, chain logo on the other side | built (D540, plan `2026-11-29-branch-page-title.md`): name over address in the title bar, the Gold's badge clipped to its circle at the end, the pin kept; the hand check waits for the end of the file |
 | Q1 | D508: first and last name as separate fields, in both languages (user, 2026-11-24) | built (D542-D544, plan `2026-11-29-first-last-names.md`): four name fields per person in both apps, the greeting and the staff month by the saved first name, import template v4; the hand check waits for the end of the file |
 | Q2 | Research: the style and design of today's Android flagship apps for the Kotlin app, with the user's reference pictures (D534; user's message, 2026-11-27) | done (D545-D556, plan `2026-11-29-android-flagship-research.md`): `docs/research/2026-11-29-android-flagship-apps.md`, 30 items; the user's picks are queued as Q3-Q12, built before the one hand check (D556) |
-| Q3 | D555: material3 1.5.0 (A27) | queued |
+| Q3 | D555: material3 1.5.0 (A27) | built (D555, plan `2026-11-30-material3-1-5.md`): material3 pinned at 1.5.0 on the current BOM, no look change; the BOM move waits for `compileSdk` 37.1 |
 | Q4 | D546: solid surfaces: colour roles, no glass, short bottom bar, flat title bar, Material window look, drawer rows (A25, A01, A06, A07, A14, A28) | queued |
 | Q5 | D547: ripple, flat buttons and cards, switches with a check and an X (A04, A29, A05) | queued |
 | Q6 | D548: the success note as Android's snackbar (A03) | queued |
