@@ -635,8 +635,8 @@
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
-      "bytes": 23368,
-      "sha256": "ee38cb9b11114d0f39ac2b0acb286528955da301168c052d432f96ceea6c9fc9"
+      "bytes": 23370,
+      "sha256": "4d6de3e390e1638568a103ea5d4b08677fefdb27208dcb0ee2cff61ccaee8e01"
     },
     {
       "path": "docs/pilot/BENCHMARKS.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 267063,
-      "sha256": "69949a5f6ab1094d6e10767710f9e70f3b2b602c355f4a7a531132f713606d54"
+      "bytes": 267346,
+      "sha256": "b51f31b794a492ca1386cc3dde0c9992b1441e4c3cc9fdd7a7781f5d59ceb3a7"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 75595,
-      "sha256": "0c925b1efeca14b5afa97a6d5680ad2ecc5629b6f8d661715f5f02ffcac5242e"
+      "bytes": 76045,
+      "sha256": "cbf2bab5a73fb2a5ffc5be92f1f661720658efc5049702639e05b5ac21c5f536"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 30284,
-      "sha256": "efffb602396dea4d831061b822325a05d500aa6a6f88bb92f58bb3f6c3249df8"
+      "bytes": 30287,
+      "sha256": "df5ee18da15da99db3714ff5672164acdf6cdbedacf64e8cd2729a7791c99414"
     },
     {
       "path": "docs/pilot/RESEARCH.md",

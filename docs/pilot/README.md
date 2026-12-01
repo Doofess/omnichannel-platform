@@ -43,7 +43,7 @@ Both Claude and Codex start with root AGENTS.md and docs/STATUS.md, COLLABORATIO
 - [Product-quality research](RESEARCH.md): competitor patterns, primary platform constraints, recommendations and tradeoffs.
 - [Source ledger](SOURCES.md): URLs, evidence type and limitations; research access date October 11, 2026.
 - [Launch readiness and operations blockers](LAUNCH_READINESS.md): public store and staff Windows Electron release (earlier web release revised by D146), privacy/accessibility review, account ownership, support, restore and whole-branch onboarding gates; evidence and applicability remain open.
-- [Proposed data model and API contract](DATA_MODEL_AND_API.md): 39 entities, database invariants, atomic booking/move/publish sequences, RLS outline, 82 versioned endpoints and open questions Q01–Q19. Proposal only.
+- [Proposed data model and API contract](DATA_MODEL_AND_API.md): 39 entities, database invariants, atomic booking/move/publish sequences, RLS outline, 82 versioned endpoints and open questions OQ01–OQ19. Proposal only.
 - [Screen journeys](SCREEN_JOURNEYS.md) and [clickable Hebrew mockup](mockups/screen-journeys.html): 42 phone/desktop screens with IDs, all-state annotations, visual tokens (D143/D144) and cross-role journeys J1–J7. Synthetic data; proposal only.
 - [Pilot quality and validation plan](QUALITY_PLAN.md): proposed release gates, user-study scenarios and metrics.
 - [Broader frontend plan](../FRONTEND_PLAN.md): future role/channel coverage; filter against this pilot scope before implementing.
@@ -70,7 +70,7 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 - **Consultant meetings (D223):** no booking of any kind, consultant meetings included, while a member's membership is inactive (switch off, expiry passed, or new and not yet activated).
 - **Couples details (D224-D227):** the couple's trainer is both partners' personal trainer (link only with the same trainer; reassigning one partner reassigns both); partners see each other's name only; a manager may override a missing couples workout per partner; couples import comes in one later importer update before launch. Plan 15 ([plan](../superpowers/plans/2026-10-24-couples-workouts.md)) builds couples workouts.
 - **Plan 15 built (not deployed):** couples workouts on the API and database side (couple link and unlink, couples packages with one shared expiry, couples sessions booked by staff or either partner, standing couples times; DATA_MODEL_AND_API section 2.4, 4.1-4.8, 5.5) on branch `feat/couples-workouts`. Phone and Windows screens for couples come with the client plans; the importer needs its couples columns first (D227).
-- **Plan 14 built (not deployed):** the member administration API (DATA_MODEL_AND_API §5.5: member list and card, phone registration, packages with optional price, credits, trainer reassignment, activity switch, membership expiry, admission revocation) implements D213, D216, D217 and D220-D222 on branch `feat/member-administration`; `restore-admission` stays unbuilt (Q03). Plan 15 (couples workouts) is next.
+- **Plan 14 built (not deployed):** the member administration API (DATA_MODEL_AND_API §5.5: member list and card, phone registration, packages with optional price, credits, trainer reassignment, activity switch, membership expiry, admission revocation) implements D213, D216, D217 and D220-D222 on branch `feat/member-administration`; `restore-admission` stays unbuilt (OQ03). Plan 15 (couples workouts) is next.
 
 ## Trainer and consultant profile cards — D207, October 23, 2026
 
