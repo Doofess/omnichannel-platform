@@ -1,0 +1,143 @@
+// Tests for the machine-wide slot lock (scripts/lock/slot.mjs), through its command line only.
+// Each test points the helper at its own lock folder (OMNI_LOCK_DIR) and runs harmless node commands,
+// never the real Supabase stack or the Android gate.
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SLOT = path.join(HERE, 'slot.mjs');
+const made = [];
+after(() => {
+  for (const d of made) fs.rmSync(d, { recursive: true, force: true });
+});
+
+function tmp() {
+  const d = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'slot-test-')));
+  made.push(d);
+  return d;
+}
+
+// A fixture script the locked command runs: records start and end times, optionally sleeps and exits with a code.
+function fixture(dir) {
+  const f = path.join(dir, 'work.mjs');
+  fs.writeFileSync(
+    f,
+    `import fs from 'node:fs';
+const [out, ms = '0', code = '0'] = process.argv.slice(2);
+fs.writeFileSync(out + '.start', String(Date.now()));
+setTimeout(() => { fs.writeFileSync(out + '.end', String(Date.now())); process.exit(Number(code)); }, Number(ms));
+`,
+  );
+  return f;
+}
+
+// The command string the helper hands to the shell; JSON quoting keeps paths with spaces whole in cmd and sh.
+const cmd = (script, out, ms = 0, code = 0) => `node ${JSON.stringify(script)} ${JSON.stringify(out)} ${ms} ${code}`;
+
+function env(lockDir, extra = {}) {
+  const e = { ...process.env, OMNI_LOCK_DIR: lockDir, ...extra };
+  delete e.OMNI_LOCK_HELD;
+  return e;
+}
+
+function run(lockDir, slot, command, extra) {
+  return spawnSync(process.execPath, [SLOT, slot, command], { env: env(lockDir, extra), encoding: 'utf8' });
+}
+
+function start(lockDir, slot, command) {
+  const child = spawn(process.execPath, [SLOT, slot, command], { env: env(lockDir), stdio: ['ignore', 'pipe', 'pipe'] });
+  child.out = '';
+  child.stdout.on('data', (b) => (child.out += b));
+  child.stderr.on('data', (b) => (child.out += b));
+  // 'exit', not 'close': a killed helper's orphaned command keeps the pipes open until it ends.
+  child.done = new Promise((resolve) => child.on('exit', (code) => resolve(code)));
+  return child;
+}
+
+async function waitFor(pred, ms = 15000) {
+  const until = Date.now() + ms;
+  while (!pred()) {
+    if (Date.now() > until) throw new Error('timed out waiting');
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+test('runs the command uncontested and passes its exit code through', () => {
+  const dir = tmp();
+  const work = fixture(dir);
+  const ok = run(path.join(dir, 'locks'), 'supabase', cmd(work, path.join(dir, 'a')));
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.ok(fs.existsSync(path.join(dir, 'a.end')));
+  const bad = run(path.join(dir, 'locks'), 'supabase', cmd(work, path.join(dir, 'b'), 0, 3));
+  assert.equal(bad.status, 3, bad.stderr);
+});
+
+test('a second caller waits, says what it waits for, and runs after the first releases', async () => {
+  const dir = tmp();
+  const locks = path.join(dir, 'locks');
+  const work = fixture(dir);
+  const a = path.join(dir, 'a');
+  const b = path.join(dir, 'b');
+  const first = start(locks, 'supabase', cmd(work, a, 1500));
+  await waitFor(() => fs.existsSync(a + '.start'));
+  const second = start(locks, 'supabase', cmd(work, b));
+  await waitFor(() => /waiting/i.test(second.out));
+  assert.match(second.out, /supabase/);
+  assert.match(second.out, new RegExp(`pid ${first.pid}`));
+  assert.equal(await first.done, 0, first.out);
+  assert.equal(await second.done, 0, second.out);
+  assert.ok(Number(fs.readFileSync(b + '.start', 'utf8')) >= Number(fs.readFileSync(a + '.end', 'utf8')));
+});
+
+test("a dead holder's lock is recovered", async () => {
+  const dir = tmp();
+  const locks = path.join(dir, 'locks');
+  const work = fixture(dir);
+  const a = path.join(dir, 'a');
+  // The holder is killed outright, so it cannot release; its command keeps running orphaned and ends on its own.
+  const holder = start(locks, 'android', cmd(work, a, 6000));
+  await waitFor(() => fs.existsSync(a + '.start'));
+  holder.kill('SIGKILL');
+  await holder.done;
+  const next = run(locks, 'android', cmd(work, path.join(dir, 'b')));
+  assert.equal(next.status, 0, next.stderr);
+  assert.match(next.stderr, /recover/i);
+  assert.ok(!fs.existsSync(a + '.end'), 'waited for the orphaned command instead of recovering');
+  await waitFor(() => fs.existsSync(a + '.end'), 15000);
+});
+
+test('a command already inside the slot runs the slot again without waiting for itself', () => {
+  const dir = tmp();
+  const locks = path.join(dir, 'locks');
+  const work = fixture(dir);
+  const inner = `node ${JSON.stringify(SLOT)} android ${cmd(work, path.join(dir, 'b'))}`;
+  const outer = spawnSync(process.execPath, [SLOT, 'android', inner], { env: env(locks), encoding: 'utf8', timeout: 15000 });
+  assert.equal(outer.status, 0, outer.stderr);
+  assert.ok(fs.existsSync(path.join(dir, 'b.end')));
+});
+
+test('an unknown slot is refused', () => {
+  const dir = tmp();
+  const r = run(path.join(dir, 'locks'), 'gradle', cmd(fixture(dir), path.join(dir, 'a')));
+  assert.equal(r.status, 2);
+  assert.ok(!fs.existsSync(path.join(dir, 'a.start')));
+});
+
+test('different slots do not wait for each other', async () => {
+  const dir = tmp();
+  const locks = path.join(dir, 'locks');
+  const work = fixture(dir);
+  const a = path.join(dir, 'a');
+  const first = start(locks, 'supabase', cmd(work, a, 3000));
+  await waitFor(() => fs.existsSync(a + '.start'));
+  const other = run(locks, 'android', cmd(work, path.join(dir, 'b')));
+  assert.equal(other.status, 0, other.stderr);
+  assert.ok(!fs.existsSync(a + '.end'), 'android ran while supabase was still held');
+  assert.doesNotMatch(other.stderr, /waiting/i);
+  await first.done;
+});
