@@ -9461,3 +9461,24 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 
 **Commit or PR**
 - PR #239, branch `setup/matt-plugin`, first commit bb9fdfac.
+
+## December 1, 2026 — Claude — Per-repo setup for Matt Pocock's skills
+
+**Changed files**
+- `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md`, `docs/agents/domain.md` (new), `CLAUDE.md` (a new "Agent skills" section after Tools), `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Source and status**
+- The user's explicit answers of 2026-12-01 to the setup skill's questions: GitHub Issues; the default triage labels (the lead created `needs-triage`, `needs-info`, `ready-for-agent` and `ready-for-human` on GitHub; `wontfix` existed); a single-context glossary at the root, created lazily; the D-rows in `docs/DECISIONS.md` serve as the ADRs, so there is no `docs/adr/`; the tracker doc matches marshell's (author and comment authorAssociation in issue reads). No D-row and no STATUS line, following PR #239's pattern.
+
+**Verification**
+- `git diff --cached --check` clean; each copied file compared byte for byte with its source (the tracker doc differs only in the repo name; `triage-labels.md` only in line endings, CRLF to LF); `CLAUDE.md` keeps its LF endings.
+- `pnpm test:hooks`: 292 pass, 6 fail; the same 6 failed on unmodified main in PR #239's entry.
+
+**Open questions**
+- None.
+
+**Next action**
+- The lead opens the PR; then the user types `/mattpocock-skills:grill-with-docs`.
+
+**Commit or PR**
+- Branch `agent-rollout`, one commit, not pushed.

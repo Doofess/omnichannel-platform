@@ -57,6 +57,20 @@ Each domain agent carries the tools for its area and may edit only its folders: 
 - Keep output small: quiet flags, `tail`, only failures; read long docs by heading with `offset` and `limit`.
 - Read-only side work (wide searches, long reads, web research) can go to Antigravity through `agy-ask`.
 
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues in Doofess/omnichannel-platform, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one root `GLOSSARY.md`; decisions are the D-rows in `docs/DECISIONS.md`, never `docs/adr/`. See `docs/agents/domain.md`.
+
 ## Compact instructions
 
 When compacting, keep decisions, file paths, the ledger path, open todos and failing test names.
