@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { cleanup, decisionOf, git, hook, makeRepo, reasonOf, run, shortPathOf, write } from './_helpers.mjs';
@@ -24,6 +25,28 @@ const call = (repo, tool_name, tool_input) =>
   run(SCRIPT, { tool_name, tool_input, cwd: repo, hook_event_name: 'PreToolUse' });
 
 describe('guard-files: migrations', () => {
+  it('denies a migration path that is a dangling link (the write lands somewhere unknown)', (t) => {
+    const repo = repoWithApplied();
+    const link = path.join(repo, NEW);
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    try {
+      fs.symlinkSync(path.join(repo, 'does-not-exist.sql'), link, 'file');
+    } catch {
+      // no symlink right (plain Windows): a junction to a folder removed afterwards dangles the same way
+      try {
+        const gone = path.join(repo, 'gone-folder');
+        fs.mkdirSync(gone);
+        fs.symlinkSync(gone, link, 'junction');
+        fs.rmdirSync(gone);
+      } catch {
+        return t.skip('cannot create links here');
+      }
+    }
+    const r = call(repo, 'Write', { file_path: link, content: 'x' });
+    assert.equal(decisionOf(r), 'deny');
+    assert.match(reasonOf(r), /link/i);
+  });
+
   it('denies Edit of an applied migration written by its Windows short path', (t) => {
     const repo = repoWithApplied();
     const short = shortPathOf(repo);

@@ -313,10 +313,15 @@ const MIGRATION_RE = /^supabase\/migrations\/[^/]+\.sql$/;
  * neither ref exists.
  */
 export function migrationStatus(file) {
-  const abs = realPathOf(path.resolve(normalizePath(file)));
+  const given = path.resolve(normalizePath(file));
+  const real = realPathOf(given);
+  // Guard reason: a dangling link has no real path, so a write through it lands somewhere unknown; judge the given
+  // path and fail closed (unresolved) rather than crash, because a crashing PreToolUse hook lets the call through.
+  const abs = real ?? given;
   const repo = topLevel(path.dirname(abs));
   if (!repo) return { isMigration: false, applied: false };
   const rel = toPosix(path.relative(repo, abs));
+  if (!real && MIGRATION_RE.test(rel)) return { isMigration: true, applied: true, unresolved: true, rel, repo };
   if (!MIGRATION_RE.test(rel)) return { isMigration: false, applied: false, rel, repo };
   for (const ref of ['origin/main', 'main']) {
     const exists = git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: repo });
@@ -327,7 +332,8 @@ export function migrationStatus(file) {
   return { isMigration: true, applied: null, rel, repo };
 }
 
-export function appliedMigrationReason(rel, ref) {
+export function appliedMigrationReason(rel, ref, unresolved = false) {
+  if (unresolved) return `${rel} is a link whose target can't be resolved, so a write through it lands somewhere unknown and is refused.`;
   return (
     `${rel} already exists on ${ref ?? 'origin/main'}, so it is applied and must never change. ` +
     'Leave it alone and add a new migration (`npx supabase migration new <name>`) with the follow-up change instead.'
