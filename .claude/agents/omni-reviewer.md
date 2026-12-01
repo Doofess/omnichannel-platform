@@ -26,7 +26,6 @@ These are binding:
 - `AGENTS.md` (product rules, the pilot, Working practice) and `docs/DECISIONS.md` for the D-numbers the diff touches.
 - `.claude/rules/`: `migrations.md`, `strings.md`, `android.md`, `docs.md`, `environment.md`.
 - The plan you're given: Global Constraints, Review Focus, and each task's tests.
-- The ledger's `Ruling:` lines at `.superpowers/sdd/<plan basename>/progress.md`, if it exists. Weigh each ruling; don't take it as settled.
 
 Then read the review package. Open the full files where a hunk needs context.
 

@@ -1,13 +1,10 @@
-// SessionStart hook: tells a starting, resuming or compacted session which branch it is on, which plan ledgers
-// (.superpowers/sdd/<plan>/progress.md) are active, and which local setup is missing. Node built-ins and ./lib.mjs.
-// Fails open: any error exits 0 with at most the lines gathered so far. The note is capped at 15 lines.
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+// SessionStart hook: tells a starting, resuming or compacted session which branch it is on and which local setup is
+// missing. Node built-ins and ./lib.mjs. Fails open: any error exits 0 with no note.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { git, readInput } from './lib.mjs';
-
-const MAX_LINES = 15;
-const MAX_LAST = 160;
 
 const gitOut = (cwd, args) => {
   const r = git(args, { cwd });
@@ -24,44 +21,9 @@ function findCheckout(start) {
   }
 }
 
-function subdirs(dir) {
-  try {
-    return readdirSync(dir, { withFileTypes: true })
-      .filter((e) => e.isDirectory())
-      .map((e) => path.join(dir, e.name));
-  } catch {
-    return [];
-  }
-}
-
-// Every .superpowers/sdd/*/progress.md directly under a checkout root.
-function ledgersIn(root) {
-  return subdirs(path.join(root, '.superpowers', 'sdd'))
-    .map((d) => path.join(d, 'progress.md'))
-    .filter((f) => existsSync(f));
-}
-
-function describeLedger(file, base) {
-  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
-  // The first line reads `# SDD ledger — plan: <plan path>`; a ledger without it is `unknown`.
-  const planPath = /\bplan:\s*(\S+)/i.exec((lines[0] ?? '').trim())?.[1] ?? '';
-  const plan = planPath ? planPath.split(/[\\/]/).pop() : 'unknown';
-  // Tasks can finish out of order: the next one is the first without a complete line, `last` the latest such line.
-  let last = null;
-  const done = new Set();
-  for (const line of lines) {
-    const m = /Task (\d+): complete/.exec(line);
-    if (m) {
-      last = line.trim();
-      done.add(Number(m[1]));
-    }
-  }
-  let next = 1;
-  while (done.has(next)) next += 1;
-  const rel = path.relative(base, file).split(path.sep).join('/');
-  const tail = last === null ? 'none' : last.slice(0, MAX_LAST);
-  const finished = done.size === 0 ? '' : ` done: Tasks ${[...done].sort((a, b) => a - b).join(', ')};`;
-  return `Ledger ${rel}: plan ${plan};${finished} last: ${tail}; next: Task ${next}.`;
+// Settings files may carry a BOM (Windows editors write one).
+function readJson(file) {
+  return JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, ''));
 }
 
 // The two switches that hide claude.ai's synced skills and plugins are read only from the untracked
@@ -72,7 +34,7 @@ function localSettingsWarning(root) {
   if (!existsSync(path.join(root, '.claude', 'settings.json'))) return null;
   let local = null;
   try {
-    local = JSON.parse(readFileSync(path.join(root, '.claude', 'settings.local.json'), 'utf8').replace(/^﻿/, ''));
+    local = readJson(path.join(root, '.claude', 'settings.local.json'));
   } catch {
     local = null;
   }
@@ -96,14 +58,91 @@ async function kotlinWarning() {
   }
 }
 
-// The gate hook in .claude/settings.json runs claude-setup's gate.py and ends in `exit 0`, so without the file every
-// merge goes through ungated; say so.
-function gateWarning() {
+// The pre-merge gate command registered in .claude/settings.json (one source: the warnings follow the registration),
+// split into words; double quotes group a word. Null when no PreToolUse hook runs pre-merge-review's gate.py.
+function gateCommand(root) {
+  const groups = readJson(path.join(root, '.claude', 'settings.json'))?.hooks?.PreToolUse;
+  for (const group of Array.isArray(groups) ? groups : []) {
+    for (const h of Array.isArray(group?.hooks) ? group.hooks : []) {
+      if (typeof h?.command !== 'string' || !/pre-merge-review[\\/]gate\.py/.test(h.command)) continue;
+      return [...h.command.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
+    }
+  }
+  return null;
+}
+
+// The gate is registered fail-closed (onFailure: block, #256): if its script or its interpreter is missing, the hook
+// fails and every shell command here is refused with no reason given. Say which, and the fix.
+function gateWarnings(root) {
+  let words = null;
   try {
-    if (existsSync(path.join(os.homedir(), '.claude', 'skills', 'pre-merge-review', 'gate.py'))) return null;
-    return "The pre-merge gate (~/.claude/skills/pre-merge-review/gate.py) is missing, so merges are not gated here: run claude-setup's install.ps1.";
+    words = gateCommand(root);
+  } catch {
+    return [];
+  }
+  if (!words) return [];
+  const out = [];
+  const script = words.find((w) => /pre-merge-review[\\/]gate\.py$/.test(w));
+  if (script && !existsSync(script.replace(/^~(?=[\\/])/, os.homedir()))) {
+    out.push(`The pre-merge gate script ${script} is missing, so the gate hook refuses every shell command here: run claude-setup's install.ps1.`);
+  }
+  // `--version` exits non-zero from Windows' Store alias stub, which a PATH lookup alone would take for Python.
+  const probe = spawnSync(words[0], ['--version'], { stdio: 'ignore', timeout: 2000, windowsHide: true });
+  if (probe.error || probe.status !== 0) {
+    out.push(`Python (${words[0]}) does not run, so the pre-merge gate hook refuses every shell command here: install Python so that ${words[0]} runs.`);
+  }
+  return out;
+}
+
+// True when `p` is `dir` or inside it (case-insensitively on Windows); reads nothing, so a removed worktree matches.
+function isUnder(p, dir) {
+  const rel = path.relative(path.resolve(dir), path.resolve(p));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+// Claude Code doesn't download a plugin that only project settings enable, and no hook reports one that is missing
+// (2026-12-01), so read its own registry. The file is undocumented: one that is absent means nothing is installed,
+// one that can't be read gives no warning, rather than a wrong one.
+function pluginWarning(root, mainCheckout) {
+  let enabled = [];
+  try {
+    const on = readJson(path.join(root, '.claude', 'settings.json'))?.enabledPlugins ?? {};
+    // `@skills-dir` plugins are vendored in .claude/skills and load from the checkout itself.
+    enabled = Object.keys(on).filter((id) => on[id] === true && !id.endsWith('@skills-dir'));
   } catch {
     return null;
+  }
+  if (enabled.length === 0) return null;
+  const configDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+  const registry = path.join(configDir, 'plugins', 'installed_plugins.json');
+  let installed = {};
+  if (existsSync(registry)) {
+    try {
+      installed = readJson(registry).plugins;
+    } catch {
+      return null;
+    }
+    if (!installed || typeof installed !== 'object') return null;
+  }
+  // A project install covers the clone it was made from and every worktree of it, wherever it ran (claude-setup's
+  // install.ps1 records this for Claude Code 2.1.332); a user install covers every project.
+  const covers = (e) =>
+    (e?.scope === 'user' || (typeof e?.projectPath === 'string' && isUnder(e.projectPath, mainCheckout))) &&
+    (typeof e?.installPath !== 'string' || existsSync(e.installPath));
+  const missing = enabled.filter((id) => !(Array.isArray(installed[id]) && installed[id].some(covers)));
+  if (missing.length === 0) return null;
+  return `${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} enabled in .claude/settings.json but not installed for this clone, so ${missing.length === 1 ? 'its' : 'their'} skills don't load: run claude-setup's install.ps1 -Project ${mainCheckout}.`;
+}
+
+// The main checkout is the parent of the common git dir; a checkout without one counts as its own.
+function mainCheckoutOf(cwd, root) {
+  const common = gitOut(cwd, ['rev-parse', '--git-common-dir']);
+  if (!common) return root;
+  try {
+    const dir = realpathSync.native(path.resolve(cwd, common.trim()));
+    return path.basename(dir) === '.git' ? path.dirname(dir) : root;
+  } catch {
+    return root;
   }
 }
 
@@ -119,44 +158,10 @@ async function main() {
   const status = gitOut(cwd, ['--no-optional-locks', 'status', '--porcelain']) ?? '';
   const count = status.split(/\r?\n/).filter((l) => l.trim() !== '').length;
   const out = [`Branch ${branch}, ${count} uncommitted files.`];
-  for (const warning of [localSettingsWarning(root), await kotlinWarning(), gateWarning()]) if (warning) out.push(warning);
+  const warnings = [localSettingsWarning(root), await kotlinWarning(), ...gateWarnings(root), pluginWarning(root, mainCheckoutOf(cwd, root))];
+  for (const warning of warnings) if (warning) out.push(warning);
 
-  // The main checkout is the parent of the common git dir.
-  let mainCheckout = null;
-  const common = gitOut(cwd, ['rev-parse', '--git-common-dir']);
-  if (common) {
-    const dir = realpathSync.native(path.resolve(cwd, common.trim()));
-    if (path.basename(dir) === '.git') mainCheckout = path.dirname(dir);
-  }
-
-  const files = [];
-  const seen = new Set();
-  const add = (list, base) => {
-    for (const f of list) {
-      const key = realpathSync.native(f);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      files.push({ f, base });
-    }
-  };
-  add(ledgersIn(root), root);
-  // Only a session in the main checkout lists the worktrees' ledgers; a worktree sees its own.
-  if (mainCheckout && realpathSync.native(mainCheckout) === realpathSync.native(root)) {
-    for (const wt of subdirs(path.join(mainCheckout, '.claude', 'worktrees'))) add(ledgersIn(wt), mainCheckout);
-  }
-  files.sort((a, b) => a.f.localeCompare(b.f));
-  for (const { f, base } of files) {
-    if (out.length >= MAX_LINES) break;
-    try {
-      out.push(describeLedger(f, base));
-    } catch {
-      // skip an unreadable ledger
-    }
-  }
-
-  process.stdout.write(
-    JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: out.slice(0, MAX_LINES).join('\n') } }),
-  );
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: out.join('\n') } }));
 }
 
 try {

@@ -15,8 +15,7 @@
     "baseRef": "head"
   },
   "env": {
-    "ENABLE_STOP_REVIEW": "0",
-    "SUPERPOWERS_DISABLE_TELEMETRY": "1"
+    "ENABLE_STOP_REVIEW": "0"
   },
   "hooks": {
     "PreToolUse": [
@@ -178,7 +177,6 @@
     ]
   },
   "enabledPlugins": {
-    "superpowers@skills-dir": true,
     "omni-security-guidance@skills-dir": true,
     "omni-kotlin-lsp@skills-dir": true,
     "omni-pg-lsp@skills-dir": true,

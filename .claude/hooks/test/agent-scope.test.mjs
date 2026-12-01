@@ -149,10 +149,10 @@ describe('scopeVerdict', () => {
     assert.match(scopeVerdict('clients', path.join(repo, 'tests/e2e/x.ts'), repo), /belongs to the lead/);
   });
 
-  it('allows .superpowers/** for every area', () => {
+  it('no longer opens the old plan-ledger folder to every area (superpowers is gone, #258)', () => {
     const repo = repoFor();
     for (const area of ['clients', 'server', 'setup-writer', 'docs-writer', 'scout']) {
-      assert.equal(scopeVerdict(area, path.join(repo, '.superpowers/sdd/p/progress.md'), repo), undefined, area);
+      assert.match(scopeVerdict(area, path.join(repo, '.superpowers/sdd/p/progress.md'), repo), /belongs to the lead/, area);
     }
   });
 
