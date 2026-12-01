@@ -26,7 +26,7 @@
     "openapi:kotlin": "node scripts/openapi/kotlin.mjs",
     "android:vectors": "tsx scripts/android/calendar-vectors.ts",
     "db:start": "node scripts/lock/slot.mjs supabase supabase start",
-    "db:stop": "supabase stop",
+    "db:stop": "node scripts/lock/slot.mjs supabase supabase stop",
     "db:reset": "node scripts/lock/slot.mjs supabase supabase db reset",
     "test:desktop": "pnpm --filter @omni/desktop test",
     "desktop:dev": "pnpm --filter @omni/desktop dev"

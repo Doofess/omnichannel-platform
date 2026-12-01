@@ -160,6 +160,16 @@ test('an unknown slot is refused', () => {
   assert.ok(!fs.existsSync(path.join(dir, 'a.start')));
 });
 
+// The stack is shared by every worktree on the PC, so a script that starts, stops or resets it, or runs the suites that
+// use it, must hold its slot; a bare one stops or wipes the stack under another worktree's run.
+test("every package script that drives the local Supabase stack holds the 'supabase' slot", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(HERE, '..', '..', 'package.json'), 'utf8'));
+  const drives = /\bsupabase (start|stop|db reset)\b|--project (db|api)\b/;
+  const found = Object.entries(pkg.scripts).filter(([, line]) => drives.test(line));
+  assert.ok(found.length >= 5, `expected db:start, db:stop, db:reset, test:db and test:api, found ${found.map(([n]) => n)}`);
+  for (const [name, line] of found) assert.match(line, /^node scripts\/lock\/slot\.mjs supabase /, `${name}: ${line}`);
+});
+
 test('different slots do not wait for each other', async () => {
   const dir = tmp();
   const locks = path.join(dir, 'locks');
