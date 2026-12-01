@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.testing.FreshFileProviderCache
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.io.File
@@ -54,6 +55,9 @@ private class FakeRegistry : ActivityResultRegistry() {
 @OptIn(ExperimentalTestApi::class)
 class SourcesTest {
     @get:Rule val rule = createComposeRule()
+
+    // The real FileProvider caches the first test's cache folder for the whole JVM; see the rule.
+    @get:Rule val fresh = FreshFileProviderCache()
 
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val registry = FakeRegistry()
