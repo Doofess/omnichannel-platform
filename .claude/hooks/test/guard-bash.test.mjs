@@ -155,7 +155,7 @@ describe('guard-bash: applied migrations', () => {
     });
   }
   it('denies an absolute path outside cwd', () => {
-    assert.equal(decisionOf(bash(`rm ${path.join(repo(), APPLIED).replaceAll('\\', '/')}`, 'Bash', process.cwd())), 'deny');
+    assert.equal(decisionOf(bash(`rm "${path.join(repo(), APPLIED).replaceAll('\\', '/')}"`, 'Bash', process.cwd())), 'deny');
   });
   for (const cmd of [
     `sed -i 's/b/c/' ${NEW}`,
