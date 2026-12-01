@@ -261,6 +261,50 @@ describe('session-start: enabled marketplace plugin not installed', () => {
   });
 });
 
+/** A checkout with an Android app whose Gradle file pins compileSdk 99 and build tools 99.0.1. */
+function androidRepo() {
+  const dir = repo();
+  write(dir, 'apps/android/app/build.gradle.kts', 'android {\n    compileSdk = 99\n    buildToolsVersion = "99.0.1"\n}\n');
+  return dir;
+}
+
+/** An SDK folder holding the packages named by their sdkmanager paths, each marked installed by its package.xml. */
+function sdkDir(packages) {
+  const dir = tmpDir('ss-sdk-');
+  for (const p of packages) write(dir, `${p.replaceAll(';', '/')}/package.xml`, '<package/>\n');
+  return dir;
+}
+
+describe('session-start: Android SDK warning', () => {
+  it('warns when there is no SDK, naming the pinned packages and the installer', () => {
+    const ctx = ctxOf(androidRepo(), { env: { ANDROID_HOME: tmpDir('ss-nosdk-') } });
+    assert.match(ctx, /platforms;android-99\.0 and build-tools;99\.0\.1/);
+    assert.match(ctx, /npx -y pnpm@12\.4\.1 setup:android/);
+  });
+
+  it('warns about only the pinned package that is missing', () => {
+    const ctx = ctxOf(androidRepo(), { env: { ANDROID_HOME: sdkDir(['platforms;android-99.0', 'build-tools;35.0.0']) } });
+    assert.match(ctx, /build-tools;99\.0\.1/);
+    assert.doesNotMatch(ctx, /platforms;android-99\.0/);
+  });
+
+  it('is quiet when ANDROID_HOME holds the pinned platform and build tools', () => {
+    const ctx = ctxOf(androidRepo(), { env: { ANDROID_HOME: sdkDir(['platforms;android-99.0', 'build-tools;99.0.1']) } });
+    assert.doesNotMatch(ctx, /Android|setup:android/);
+  });
+
+  it('looks in %LOCALAPPDATA%\\Android\\Sdk when ANDROID_HOME is not set, as the gate does', () => {
+    const lad = localAppData();
+    for (const p of ['platforms/android-99.0', 'build-tools/99.0.1']) write(lad, `Android/Sdk/${p}/package.xml`, '<package/>\n');
+    assert.doesNotMatch(ctxOf(androidRepo(), { lad, env: { ANDROID_HOME: '' } }), /setup:android/);
+    assert.match(ctxOf(androidRepo(), { env: { ANDROID_HOME: '' } }), /setup:android/);
+  });
+
+  it('is quiet in a checkout without the Android app', () => {
+    assert.doesNotMatch(ctxOf(repo(), { env: { ANDROID_HOME: tmpDir('ss-nosdk-') } }), /Android|setup:android/);
+  });
+});
+
 describe('session-start: import failure', () => {
   it('still prints the note when the kotlin-lsp module cannot be imported', () => {
     // A copy of the hook and lib.mjs with no ../skills/kotlin-lsp next to them.

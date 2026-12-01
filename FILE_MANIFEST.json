@@ -10,8 +10,8 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "bytes": 1075,
-      "sha256": "e3c4a3f5fb6179b054288dec8e91491a21a16d48ff89646ec835216f41ee2f6c"
+      "bytes": 3010,
+      "sha256": "5f5729e5890e40ae1d5e9b65b3c7330523464a6953d5f94a5a1167bd5a288ff9"
     },
     {
       "path": ".gitignore",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 2473,
-      "sha256": "27081894c3d9c085107d59cceb5114917f0f18236ecdd7601a862b4a804058b1"
+      "bytes": 2532,
+      "sha256": "61bf29f98c3925b9efb279e4451e45e65758cdf5f3809adbfab9f39962978a03"
     },
     {
       "path": "packages/booking-domain/package.json",
