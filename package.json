@@ -12,7 +12,7 @@
     "seed:local": "pnpm --filter @omni/api exec tsx src/local-seed/cli.ts",
     "setup:kotlin-lsp": "node .claude/skills/kotlin-lsp/install.mjs",
     "setup:android": "node scripts/android/setup-sdk.mjs",
-    "test:hooks": "node --test .claude/hooks/test/ scripts/lock/ scripts/observances/ scripts/localities/ scripts/openapi/ scripts/desktop-release/",
+    "test:hooks": "node --test .claude/hooks/test/ scripts/lock/ scripts/observances/ scripts/localities/ scripts/openapi/ scripts/desktop-release/ scripts/android/",
     "test:db": "node scripts/lock/slot.mjs supabase vitest run --project db",
     "test:api": "node scripts/lock/slot.mjs supabase vitest run --project api",
     "typecheck": "tsc -p packages/booking-domain/tsconfig.json && tsc -p tests/integration/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/api-contract/tsconfig.json && tsc -p packages/api-client/tsconfig.json && npx tsc -p packages/strings/tsconfig.json && tsc -p packages/client-core/tsconfig.json && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json && tsc -p apps/desktop/tsconfig.e2e.json && tsc -p packages/member-import/tsconfig.json && tsc -p packages/branch-setup/tsconfig.json",
