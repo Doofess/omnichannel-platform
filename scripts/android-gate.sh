@@ -54,8 +54,8 @@ if ! git ls-files -s apps/android/gradlew | grep -q '^100755 '; then
 fi
 
 echo "logs: $L"
-# The machine's zone and the JVM's locale and encoding, so a failure only one machine shows can be compared (#260).
-echo "android: env utc-offset=$(date +%z) $(java -XshowSettings:properties -version 2>&1 | grep -E '^ *(user\.(language|country)|file\.encoding) =' | tr -d ' ' | tr '\n' ' ')"
+# The machine's zone, cores and the JVM's locale and encoding, so a failure only one machine shows can be compared (#260).
+echo "android: env utc-offset=$(date +%z) cpus=$(nproc 2>/dev/null) $(java -XshowSettings:properties -version 2>&1 | grep -E '^ *(user\.(language|country)|file\.encoding) =' | tr -d ' ' | tr '\n' ' ')"
 if (cd apps/android && ./gradlew --no-daemon -q testDebugUnitTest lintDebug assembleDebug) >"$L/gate-android.log" 2>&1; then
   echo "android: tests ok"
 else
