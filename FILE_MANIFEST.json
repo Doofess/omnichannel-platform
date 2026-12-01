@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 10834,
-      "sha256": "af21bbd8ab4ab3a5b4f36bb2fa5e4bb500b8eed50bdda245c55b3efeb70349e6"
+      "bytes": 10825,
+      "sha256": "9d46267b022aaa4714c5cfd4f44efe37359885ffd8a98a5eb23cca7faf524601"
     },
     {
       "path": "apps/api/build-vercel.mjs",

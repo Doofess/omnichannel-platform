@@ -12,7 +12,7 @@ The product and engineering rules every coding agent in this repository follows.
 
 ## D-rows
 
-Only product decisions get a D-row: what the app does and who may do what. Setup, process and implementation choices live in the spec issue and the agent wiki. When the user clarifies scope or changes a product requirement, add the D-row and update the maintained documents that describe it.
+Only product decisions get a D-row: what the app does and who may do what; `docs/agents/domain.md` holds the full policy and where other choices live. When the user clarifies scope or changes a product requirement, add the D-row and update the maintained documents that describe it.
 
 ## Authority and history
 
