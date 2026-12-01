@@ -6,7 +6,7 @@ import { absPath, realPathOf, toPosix, topLevel } from './lib.mjs';
 
 // An entry ending in `/` is a folder, one of the two rules below is a rule, and any other entry is one file.
 // FILE_MANIFEST.json lists files from every area, so any writer may regenerate it (scripts/update-manifest.mjs).
-const EVERY_AREA = ['.superpowers/', 'FILE_MANIFEST.json'];
+const EVERY_AREA = ['FILE_MANIFEST.json'];
 // Root config and instruction files: any file at the repo root that another area doesn't name.
 const ROOT_FILES = 'root files';
 // The scout keeps research as dated notes only, so it can't rewrite the standing research docs beside them.
