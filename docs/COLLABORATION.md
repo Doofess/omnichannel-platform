@@ -1,5 +1,7 @@
 # Shared workflow for Claude and Codex
 
+> **Frozen on 2026-12-01.** Nothing is appended below this header. Status lives in the road map (#250), handoffs in pull request bodies, and history in the agent wiki. What follows is history.
+
 Confirmed user requirement, October 11, 2026: both agents will work on the project and must leave information that the other can read easily.
 
 ## Start every session
