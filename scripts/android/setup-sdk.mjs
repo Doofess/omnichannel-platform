@@ -9,12 +9,11 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { AVD, CMDLINE_TOOLS, JDK, SYSTEM_IMAGE, gatePackages, jdkHome, missingPackages, sdkRoot } from './sdk.mjs';
+import { AVD, CMDLINE_TOOLS, JDK, SYSTEM_IMAGE, avdExists, avdHome, javaMajor, jdkHome, missingPackages, sdkRoot, toolchainPackages } from './sdk.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const bootCheck = process.argv.includes('--boot-check');
@@ -29,12 +28,6 @@ function fail(msg) {
 function runBat(bat, args, { input, env } = {}) {
   const line = [bat, ...args].map((a) => `"${a}"`).join(' ');
   return spawnSync(line, { shell: true, input, env, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
-}
-
-function javaMajor(java) {
-  const r = spawnSync(java, ['-version'], { encoding: 'utf8', windowsHide: true });
-  if (r.error || r.status !== 0) return null;
-  return /version "(\d+)/.exec(r.stderr)?.[1] ?? null;
 }
 
 async function download(url, file, algo) {
@@ -78,8 +71,8 @@ async function installZip(url, algo, want, target, label) {
 if (process.platform !== 'win32') fail('this installer is for Windows; CI installs the same packages with the runner\'s sdkmanager');
 const sdk = sdkRoot();
 if (!sdk) fail('neither ANDROID_HOME nor LOCALAPPDATA is set; cannot choose the SDK folder');
-const gate = gatePackages(REPO);
-if (!gate) fail('apps/android/app/build.gradle.kts pins no compileSdk or buildToolsVersion in the form sdk.mjs reads');
+const wanted = toolchainPackages(REPO);
+if (!wanted) fail('apps/android/app/build.gradle.kts pins no compileSdk or buildToolsVersion in the form sdk.mjs reads');
 
 // 1. Java 17: sdkmanager, avdmanager and the gate all need it.
 let javaHome = null;
@@ -117,7 +110,6 @@ if (fs.existsSync(sdkmanager)) {
 }
 
 // 3. SDK packages: only the missing ones, so a second run downloads nothing.
-const wanted = ['platform-tools', 'emulator', ...gate, SYSTEM_IMAGE];
 const missing = missingPackages(sdk, wanted);
 if (missing.length === 0) {
   console.log(`sdk: ${wanted.join(', ')} already installed`);
@@ -133,9 +125,8 @@ if (missing.length === 0) {
 }
 
 // 4. The virtual device, and its keyboard line on every run (README: without it the emulator's own buttons do nothing).
-const avdHome = process.env.ANDROID_AVD_HOME || path.join(process.env.ANDROID_USER_HOME || path.join(os.homedir(), '.android'), 'avd');
-const avdDir = path.join(avdHome, `${AVD.name}.avd`);
-if (fs.existsSync(path.join(avdHome, `${AVD.name}.ini`)) && fs.existsSync(avdDir)) {
+const avdDir = path.join(avdHome(), `${AVD.name}.avd`);
+if (avdExists()) {
   console.log(`avd: ${AVD.name} already exists`);
 } else {
   const r = runBat(avdmanager, ['create', 'avd', '-n', AVD.name, '-k', SYSTEM_IMAGE, '-d', AVD.device, '--force'], { input: 'no\n', env });

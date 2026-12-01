@@ -13,7 +13,7 @@ import path from 'node:path';
 const SLOTS = ['supabase', 'android'];
 const POLL_MS = 250;
 const REPEAT_MS = 30_000;
-// A lock file still empty this long after creation belongs to a holder that died while writing it.
+// A lock file still empty or unreadable this long after it was last written belongs to a holder that died writing it.
 const EMPTY_GRACE_MS = 5_000;
 
 function lockDir() {
@@ -31,13 +31,31 @@ function alive(pid) {
   }
 }
 
+// The holder a lock file names; null when there is no file. A file that names no holder (empty, half-written, NULs
+// after a crash, JSON without a pid) is judged by its own file time, never the reader's clock: stamping it "now"
+// on every read kept its grace from ever ending, so every caller waited forever (#251).
 function readOwner(file) {
+  let text;
   try {
-    const text = fs.readFileSync(file, 'utf8');
-    return text ? JSON.parse(text) : { empty: true, mtime: fs.statSync(file).mtimeMs };
+    text = fs.readFileSync(file, 'utf8');
   } catch (e) {
     if (e.code === 'ENOENT') return null;
-    return { empty: true, mtime: Date.now() }; // half-written: treat as being acquired
+    // Not read this time (a Windows sharing violation, say): wait and look again, so a transient error never makes a
+    // live holder's lock look dead. Only bytes that were read and name no holder are judged by their file time.
+    return { empty: true, mtime: Date.now() };
+  }
+  let owner = null;
+  try {
+    owner = JSON.parse(text);
+  } catch {
+    owner = null;
+  }
+  if (owner && typeof owner === 'object' && Number.isInteger(owner.pid)) return owner;
+  try {
+    return { empty: true, unreadable: text !== '', mtime: fs.statSync(file).mtimeMs };
+  } catch (e) {
+    if (e.code === 'ENOENT') return null;
+    return { empty: true, unreadable: true, mtime: Date.now() }; // can't even stat it: wait, and look again
   }
 }
 
@@ -66,7 +84,9 @@ function recover(file, dead) {
     return;
   }
   const moved = readOwner(aside);
-  if (moved && !moved.empty && !dead.empty && moved.token !== dead.token) {
+  // Any readable holder other than the dead one goes back, also when the dead file named none: a second waiter that
+  // judged the same unreadable file dead would otherwise move the first waiter's fresh lock aside and delete it.
+  if (moved && !moved.empty && moved.token !== dead.token) {
     try {
       fs.linkSync(aside, file);
     } catch {
@@ -77,7 +97,11 @@ function recover(file, dead) {
 }
 
 const describe = (o) =>
-  o.empty ? 'a holder that is starting' : `pid ${o.pid} (${o.command}) in ${o.cwd}, since ${o.since}`;
+  o.unreadable
+    ? 'an unreadable lock file'
+    : o.empty
+      ? 'a holder that is starting'
+      : `pid ${o.pid} (${o.command}) in ${o.cwd}, since ${o.since}`;
 
 async function acquire(slot, command) {
   const dir = lockDir();

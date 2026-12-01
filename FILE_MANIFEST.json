@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 30287,
-      "sha256": "df5ee18da15da99db3714ff5672164acdf6cdbedacf64e8cd2729a7791c99414"
+      "bytes": 30376,
+      "sha256": "bf0b7f417dd6401592b771bf5ec7fdbb24928033cec6e3bdacf0d20a5831adab"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 2532,
-      "sha256": "61bf29f98c3925b9efb279e4451e45e65758cdf5f3809adbfab9f39962978a03"
+      "bytes": 2604,
+      "sha256": "ab27a064f538d301fb2a15cff1cf4603928bbb47a55fa98f7b381dfebb7b517c"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 12319,
-      "sha256": "0ced3783cc1b5522c77a4105fde5638a13432a9099ff9acb3e7c93f20f07121f"
+      "bytes": 12594,
+      "sha256": "d2b9c14cdce8ea2517669e17db4539992f91c0efa7df9a6c7fe463e0175ad0f5"
     },
     {
       "path": "supabase/.gitignore",
@@ -3590,8 +3590,8 @@
     },
     {
       "path": "docs/agents/issue-tracker.md",
-      "bytes": 4903,
-      "sha256": "7189928994b6b6b24d8eb1470adefd521c2d3f2c10a432deb6a6e792a25fb06c"
+      "bytes": 5078,
+      "sha256": "1f4d54a3c72ac1af7a2f6760fb7fc710185bd02556cc6797001c5a6225ebc739"
     },
     {
       "path": "docs/agents/triage-labels.md",
