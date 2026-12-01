@@ -182,9 +182,9 @@ function stripHeredocs(command) {
 /**
  * Split a Bash/PowerShell command line into segments of words.
  * Quotes group words, heredoc bodies are dropped, backslashes stay literal (Windows paths),
- * and `>`/`>>` targets are collected as redirects. An unquoted `(` or `)` ends a segment and is kept as a
- * `{ group: '(' | ')' }` marker, so `analyze` can scope a subshell's `cd`. `$(...)` splits the same way by accident;
- * it and backticks are crafted spellings, outside what the guards promise to read (agent-wiki SIM 0005).
+ * and `>`/`>>` targets are collected as redirects. An unquoted `(` where a command starts, and its `)`, end a segment
+ * and are kept as `{ group: '(' | ')' }` markers, so `analyze` can scope a subshell's `cd`. `$(...)` and backticks
+ * are crafted spellings, outside what the guards promise to read (agent-wiki SIM 0005).
  */
 export function parseCommand(command) {
   const s = stripHeredocs(String(command ?? ''));
@@ -194,6 +194,7 @@ export function parseCommand(command) {
   let buf = '';
   let have = false;
   let pendingRedirect = null;
+  const parens = []; // each open `(`: 'group' (a subshell) or 'word' (text)
 
   const pushWord = () => {
     if (!have) return;
@@ -235,8 +236,18 @@ export function parseCommand(command) {
       pushWord();
     } else if (c === '(' || c === ')') {
       // Guard reason: `(cd <dir> && git ...)` runs git in <dir>, so a subshell's bounds must be seen to judge it there.
-      endSegment();
-      segments.push({ words: [], redirects: [], group: c });
+      // Only a `(` where a command starts opens one; elsewhere (PowerShell's `Get-Content (Join-Path a .env)`) it and
+      // its `)` stay in the word, so the reader and its file stay one command for the other guards.
+      const opensGroup = c === '(' && !have && !words.length && !redirects.length && !pendingRedirect;
+      const kind = c === '(' ? (opensGroup ? 'group' : 'word') : parens.pop();
+      if (c === '(') parens.push(kind);
+      if (kind === 'group') {
+        endSegment();
+        segments.push({ words: [], redirects: [], group: c });
+      } else {
+        have = true;
+        buf += c;
+      }
     } else if (c === '>' || (c === '<' && s[i + 1] !== '<')) {
       if (have && /^\d$/.test(buf) && c === '>') {
         buf = '';

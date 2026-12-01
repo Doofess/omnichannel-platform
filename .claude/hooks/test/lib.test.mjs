@@ -66,6 +66,13 @@ describe('lib.analyze: ( and ) are command boundaries', () => {
     assert.equal(segs.length, 1);
     assert.deepEqual(segs[0].git.args, ['-m', 'fix (x) && y']);
   });
+  it('splits only at a ( where a command starts; elsewhere ( and its ) stay in the word', () => {
+    const words = lib.analyze('Get-Content (Join-Path apps .env.local)', repoA).map((s) => s.words);
+    assert.deepEqual(words, [['Get-Content', '(Join-Path', 'apps', '.env.local)']]);
+    assert.equal(lib.analyze('x=$(git status)', repoA).length, 1);
+    const subs = lib.analyze('git status && ( cd docs ; git log )', repoA).filter((s) => s.git).map((s) => s.git.sub);
+    assert.deepEqual(subs, ['status', 'log']);
+  });
   it('ignores a ) with no ( before it', () => {
     const [dir] = gitDirs(`cd "${repoB}" ) ; git status`);
     assert.ok(same(dir, repoB), dir);
