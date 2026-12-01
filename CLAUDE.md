@@ -30,8 +30,10 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 
 | Agent | Job |
 |---|---|
-| `clients` | builds client tickets: the Android and Windows apps and their shared packages |
-| `server` | builds server tickets, contract first, and runs the OpenAPI generators |
+| `database` | builds database tickets: migrations, RLS and the database tests |
+| `api` | builds API tickets, contract first, and runs the OpenAPI generators |
+| `windows` | builds Windows app tickets and the copy both apps use, and runs the Kotlin strings generator |
+| `android` | builds Android app tickets |
 | `setup-writer` | writes setup tickets: agents, hooks, rules, settings, scripts, CI, instruction files |
 | `docs-writer` | writes docs tickets: the product records and D-rows |
 | `scout` | researches from primary sources into one dated note |
@@ -40,8 +42,8 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 | `live-checker` | runs the Windows app and the Android emulator against what the brief calls right |
 | `omni-reviewer` | reviews high-risk tickets and the whole spec branch; read-only |
 
-- Run three to four at once. Each writer (`clients`, `server`, `setup-writer`, `docs-writer`, `scout`) works in its own worktree, so parallel tickets never share files; the local Supabase stack and the Android gate wait for machine-wide slots (`scripts/lock/slot.mjs`).
-- Hooks enforce each agent's edit area (`.claude/hooks/agent-areas.mjs`) and git verbs (`git-guard.mjs`), failing closed. A change outside an agent's area comes back in its report, for you to route.
+- Run three to four at once. Each writer (each agent Ticket routing names) works in its own worktree, so parallel tickets never share files; the local Supabase stack and the Android gate wait for machine-wide slots (`scripts/lock/slot.mjs`).
+- Hooks enforce each agent's edit area (`.claude/hooks/agent-areas.mjs`) and git verbs (`git-guard.mjs`), failing closed.
 - The roster sets its own model: leave `model` off its dispatches, except to raise it for one hard task (a concurrency path, a tricky bug), since a `model` on the call replaces theirs. Set `model` on every other Agent call: `Explore` (Haiku) for searches and reading, and `Plan` or `general-purpose` with the model the work needs.
 - `merger`, `test-runner`, `live-checker` and `scout` skip `CLAUDE.md`, and `Explore` and `Plan` load neither it nor the rules: give them what they need.
 - Check every report against its diff.
@@ -78,10 +80,12 @@ Single-context: one root `GLOSSARY.md`; decisions are the D-rows in `docs/DECISI
 
 ### Ticket routing
 
-One builder's area per ticket, named under the ticket's `## Area`. A vertical ticket splits at most in two, `server` first and then `clients`, linked by "blocked by", so the contract settles before the apps use it. The areas are the area hook's (`.claude/hooks/agent-areas.mjs`):
+One builder's area per ticket, named under the ticket's `## Area`. A vertical feature splits into at most four tickets, `database` → `api` → `windows` → `android`, linked by "blocked by", so the schema and contract settle before the apps use them. A D431 pair is two tickets, the Windows one first (it adds the copy), the Android one blocked by it. A builder needing a change outside its area (copy, a generated file) names it in its report for the lead to route. The areas are the area hook's (`.claude/hooks/agent-areas.mjs`, generated output in its `GENERATED`):
 
-- `clients`: `apps/android/`, `apps/desktop/`, `packages/client-core/`, `packages/strings/`. An Android change and its D431 Windows counterpart are one ticket.
-- `server`: `apps/api/`, `supabase/`, `tests/integration/`, and `packages/` booking-domain, api-contract, api-client, member-import and branch-setup; in client folders, only the OpenAPI generators' output.
+- `database`: `supabase/`, `tests/integration/`.
+- `api`: `apps/api/`, and `packages/` booking-domain, api-contract, api-client, member-import and branch-setup; in `apps/android/`, only the Kotlin models `openapi:kotlin` writes.
+- `windows`: `apps/desktop/`, `packages/client-core/`, `packages/strings/`; in `apps/android/`, only the strings lookup `strings:kotlin` writes.
+- `android`: `apps/android/`, but not the generated output there.
 - `setup-writer`: `.claude/`, `scripts/`, `.github/`, `deploy/`, and every root file but `README.md` and `GLOSSARY.md`.
 - `docs-writer`: `docs/`, `GLOSSARY.md`, `README.md`.
 - `scout`: a research question, kept as one dated note `docs/research/YYYY-MM-DD-<name>.md`.
