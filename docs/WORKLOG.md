@@ -9446,7 +9446,7 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - `.claude/settings.json` (`mattpocock-skills@claude-plugins-official` in `enabledPlugins`), `.claude/rules/tools.md` (off the "Not switched on" list, one bullet in the switched-on part), `CLAUDE.md` (the tools paragraph's install sentence removed), `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
 
 **Source and status**
-- The user's decision of 2026-12-01: the plugin ships as its own PR before the setup grilling. Same step as Doofess/marshell#235. CLAUDE.md, AGENTS.md, the agents and superpowers are not changed; the grilling decides those.
+- The user's decision of 2026-12-01: the plugin ships as its own PR before the setup grilling. Same step as Doofess/marshell#235. AGENTS.md, the agents and superpowers are not changed; the grilling decides those.
 
 **Verification**
 - `pnpm test:hooks`: 242 pass, 6 fail; the same 6 fail on unmodified main at 85977d78 (`resolveRepo`, the leading-`cd`/`git -C` cases and the `/c/...` path cases), so this change does not cause them.
