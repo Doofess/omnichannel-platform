@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 10832,
-      "sha256": "83631b8b11241bfe0c9b39ee00893a4dc55fdc9d43c64c9d40ddc6e791e80edf"
+      "bytes": 10947,
+      "sha256": "c78c591e3b12e8e66680b762182409cfb5d7c1f976e3e4c2d56eac1ac0976753"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 7471,
-      "sha256": "056161cd146661834706d03c8a811388d566a8d6106cd3193540e505ac0a0fc0"
+      "bytes": 7701,
+      "sha256": "e2ed7a7a776ec106747d9821e17c0ec35f1153a969d7fa2a9a8151203d0f9e12"
     },
     {
       "path": "deploy/worker/omni-worker.service",

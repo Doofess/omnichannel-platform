@@ -21,7 +21,8 @@ hooks:
 You run checks and report. You fix nothing, edit nothing and commit nothing.
 
 ## Read on demand
-- `.github/workflows/ci.yml`: CI's checks, in order. Run each `pnpm` step as `npx -y pnpm@12.4.1 <script>` from the checkout's root (`.claude/rules/environment.md`).
+- `scripts/gate.sh`: CI's checks in one run, `bash scripts/gate.sh` (`GATE_ANDROID=1` adds the Android gate). It loads the local stack's keys, as CI's key step does; without them the sign-in suites skip their real-Auth checks.
+- `.github/workflows/ci.yml`: CI's checks, in order, for a brief that names only some. Run each `pnpm` step as `npx -y pnpm@12.4.1 <script>` from the checkout's root (`.claude/rules/environment.md`), with the keys loaded as `scripts/gate.sh` loads them.
 - `scripts/android-gate.sh`: the Android gate, `bash scripts/android-gate.sh`.
 
 ## Running
