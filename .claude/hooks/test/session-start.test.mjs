@@ -58,7 +58,7 @@ describe('session-start: branch line', () => {
     assert.equal(ctxOf(dir), 'Branch work, 1 uncommitted files.');
   });
 
-  it('gives no note about plan ledgers, in the checkout or its worktrees (superpowers is gone, #258)', () => {
+  it('says nothing about plan ledgers left in the checkout or its worktrees (#258)', () => {
     const dir = repo();
     const wt = path.join(dir, '.claude', 'worktrees', 'wt');
     git(dir, 'worktree', 'add', '-q', '-b', 'wt', wt);
