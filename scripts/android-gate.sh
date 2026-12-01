@@ -17,15 +17,18 @@ fail=0
 
 SDK="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
 if command -v cygpath >/dev/null 2>&1; then export ANDROID_HOME="$(cygpath -u "$SDK")"; else export ANDROID_HOME="$SDK"; fi
-# No Java 17 on PATH: use the one `pnpm setup:android` installs (scripts/android/sdk.mjs), if it is there.
-if ! java -version 2>&1 | head -1 | grep -q '"17\.'; then
-  JH="$(node scripts/android/sdk.mjs java-home)"
+# The Java 17 `pnpm setup:android` accepts and the session-start warning looks for, by their one lookup (java17 in
+# scripts/android/sdk.mjs): JAVA_HOME's, else PATH's, else the one setup:android installs.
+if JH="$(node scripts/android/sdk.mjs java-home)"; then
   if [ -n "$JH" ]; then
     if command -v cygpath >/dev/null 2>&1; then JH="$(cygpath -u "$JH")"; fi
     export JAVA_HOME="$JH" PATH="$JH/bin:$PATH"
+  else
+    unset JAVA_HOME # PATH's Java 17: gradlew runs JAVA_HOME's java whenever it is set, and that one is not a 17
   fi
 fi
-if ! java -version 2>&1 | head -1 | grep -q '"17\.'; then echo "android: java 17 required"; java -version 2>&1 | head -1; exit 2; fi
+# Match the version line, not line 1: a set JAVA_TOOL_OPTIONS makes java print "Picked up ..." first.
+if ! java -version 2>&1 | grep -q 'version "17\.'; then echo "android: java 17 required"; java -version 2>&1 | grep version; exit 2; fi
 # Robolectric 4.17 finds its android-all jar under the Maven cache by a URL path, so a space in the profile folder
 # arrives as %20 and its native graphics runtime fails to load (UnsatisfiedLinkError in every Compose test, #260).
 # Point it at the same folder by its space-free 8.3 short name; the folder must exist to have one.
@@ -53,19 +56,15 @@ if ! git ls-files -s apps/android/gradlew | grep -q '^100755 '; then
 fi
 
 echo "logs: $L"
+# The machine's zone, cores and the JVM's locale and encoding, so a failure only one machine shows can be compared (#260).
+echo "android: env utc-offset=$(date +%z) cpus=$(nproc 2>/dev/null) $(java -XshowSettings:properties -version 2>&1 | grep -E '^ *(user\.(language|country)|file\.encoding) =' | tr -d ' ' | tr '\n' ' ')"
 if (cd apps/android && ./gradlew --no-daemon -q testDebugUnitTest lintDebug assembleDebug) >"$L/gate-android.log" 2>&1; then
   echo "android: tests ok"
 else
   echo "android: tests FAILED"; grep -E "FAILED|^e:|error:|What went wrong" -A2 "$L/gate-android.log" | head -30; fail=1
 fi
-total=0; failed=0
-for f in apps/android/app/build/test-results/testDebugUnitTest/*.xml; do
-  [ -f "$f" ] || continue
-  t="$(grep -o ' tests="[0-9]*"' "$f" | head -1 | grep -o '[0-9]*')"
-  x="$(grep -o ' failures="[0-9]*"' "$f" | head -1 | grep -o '[0-9]*')"
-  total=$((total + ${t:-0})); failed=$((failed + ${x:-0}))
-done
-echo "android: $((total - failed)) tests passed"
+# Counts and each failing test by name: -q keeps them out of Gradle's output, and a CI log is all a reader may have.
+node scripts/android/junit-summary.mjs apps/android/app/build/test-results/testDebugUnitTest
 [ -f apps/android/app/build/outputs/apk/debug/app-debug.apk ] && echo "apk: apps/android/app/build/outputs/apk/debug/app-debug.apk" || { echo "apk missing"; fail=1; }
 
 # Drift checks added by plan 26 tasks 2-4.

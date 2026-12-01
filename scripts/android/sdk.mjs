@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The Android toolchain this repo pins, one source for the installer (setup-sdk.mjs), the gate, CI and the session-start
 // warning. The platform and build tools come from the app's Gradle file, so a bump there moves every user at once.
-// `node scripts/android/sdk.mjs packages` prints the gate's SDK packages, one per line; `java-home` prints the JDK the
-// installer puts in place, if it is there. Node built-ins only.
+// `node scripts/android/sdk.mjs packages` prints the gate's SDK packages, one per line; `java-home` prints the folder of
+// the Java 17 java17() finds, nothing when it is PATH's, and exits 1 when there is none. Node built-ins only.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
@@ -89,14 +89,27 @@ export function javaMajor(java) {
   return /version "(\d+)/.exec(r.stderr)?.[1] ?? null;
 }
 
-/**
- * True when the Android gate finds a Java 17: on PATH, or the JDK setup-sdk.mjs installs (android-gate.sh's two places).
- * The installed JDK is looked for first, so most callers start no JVM.
- */
-export function gateJavaReady(env = process.env) {
+/** The JDK setup-sdk.mjs installed, or null when it isn't there. */
+function installedJdk(env) {
   const home = jdkHome(env);
-  if (home && existsSync(path.join(home, 'bin', 'java.exe'))) return true;
-  return javaMajor('java') === '17';
+  return home && existsSync(path.join(home, 'bin', 'java.exe')) ? home : null;
+}
+
+/**
+ * The Java 17 the installer accepts and the gate runs: JAVA_HOME's, else PATH's (`home` null), else the JDK setup-sdk.mjs
+ * installs; null when none is a 17. One lookup for setup-sdk.mjs, android-gate.sh (`java-home` below) and the
+ * session-start warning, so the warning clears once the installer is satisfied (#260). `major` runs `java -version`.
+ */
+export function java17(env = process.env, major = javaMajor) {
+  if (env.JAVA_HOME && major(path.join(env.JAVA_HOME, 'bin', 'java')) === '17') return { from: 'JAVA_HOME', home: env.JAVA_HOME };
+  if (major('java') === '17') return { from: 'PATH', home: null };
+  const home = installedJdk(env);
+  return home ? { from: 'installed', home } : null;
+}
+
+/** True when java17 finds one; the installed JDK is looked for first, so most callers start no JVM. */
+export function gateJavaReady(env = process.env) {
+  return installedJdk(env) !== null || java17(env) !== null;
 }
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -111,8 +124,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     }
     process.stdout.write(`${pkgs.join('\n')}\n`);
   } else if (what === 'java-home') {
-    const home = jdkHome();
-    if (home && existsSync(path.join(home, 'bin', 'java.exe'))) process.stdout.write(`${home}\n`);
+    const found = java17();
+    if (!found) process.exit(1);
+    if (found.home) process.stdout.write(`${found.home}\n`);
   } else {
     process.stderr.write('usage: node scripts/android/sdk.mjs packages|java-home\n');
     process.exit(2);

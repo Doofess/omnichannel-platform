@@ -13,7 +13,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { AVD, CMDLINE_TOOLS, JDK, SYSTEM_IMAGE, avdExists, avdHome, javaMajor, jdkHome, missingPackages, sdkRoot, toolchainPackages } from './sdk.mjs';
+import { AVD, CMDLINE_TOOLS, JDK, SYSTEM_IMAGE, avdExists, avdHome, java17, jdkHome, missingPackages, sdkRoot, toolchainPackages } from './sdk.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const bootCheck = process.argv.includes('--boot-check');
@@ -74,23 +74,20 @@ if (!sdk) fail('neither ANDROID_HOME nor LOCALAPPDATA is set; cannot choose the 
 const wanted = toolchainPackages(REPO);
 if (!wanted) fail('apps/android/app/build.gradle.kts pins no compileSdk or buildToolsVersion in the form sdk.mjs reads');
 
-// 1. Java 17: sdkmanager, avdmanager and the gate all need it.
-let javaHome = null;
-if (process.env.JAVA_HOME && javaMajor(path.join(process.env.JAVA_HOME, 'bin', 'java')) === '17') {
-  javaHome = process.env.JAVA_HOME;
-  console.log(`java: 17 at ${javaHome} (JAVA_HOME)`);
-} else if (javaMajor('java') === '17') {
-  console.log('java: 17 on PATH');
-} else {
+// 1. Java 17: sdkmanager, avdmanager and the gate all need it. java17() is the gate's and the warning's lookup too.
+const found = java17();
+let javaHome = found?.home ?? null;
+if (found?.from === 'JAVA_HOME') console.log(`java: 17 at ${javaHome} (JAVA_HOME)`);
+else if (found?.from === 'PATH') console.log('java: 17 on PATH');
+else if (found) console.log(`java: ${JDK.release} already at ${javaHome}`);
+else {
   javaHome = jdkHome();
-  if (fs.existsSync(path.join(javaHome, 'bin', 'java.exe'))) {
-    console.log(`java: ${JDK.release} already at ${javaHome}`);
-  } else {
-    await installZip(JDK.url, 'sha256', JDK.sha256, javaHome, `java ${JDK.release}`);
-    console.log(`java: ${JDK.release} installed at ${javaHome}`);
-  }
+  await installZip(JDK.url, 'sha256', JDK.sha256, javaHome, `java ${JDK.release}`);
+  console.log(`java: ${JDK.release} installed at ${javaHome}`);
 }
 const env = { ...process.env, ANDROID_HOME: sdk };
+// PATH's Java 17 only: a JAVA_HOME left pointing at another Java would win in sdkmanager.bat, as in gradlew.
+if (found?.from === 'PATH') delete env.JAVA_HOME;
 if (javaHome) {
   env.JAVA_HOME = javaHome;
   // Windows keeps one PATH under whatever case it was created with ('Path' as a rule).
