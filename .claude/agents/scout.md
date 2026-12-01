@@ -5,6 +5,7 @@ model: sonnet
 effort: medium
 color: orange
 maxTurns: 80
+isolation: worktree
 omitClaudeMd: true
 tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, WebFetch, WebSearch, mcp__context7__*
 mcpServers:

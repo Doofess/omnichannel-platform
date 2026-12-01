@@ -5,6 +5,7 @@ model: sonnet
 effort: medium
 color: cyan
 maxTurns: 100
+isolation: worktree
 tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, Skill
 hooks:
   PreToolUse:

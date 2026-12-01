@@ -5,6 +5,7 @@ model: sonnet
 effort: high
 color: green
 maxTurns: 200
+isolation: worktree
 tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, LSP, Skill, mcp__context7__*
 skills:
   - frontend-design

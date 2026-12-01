@@ -5,6 +5,7 @@ model: opus
 effort: high
 color: purple
 maxTurns: 200
+isolation: worktree
 tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, LSP, Skill, mcp__context7__*
 skills:
   - supabase-postgres-best-practices

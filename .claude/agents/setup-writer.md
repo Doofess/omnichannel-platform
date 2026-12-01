@@ -5,6 +5,7 @@ model: opus
 effort: high
 color: yellow
 maxTurns: 150
+isolation: worktree
 tools: Read, Edit, Write, Grep, Glob, Bash, PowerShell, LSP, Skill, mcp__context7__*
 mcpServers:
   - context7:
