@@ -9,7 +9,7 @@
   "scripts": {
     "test": "vitest run --project domain",
     "worker": "pnpm --filter @omni/api exec tsx src/worker/main.ts",
-    "seed:local": "pnpm --filter @omni/api exec tsx src/local-seed/cli.ts",
+    "seed:local": "node scripts/lock/slot.mjs supabase pnpm --filter @omni/api exec tsx src/local-seed/cli.ts",
     "setup:kotlin-lsp": "node .claude/skills/kotlin-lsp/install.mjs",
     "setup:android": "node scripts/android/setup-sdk.mjs",
     "test:hooks": "node --test .claude/hooks/test/ scripts/lock/ scripts/observances/ scripts/localities/ scripts/openapi/ scripts/desktop-release/",
@@ -26,7 +26,7 @@
     "openapi:kotlin": "node scripts/openapi/kotlin.mjs",
     "android:vectors": "tsx scripts/android/calendar-vectors.ts",
     "db:start": "node scripts/lock/slot.mjs supabase supabase start",
-    "db:stop": "supabase stop",
+    "db:stop": "node scripts/lock/slot.mjs supabase supabase stop",
     "db:reset": "node scripts/lock/slot.mjs supabase supabase db reset",
     "test:desktop": "pnpm --filter @omni/desktop test",
     "desktop:dev": "pnpm --filter @omni/desktop dev"

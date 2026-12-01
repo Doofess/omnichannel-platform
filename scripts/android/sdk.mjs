@@ -3,7 +3,9 @@
 // warning. The platform and build tools come from the app's Gradle file, so a bump there moves every user at once.
 // `node scripts/android/sdk.mjs packages` prints the gate's SDK packages, one per line; `java-home` prints the JDK the
 // installer puts in place, if it is there. Node built-ins only.
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -61,6 +63,40 @@ function platformDir(api) {
 /** The packages that sdkmanager has not installed in `sdk` (it leaves a package.xml in each package's folder). */
 export function missingPackages(sdk, packages) {
   return packages.filter((p) => !existsSync(path.join(sdk, ...p.split(';'), 'package.xml')));
+}
+
+/** Every SDK package setup-sdk.mjs installs: the gate's, adb, and the emulator with its image; null as gatePackages is. */
+export function toolchainPackages(root) {
+  const gate = gatePackages(root);
+  return gate && [...gate, 'platform-tools', 'emulator', SYSTEM_IMAGE];
+}
+
+/** The folder the emulator keeps its virtual devices in, as avdmanager chooses it. */
+export function avdHome(env = process.env) {
+  return env.ANDROID_AVD_HOME || path.join(env.ANDROID_USER_HOME || path.join(os.homedir(), '.android'), 'avd');
+}
+
+/** True when the virtual device AVD names exists: its .ini and its folder, as avdmanager leaves them. */
+export function avdExists(env = process.env) {
+  const home = avdHome(env);
+  return existsSync(path.join(home, `${AVD.name}.ini`)) && existsSync(path.join(home, `${AVD.name}.avd`));
+}
+
+/** The major version `java -version` reports for `java`, or null when it doesn't run or says no version. */
+export function javaMajor(java) {
+  const r = spawnSync(java, ['-version'], { encoding: 'utf8', windowsHide: true, timeout: 10_000 });
+  if (r.error || r.status !== 0) return null;
+  return /version "(\d+)/.exec(r.stderr)?.[1] ?? null;
+}
+
+/**
+ * True when the Android gate finds a Java 17: on PATH, or the JDK setup-sdk.mjs installs (android-gate.sh's two places).
+ * The installed JDK is looked for first, so most callers start no JVM.
+ */
+export function gateJavaReady(env = process.env) {
+  const home = jdkHome(env);
+  if (home && existsSync(path.join(home, 'bin', 'java.exe'))) return true;
+  return javaMajor('java') === '17';
 }
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
