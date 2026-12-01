@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 6495,
-      "sha256": "eb7c8c86aa897f9434c75f517dc95d201f6574488d92815289b1bb4a74cb3bc0"
+      "bytes": 6312,
+      "sha256": "eee96dff3522321d56852be7def484c4227043138412c1fe3726b44abfb57036"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 1332091,
-      "sha256": "0214eeb49f0da3ac5135cdf984e4ebea0e29159c04585ea6809892555ef2467c"
+      "bytes": 1333264,
+      "sha256": "57d4d79104814b46b61b42a182cb58dba2d516977fee55015c05a1422dd4c680"
     },
     {
       "path": "FILE_MANIFEST.json",

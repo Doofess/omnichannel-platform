@@ -157,6 +157,7 @@
     "omni-kotlin-lsp@skills-dir": true,
     "omni-pg-lsp@skills-dir": true,
     "typescript-native-lsp@skills-dir": true,
+    "mattpocock-skills@claude-plugins-official": true,
     "kotlin-lsp@claude-plugins-official": false,
     "security-guidance@claude-plugins-official": false,
     "frontend-design@claude-plugins-official": false,
