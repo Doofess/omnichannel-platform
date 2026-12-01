@@ -55,7 +55,6 @@ Staging is Supabase project `gymbro-staging` (ref `gjfthqplmcusedzpkcka`) and Ve
 
 7. **Record it.**
    - Update the staging row in `docs/INFRASTRUCTURE.md` with the last migration, the API commit and today's date.
-   - Append a `docs/WORKLOG.md` handoff.
-   - Ship both on a docs branch with a PR, because `main` is protected.
+   - Ship it on a docs branch with a PR, because `main` is protected.
 
 Staging keeps `VERIFY_MODE=disabled` until the user approves a live WhatsApp send. This skill never changes Vercel environment variables, and it never sends a message.
