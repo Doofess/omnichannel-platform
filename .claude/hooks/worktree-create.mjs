@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { git, readInput, topLevel } from './lib.mjs';
+import { git, mainCheckoutOf, pathKey, readInput, topLevel, worktreeBranch } from './lib.mjs';
 
 function fail(message) {
   process.stderr.write(`[worktree-create] ${message}\n`);
@@ -19,20 +19,26 @@ if (typeof name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(name) || n
 const source = topLevel(input.cwd || process.cwd());
 if (!source) fail(`no git checkout at ${input.cwd}`);
 
-const common = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: source });
-if (!common.ok) fail(`git rev-parse failed: ${common.stderr}`);
 // Worktrees go under the main checkout, where Claude Code puts its own, even when the caller is itself a worktree.
-const root = fs.realpathSync.native(path.dirname(common.stdout.trim()));
+const root = mainCheckoutOf(source);
+if (!root) fail(`no main checkout found for ${source} (a bare repo, or git failed)`);
 const dir = path.join(root, '.claude', 'worktrees', name);
 
 // A known name reopens its worktree as it stands, as Claude Code does, so a resumed agent finds its own work.
-const key = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
 const listed = git(['worktree', 'list', '--porcelain'], { cwd: source });
-const reopen = listed.ok && listed.stdout.split(/\r?\n/).some((l) => l.startsWith('worktree ') && key(l.slice(9)) === key(dir));
+const reopen = listed.ok && listed.stdout.split(/\r?\n/).some((l) => l.startsWith('worktree ') && pathKey(l.slice(9)) === pathKey(dir));
 
 if (!reopen) {
-  // Base: the caller's HEAD, as `worktree.baseRef: "head"` in .claude/settings.json asks; this hook replaces that setting's code path.
-  const add = git(['worktree', 'add', '-q', '-b', `worktree-${name}`, dir, 'HEAD'], { cwd: source });
+  // Base: the caller's HEAD. This hook is the only source of the base: Claude Code's worktree.baseRef setting is not
+  // read once a WorktreeCreate hook exists, so settings.json does not set it.
+  const branch = worktreeBranch(name);
+  const exists = git(['rev-parse', '--verify', '-q', `refs/heads/${branch}^{commit}`], { cwd: source }).ok;
+  // The branch outlives `git worktree remove`. Guard: it moves to HEAD only when that loses nothing (HEAD contains it);
+  // with commits of its own it is reopened as it stands, as a known name's worktree is.
+  const behind = exists && git(['merge-base', '--is-ancestor', branch, 'HEAD'], { cwd: source }).ok;
+  const args = !exists ? ['-b', branch, dir, 'HEAD'] : behind ? ['-B', branch, dir, 'HEAD'] : [dir, branch];
+  if (exists && !behind) process.stderr.write(`[worktree-create] reopening ${branch} as it stands: it has commits HEAD lacks\n`);
+  const add = git(['worktree', 'add', '-q', ...args], { cwd: source });
   if (!add.ok) fail(`git worktree add failed: ${add.stderr}`);
 }
 

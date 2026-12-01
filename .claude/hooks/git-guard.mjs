@@ -1,16 +1,20 @@
 // PreToolUse (Bash|PowerShell|Monitor): git by role. Usage: node git-guard.mjs [<agent name>]
 // settings.json runs it with no name for every session: nobody force-pushes, writes global git config or discards
-// work in the lead's checkout. Each roster agent's file runs it again with its own name, and that agent's role allows
-// only the git verbs on its list (ROLE_OF, below).
+// work in the lead's checkout or the main checkout. Each roster agent's file runs it again with its own name, and that
+// agent's role allows only the git verbs on its list (ROLE_OF, below).
 //
-// It reads git run directly, by a path, after a `cd` or `-C`, and git named inside another word of a non-git command
-// (`bash -c "git push"`, `xargs git push`), so the obvious retry after a refusal is refused too. It catches honest
-// mistakes, not an agent set on getting round it: an allowlist of verbs, not a full shell parser (agent-wiki SIM 0005,
-// 0007). A git command's own words (a commit message) are not read for git calls.
+// It reads git run directly, by a path, after a `cd` or `-C` (a `cd` inside `( ... )` lasts until its `)`), and git
+// named inside another word of a non-git command (`bash -c "git push"`, `xargs git push`). It catches honest mistakes,
+// not an agent set on getting round it: an allowlist of verbs, not a full shell parser (agent-wiki SIM 0005, 0007).
+// `$(...)` and backticks are crafted spellings, outside that promise. A git command's own words (a commit message)
+// are not read for git calls.
+import fs from 'node:fs';
 import path from 'node:path';
-import { analyze, git, realPathOf, runPre, toPosix, topLevel } from './lib.mjs';
+import { analyze, git, mainCheckoutOf, pathKey, runPre, topLevel, worktreeBranch } from './lib.mjs';
 
 const isGitWord = (w) => /^(?:.*[\\/])?git(?:\.exe)?$/i.test(w);
+// Guard reason (owner, 2026-12-01): the unwrapping of bash -c, pwsh -c, cmd /c, eval and xargs stays, because wrapping
+// a refused command is the obvious next try after a refusal, and that retry is inside the promise.
 // A word holding a git call of its own: a script handed to bash -c, pwsh -c, cmd /c or eval.
 const HOLDS_GIT = /(?:^|[\s;&|(`])(?:[^\s;&|(]*[\\/])?git(?:\.exe)?["']?\s+[\w-]/i;
 const quote = (w) => `"${w.replaceAll('"', '\\"')}"`;
@@ -83,14 +87,10 @@ function globalConfig(call) {
     : null;
 }
 
-const realKey = (p) => {
-  const r = toPosix(realPathOf(path.resolve(p)) ?? path.resolve(p));
-  return process.platform === 'win32' ? r.toLowerCase() : r;
-};
 /** The real top level of the repo holding `dir`, as a comparable key, else null. */
 const topKey = (dir) => {
   const t = dir ? topLevel(dir) : null;
-  return t ? realKey(t) : null;
+  return t ? pathKey(t) : null;
 };
 /** git's answer for `args` in `dir`, trimmed, or null when git fails. */
 const ask = (dir, ...args) => {
@@ -103,7 +103,9 @@ function checkoutSwitches(args, dir) {
   if (hasFlag(args, 'f', '--force', '--patch', '--ours', '--theirs', '--merge', '--overlay', '--pathspec-from-file')) return false;
   if (hasFlag(args, 'p') || hasFlag(args, 'm') || args.includes('--')) return false;
   if (args.some((a) => ['-b', '-B', '--orphan'].includes(a))) return true;
-  const words = operands(args);
+  // `-` is an option by its spelling but an operand to checkout: the previous branch, never a path (that is `-- -`).
+  const words = [...operands(args), ...args.filter((a) => a === '-')];
+  if (words.length === 1 && words[0] === '-') return true;
   return words.length === 1 && words[0] !== '.' && ask(dir, 'rev-parse', '--verify', '-q', `${words[0]}^{commit}`) !== null;
 }
 
@@ -131,14 +133,24 @@ function discards(call) {
   }
 }
 
+const LEADS = "the lead's checkout";
+const MAIN_CHECKOUT = 'the main checkout';
+
 /**
- * The lead's checkout: the project folder the session started in (hooks keep CLAUDE_PROJECT_DIR there), and, in the
- * lead's own calls (no agent_id), the folder it works in.
+ * The protected checkouts, each key with its name in a refusal. The lead's checkout: the project folder the session
+ * started in (hooks keep CLAUDE_PROJECT_DIR there), and, in the lead's own calls (no agent_id), the folder it works in.
  */
-function leadKeys(input) {
+function protectedCheckouts(input) {
   const dirs = [process.env.CLAUDE_PROJECT_DIR];
   if (!input.agent_id) dirs.push(input.cwd);
-  return new Set(dirs.map(topKey).filter(Boolean));
+  const keys = new Map(dirs.map(topKey).filter(Boolean).map((key) => [key, LEADS]));
+  // Guard reason (owner, 2026-12-01): the main checkout holds the owner's work whichever folder the lead works in, so
+  // it is protected for every session, beside the lead's checkout.
+  for (const dir of [process.env.CLAUDE_PROJECT_DIR, input.cwd]) {
+    const main = mainCheckoutOf(dir);
+    if (main && !keys.has(pathKey(main))) keys.set(pathKey(main), MAIN_CHECKOUT);
+  }
+  return keys;
 }
 
 function everySession(call, ctx) {
@@ -150,8 +162,9 @@ function everySession(call, ctx) {
   const found = discards(call);
   if (!found) return null;
   // Fail closed: without a known lead's checkout, any checkout may be it.
-  if (ctx.lead.size === 0 || ctx.lead.has(top)) {
-    return `${found} in the lead's checkout, which holds the lead's and the owner's uncommitted work`;
+  const leadKnown = [...ctx.lead.values()].includes(LEADS);
+  if (!leadKnown || ctx.lead.has(top)) {
+    return `${found} in ${ctx.lead.get(top) ?? LEADS}, which holds the lead's and the owner's uncommitted work`;
   }
   return null;
 }
@@ -214,6 +227,9 @@ function onlyReads({ sub, args }) {
       return first === 'list';
     case 'reflog':
       return !['expire', 'delete', 'drop'].includes(first);
+    case 'symbolic-ref':
+      // `git symbolic-ref [--short] HEAD` names the branch; a second operand or -d rewrites or deletes the ref.
+      return !hasFlag(args, 'd', '--delete') && operands(args, ['-m']).length <= 1;
     default:
       return false;
   }
@@ -227,12 +243,51 @@ const branchAt = (dir) => {
   return r.status === 1 ? '' : null;
 };
 
-/** The branch a switch or checkout moves to: a created branch's name, else its one operand. */
+// The options that create a branch, and those that reset an existing one, for each verb.
+const CREATES = { switch: ['-c', '--create', '--orphan'], checkout: ['-b', '--orphan'] };
+const RESETS = ['-C', '-B', '--force-create'];
+
+/** The branch a switch or checkout moves to: a created branch's name, else its one operand (`-` included), else null. */
 function switchTarget(sub, args) {
-  const create = sub === 'switch' ? ['-c', '-C', '--create', '--force-create', '--orphan'] : ['-b', '-B', '--orphan'];
-  const i = args.findIndex((a) => create.includes(a));
-  if (i >= 0) return args[i + 1] ?? null;
-  return operands(args)[0] ?? null;
+  const create = [...CREATES[sub], ...RESETS];
+  const i = args.findIndex((a) => create.includes(a.split('=')[0]));
+  if (i >= 0) return args[i].includes('=') ? args[i].slice(args[i].indexOf('=') + 1) : (args[i + 1] ?? null);
+  return [...operands(args), ...args.filter((a) => a === '-')][0] ?? null;
+}
+
+/** Whether `git checkout <args>` restores files (a pathspec) rather than moving HEAD. */
+function checkoutRestores(args, dir) {
+  if (args.includes('--') || hasFlag(args, 'p', '--patch', '--pathspec-from-file')) return true;
+  if (args.some((a) => [...CREATES.checkout, ...RESETS].includes(a.split('=')[0]))) return false;
+  const words = [...operands(args), ...args.filter((a) => a === '-')];
+  if (words.length !== 1) return words.length > 1;
+  // One word: a commit moves HEAD; else an existing path is restored; else git may make a branch from a remote one.
+  if (words[0] === '-' || ask(dir, 'rev-parse', '--verify', '-q', `${words[0]}^{commit}`) !== null) return false;
+  return fs.existsSync(path.resolve(dir, words[0]));
+}
+
+// Guard reason (owner, 2026-12-01): a writer stays on its own line of work, so it moves only to a branch it creates
+// (-c/-b) or the one its worktree started on (worktree-create.mjs names it); `-C`/`-B` reset an existing branch, and
+// --ignore-other-worktrees checks out a branch another worktree holds.
+function switchProblem(call, ctx) {
+  const { sub, args, dir } = call;
+  if (args.includes('--ignore-other-worktrees')) return `git ${sub} --ignore-other-worktrees, which checks out a branch another worktree holds`;
+  if (options(args).some((a) => RESETS.includes(a.split('=')[0]))) return `git ${sub} -C, -B or --force-create, which resets an existing branch`;
+  let target = switchTarget(sub, args);
+  if (target === '-') target = ask(dir, 'rev-parse', '--abbrev-ref', '@{-1}');
+  if (MAIN.has(target)) return `moving to ${target}; a writer stays on its ticket branch, off main and master`;
+  if (options(args).some((a) => CREATES[sub].includes(a.split('=')[0]))) return null;
+  const started = ctx.ownDir ? worktreeBranch(path.basename(ctx.ownDir)) : null;
+  if (target && target === started) return null;
+  return `moving to ${target ?? 'no branch'}, which is neither a branch you create (-c/-b) nor ${started ?? 'the branch your worktree started on'}, the branch your worktree started on`;
+}
+
+/** A fetch from a remote by its configured refspecs: no refspec of the writer's own, and only the options listed. */
+const FETCH_FLAGS = new Set(['-q', '--quiet', '-v', '--verbose', '--all', '-p', '--prune', '--progress', '--no-progress', '--no-tags', '--dry-run']);
+// Guard reason: a refspec (`git fetch . +HEAD:refs/heads/x`) writes local branches, not just remote-tracking refs.
+function fetchProblem(args) {
+  const plain = options(args).every((f) => FETCH_FLAGS.has(f)) && operands(args).length <= 1;
+  return plain ? null : 'git fetch with a refspec or an option off its list; `git fetch [<remote>]` passes, since a refspec can rewrite a local branch';
 }
 
 // The verbs a writer runs on its own ticket branch, in its own worktree.
@@ -240,10 +295,12 @@ const WRITER_VERBS = new Set(['add', 'stage', 'commit', 'switch', 'checkout', 'b
 
 function writerProblem(call, ctx) {
   if (call.sub === 'push') return 'a push; commit on your ticket branch and report: the merger carries it';
-  if (call.sub === 'fetch') return null; // writes only remote-tracking refs
+  if (call.sub === 'fetch') return fetchProblem(call.args);
   if (!WRITER_VERBS.has(call.sub)) return `git ${call.sub} is not on a writer's list`;
   if (call.sub === 'branch' && writesBranch(call.args)) return 'git branch with a delete, move, copy, force or upstream flag (the lead removes branches)';
-  if ((call.sub === 'switch' || call.sub === 'checkout') && MAIN.has(switchTarget(call.sub, call.args))) return `moving to ${switchTarget(call.sub, call.args)}; a writer stays on its ticket branch, off main and master`;
+  const moves = call.sub === 'switch' || (call.sub === 'checkout' && !checkoutRestores(call.args, call.dir));
+  const moveProblem = moves ? switchProblem(call, ctx) : null;
+  if (moveProblem) return moveProblem;
   const top = topKey(call.dir);
   if (!top || top !== ctx.own || ctx.lead.has(top)) return `git ${call.sub} outside your own worktree (work and commit only in the worktree you were started in)`;
   const branch = branchAt(call.dir);
@@ -256,9 +313,13 @@ const PUSH_FLAGS = new Set(['-u', '--set-upstream', '-q', '--quiet', '-v', '--ve
 const MERGER_VERBS = new Set(['merge', 'add', 'commit', 'push']);
 
 function mergerProblem(call) {
-  if (call.sub === 'fetch') return null;
+  if (call.sub === 'fetch') return fetchProblem(call.args);
   if (!MERGER_VERBS.has(call.sub)) return `git ${call.sub} is not on the merger's list (merge, add, commit, push and reads)`;
   if (call.sub === 'merge' && call.args.length === 1 && ['--abort', '--continue'].includes(call.args[0])) return null;
+  // Guard reason: a strategy (-s ours, -X theirs) settles conflicts by dropping one side's work; conflicts go back to the builder.
+  if (call.sub === 'merge' && (hasFlag(call.args, 'X', '--strategy-option') || hasFlag(call.args, 's', '--strategy'))) {
+    return 'git merge with a strategy option (-s, -X, --strategy, --strategy-option); a conflict git cannot settle goes back to the ticket\'s builder';
+  }
   const branch = branchAt(call.dir);
   if (!branch || MAIN.has(branch)) return `git ${call.sub} on ${branch || 'a detached HEAD'}; the merger works only on the integration branch, never main`;
   if (call.sub !== 'push') return null;
@@ -284,7 +345,8 @@ runPre(
     if (typeof command !== 'string' || !/git/i.test(command)) return undefined;
     const name = process.argv[2];
     const role = name ? ROLE_OF[name] : undefined;
-    const ctx = { lead: leadKeys(input), own: topKey(input.cwd) };
+    const ownDir = input.cwd ? topLevel(input.cwd) : null;
+    const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir };
     for (const call of gitCalls(command, input.cwd)) {
       if (name && !role) return refusal(name, `this agent has no git role in git-guard.mjs (ROLE_OF), so git is refused rather than run unchecked`);
       const problem = role ? roleProblem(role, call, ctx) : everySession(call, ctx);

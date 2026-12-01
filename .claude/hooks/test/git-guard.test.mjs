@@ -296,6 +296,105 @@ describe('git-guard, read-only roles: git reads only', PARALLEL, () => {
   }
 });
 
+describe('git-guard: ( and ) bound a subshell, so its git is judged in the folder it runs in (review fix pass #251, A2)', PARALLEL, () => {
+  it("refuses a writer's commit in a subshell that cds to the lead's checkout", () =>
+    refusedEverywhere(`(cd "${lead}" && git commit -am x)`, { role: 'clients', cwd: wt }, /own worktree/));
+  it("refuses the merger's merge in a subshell that cds to a checkout on main", () =>
+    refusedEverywhere(`(cd "${mainWt}" && git merge --no-ff t1-ticket)`, { role: 'merger' }, /main/));
+  it("refuses the lead's discard in a subshell that cds to a subfolder", () =>
+    refusedEverywhere('(cd docs && git reset --hard)', {}, /lead's checkout/));
+  it('refuses a forced push in parentheses', () => refusedEverywhere('(git push --force origin integ)', {}, /force/));
+  it("judges git after the subshell closes in the outer folder again (the lead's checkout)", () =>
+    refusedEverywhere(`(cd "${wt}") ; git reset --hard`, {}, /lead's checkout/));
+  it("lets a writer's subshell commit in its own worktree through", () =>
+    allowedEverywhere(`(cd "${wt}" && git commit -m x)`, { role: 'clients', cwd: wt }));
+});
+
+describe('git-guard, every session: the main checkout is always protected (review fix pass #251, A4)', PARALLEL, () => {
+  // `lead` is the main checkout; here the lead works in the linked worktree `mainWt`.
+  it("refuses the lead's discard aimed at the main checkout from its own worktree", () =>
+    refusedEverywhere(`git -C "${lead}" checkout -- a.txt`, { cwd: mainWt, projectDir: mainWt }, /main checkout|lead's checkout/));
+  it("refuses a subagent's discard aimed at the main checkout", () =>
+    refusedEverywhere(`git -C "${lead}" reset --hard`, { cwd: wt, agent: true, projectDir: mainWt }, /main checkout|lead's checkout/));
+  it("still lets a subagent discard in its own worktree", () =>
+    allowedEverywhere('git restore a.txt', { cwd: wt, agent: true, projectDir: mainWt }));
+});
+
+describe('git-guard, writers: switch only to a branch they create or the one their worktree started on (A5)', PARALLEL, () => {
+  // A worktree made as worktree-create.mjs makes it: folder <name>, branch worktree-<name>; the writer then makes its ticket branch.
+  let hookWt;
+  before(() => {
+    hookWt = path.join(tmpDir(), 'agent-w5');
+    git(lead, 'worktree', 'add', '-q', '-b', 'worktree-agent-w5', hookWt, 'integ');
+    git(hookWt, 'switch', '-q', '-c', 't5-ticket');
+  });
+  for (const cmd of ['git switch worktree-agent-w5', 'git checkout worktree-agent-w5', 'git switch -c t5-more', 'git checkout -b t5-other']) {
+    it(`allows: ${cmd}`, () => allowedEverywhere(cmd, { role: 'clients', cwd: hookWt }));
+  }
+  for (const [cmd, why] of [
+    ['git switch integ', /integ/],
+    ['git checkout other', /other/],
+    ['git switch -C other', /-C|reset/],
+    ['git checkout -B integ', /-B|reset/],
+    ['git switch --force-create other', /reset/],
+    ['git switch --ignore-other-worktrees integ', /ignore-other-worktrees/],
+    ['git checkout --ignore-other-worktrees -b t5-x', /ignore-other-worktrees/],
+    ['git switch --detach', /detach|branch/],
+    ['git checkout HEAD~1', /HEAD~1/],
+  ]) {
+    it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, { role: 'clients', cwd: hookWt }, why));
+  }
+});
+
+describe('git-guard, merger: no merge strategy options; conflicts go back to the builder (A6)', PARALLEL, () => {
+  for (const cmd of [
+    'git merge -X ours --no-ff t1-ticket',
+    'git merge -Xtheirs t1-ticket',
+    'git merge --strategy-option=ours t1-ticket',
+    'git merge -s ours t1-ticket',
+    'git merge --strategy=ours t1-ticket',
+    'git merge --strategy ort t1-ticket',
+  ]) {
+    it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, { role: 'merger' }, /strateg/));
+  }
+});
+
+describe("git-guard, writers: a fetch takes no refspec (A7)", PARALLEL, () => {
+  for (const cmd of ['git fetch', 'git fetch origin', 'git fetch --prune origin', 'git fetch -q --all']) {
+    it(`allows: ${cmd}`, () => allowedEverywhere(cmd, { role: 'clients', cwd: wt }));
+  }
+  for (const cmd of ['git fetch . +HEAD:refs/heads/x', 'git fetch origin main:main', 'git fetch origin +main', 'git fetch origin main', 'git fetch --refmap=x origin']) {
+    it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, { role: 'clients', cwd: wt }, /fetch/));
+  }
+});
+
+describe('git-guard, merger: a fetch takes no refspec either (A7)', PARALLEL, () => {
+  for (const cmd of ['git fetch', 'git fetch origin', 'git fetch --prune origin']) {
+    it(`allows: ${cmd}`, () => allowedEverywhere(cmd, { role: 'merger' }));
+  }
+  for (const cmd of ['git fetch . +HEAD:refs/heads/main', 'git fetch origin main:main', 'git fetch origin +integ']) {
+    it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, { role: 'merger' }, /fetch/));
+  }
+});
+
+describe('git-guard: false refusals end (A8)', PARALLEL, () => {
+  it("allows the lead's git checkout - (back to the previous branch)", () => allowedEverywhere('git checkout -', {}));
+  it("allows the lead's git checkout @{-1}", () => allowedEverywhere('git checkout @{-1}', {}));
+  it("allows the lead's git checkout - in a checkout with no previous branch (git refuses it then; it discards nothing)", () =>
+    allowedEverywhere('git checkout -', { cwd: mainWt, projectDir: mainWt }));
+  for (const cmd of ['git symbolic-ref --short HEAD', 'git symbolic-ref -q HEAD']) {
+    it(`allows a read-only role's ${cmd}`, () => allowedEverywhere(cmd, { role: 'omni-reviewer', cwd: wt }));
+  }
+  for (const cmd of ['git symbolic-ref HEAD refs/heads/other', 'git symbolic-ref -d HEAD']) {
+    it(`refuses a read-only role's ${cmd}`, () => refusedEverywhere(cmd, { role: 'omni-reviewer', cwd: wt }, /read/));
+  }
+  for (const cmd of ['git checkout main -- a.txt', 'git checkout integ -- docs/b.md']) {
+    it(`allows a writer's file restore in its own worktree: ${cmd}`, () => allowedEverywhere(cmd, { role: 'clients', cwd: wt }));
+  }
+  it("still refuses a writer's file restore aimed at the lead's checkout", () =>
+    refusedEverywhere(`git -C "${lead}" checkout main -- a.txt`, { role: 'clients', cwd: wt }, /lead's checkout|own worktree/));
+});
+
 describe('git-guard: fails closed', PARALLEL, () => {
   it('refuses git for a role it does not know', () => refusedEverywhere('git status', { role: 'nobody', cwd: wt }, /nobody/));
   it('lets a command without git through for any role', () => allowedEverywhere('npx -y pnpm@12.4.1 test:hooks', { role: 'nobody', cwd: wt }));

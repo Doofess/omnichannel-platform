@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { absPath, readInput, realPathOf, samePath, topLevel, toPosix, warn } from './lib.mjs';
+import { absPath, readInput, realPathOf, samePath, topLevel, toPosix, walkUp, warn } from './lib.mjs';
 
 const HOOK_REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // Guard reason: every edit waits for this hook, so a check that runs long is stopped and reported, not waited for (SIM 0008).
@@ -75,8 +75,7 @@ const shown = (repo, p) => toPosix(path.relative(repo, p));
 // ---------- TypeScript: the tsconfig projects nearest the file, the same `tsc -p` the repo's typecheck runs ----------
 
 function tsconfigsFor(abs, repo) {
-  let d = path.dirname(abs);
-  for (let i = 0; i < 64; i += 1) {
+  const found = walkUp(path.dirname(abs), (d) => {
     let names = [];
     try {
       names = fs.readdirSync(d).filter((n) => /^tsconfig.*\.json$/i.test(n) && !/base/i.test(n));
@@ -84,12 +83,9 @@ function tsconfigsFor(abs, repo) {
       /* not a folder we can read: keep walking */
     }
     if (names.length) return names.sort().map((n) => path.join(d, n));
-    if (samePath(d, repo)) return [];
-    const up = path.dirname(d);
-    if (up === d) return [];
-    d = up;
-  }
-  return [];
+    return samePath(d, repo) ? [] : undefined;
+  });
+  return found ?? [];
 }
 
 async function checkTypeScript(abs, repo) {

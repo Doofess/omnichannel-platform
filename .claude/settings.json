@@ -11,9 +11,6 @@
     ]
   },
   "disableClaudeAiConnectors": true,
-  "worktree": {
-    "baseRef": "head"
-  },
   "env": {
     "ENABLE_STOP_REVIEW": "0"
   },
@@ -107,6 +104,20 @@
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
             ],
             "if": "PowerShell(git -C * commit*)",
+            "timeout": 60,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+            ],
             "timeout": 60,
             "onFailure": "block"
           }

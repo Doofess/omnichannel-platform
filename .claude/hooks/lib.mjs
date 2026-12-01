@@ -68,26 +68,31 @@ export function absPath(p, base) {
 
 export const toPosix = (p) => p.replaceAll('\\', '/');
 
-export function samePath(a, b) {
-  const x = path.resolve(a);
-  const y = path.resolve(b);
-  return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y;
-}
-
-function nearestExistingDir(p) {
-  let d = path.resolve(p);
+/**
+ * Walk from `start` up to the filesystem root: the first answer `fn(dir)` gives that is not undefined, else undefined.
+ * Stops after 64 folders, so a looping link cannot hang a hook.
+ */
+export function walkUp(start, fn) {
+  let d = path.resolve(start);
   for (let i = 0; i < 64; i += 1) {
-    try {
-      if (fs.statSync(d).isDirectory()) return d;
-    } catch {
-      /* keep walking up */
-    }
+    const found = fn(d);
+    if (found !== undefined) return found;
     const up = path.dirname(d);
-    if (up === d) return null;
+    if (up === d) return undefined;
     d = up;
   }
-  return null;
+  return undefined;
 }
+
+const isDir = (d) => {
+  try {
+    return fs.statSync(d).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+const nearestExistingDir = (p) => walkUp(p, (d) => (isDir(d) ? d : undefined)) ?? null;
 
 /**
  * `abs` resolved through links: the file itself when it exists (a file link is judged by its target), otherwise its
@@ -109,21 +114,18 @@ export function realPathOf(abs) {
       return null; // a dangling link: a write through it lands somewhere unknown
     }
   }
-  let dir = path.dirname(abs);
-  const rest = [path.basename(abs)];
-  for (let i = 0; i < 64; i += 1) {
-    try {
-      if (fs.statSync(dir).isDirectory()) return path.join(fs.realpathSync.native(dir), ...rest);
-    } catch {
-      /* keep walking up */
-    }
-    const up = path.dirname(dir);
-    if (up === dir) return abs;
-    rest.unshift(path.basename(dir));
-    dir = up;
-  }
-  return abs;
+  const dir = nearestExistingDir(path.dirname(abs));
+  return dir ? path.join(fs.realpathSync.native(dir), path.relative(dir, abs)) : abs;
 }
+
+/** A path as a comparable key: resolved through links and short names, `/`-separated, case-folded on Windows. */
+export function pathKey(p) {
+  const abs = path.resolve(normalizePath(p));
+  const real = toPosix(realPathOf(abs) ?? abs);
+  return process.platform === 'win32' ? real.toLowerCase() : real;
+}
+
+export const samePath = (a, b) => pathKey(a) === pathKey(b);
 
 // ---------- git ----------
 
@@ -149,6 +151,26 @@ export function topLevel(dir) {
   return out ? path.resolve(out) : null;
 }
 
+/** The branch worktree-create.mjs makes for the worktree named `name`: the branch that worktree starts on. */
+export const worktreeBranch = (name) => `worktree-${name}`;
+
+/**
+ * The main checkout of the repo holding `dir` (the folder whose `.git` every worktree shares), resolved through links,
+ * else null: outside a repo, or a common git dir that is not a `.git` folder (a bare repo).
+ */
+export function mainCheckoutOf(dir) {
+  const d = dir ? nearestExistingDir(normalizePath(dir)) : null;
+  if (!d) return null;
+  const r = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: d });
+  const common = r.ok ? r.stdout.trim() : '';
+  if (!common || path.basename(common).toLowerCase() !== '.git') return null;
+  try {
+    return fs.realpathSync.native(path.dirname(common));
+  } catch {
+    return null;
+  }
+}
+
 // ---------- shell command parsing ----------
 
 const OPS = ['&&', '||', ';', '|', '&', '\n'];
@@ -160,7 +182,9 @@ function stripHeredocs(command) {
 /**
  * Split a Bash/PowerShell command line into segments of words.
  * Quotes group words, heredoc bodies are dropped, backslashes stay literal (Windows paths),
- * and `>`/`>>` targets are collected as redirects.
+ * and `>`/`>>` targets are collected as redirects. An unquoted `(` where a command starts, and its `)`, end a segment
+ * and are kept as `{ group: '(' | ')' }` markers, so `analyze` can scope a subshell's `cd`. `$(...)` and backticks
+ * are crafted spellings, outside what the guards promise to read (agent-wiki SIM 0005).
  */
 export function parseCommand(command) {
   const s = stripHeredocs(String(command ?? ''));
@@ -170,6 +194,7 @@ export function parseCommand(command) {
   let buf = '';
   let have = false;
   let pendingRedirect = null;
+  const parens = []; // each open `(`: 'group' (a subshell) or 'word' (text)
 
   const pushWord = () => {
     if (!have) return;
@@ -209,6 +234,20 @@ export function parseCommand(command) {
       i = j;
     } else if (c === ' ' || c === '\t' || c === '\r') {
       pushWord();
+    } else if (c === '(' || c === ')') {
+      // Guard reason: `(cd <dir> && git ...)` runs git in <dir>, so a subshell's bounds must be seen to judge it there.
+      // Only a `(` where a command starts opens one; elsewhere (PowerShell's `Get-Content (Join-Path a .env)`) it and
+      // its `)` stay in the word, so the reader and its file stay one command for the other guards.
+      const opensGroup = c === '(' && !have && !words.length && !redirects.length && !pendingRedirect;
+      const kind = c === '(' ? (opensGroup ? 'group' : 'word') : parens.pop();
+      if (c === '(') parens.push(kind);
+      if (kind === 'group') {
+        endSegment();
+        segments.push({ words: [], redirects: [], group: c });
+      } else {
+        have = true;
+        buf += c;
+      }
     } else if (c === '>' || (c === '<' && s[i + 1] !== '<')) {
       if (have && /^\d$/.test(buf) && c === '>') {
         buf = '';
@@ -243,12 +282,21 @@ const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl']);
 
 /**
  * Analyse each segment: effective directory after leading `cd`s, and for git
- * segments the `-C` directory, subcommand and arguments.
+ * segments the `-C` directory, subcommand and arguments. A `cd` inside `( ... )` lasts until its `)`.
  */
 export function analyze(command, cwd) {
   let dir = normalizePath(cwd ?? process.cwd());
   const out = [];
+  const outer = []; // the folder each open `(` returns to
   for (const seg of parseCommand(command)) {
+    if (seg.group === '(') {
+      outer.push(dir);
+      continue;
+    }
+    if (seg.group === ')') {
+      if (outer.length) dir = outer.pop();
+      continue;
+    }
     let words = seg.words.slice();
     while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words.shift();
     const name = words.length ? baseName(words[0]) : '';

@@ -99,6 +99,14 @@ describe('guard-bash: .env reads', () => {
       assert.equal(decisionOf(bash(cmd)), null);
     });
   }
+  // A ( that opens no subshell is part of the word, so the reader and the file stay one command (review fix pass #251, A2).
+  for (const cmd of ["Get-Content ('apps/api/.env.local')", 'Get-Content (Join-Path apps/api .env.local)', 'cat (apps/api/.env.local)']) {
+    it(`denies a path inside parentheses: ${cmd}`, () => {
+      const r = bash(cmd, 'PowerShell');
+      assert.equal(decisionOf(r), 'deny');
+      assert.match(reasonOf(r), /\.env/);
+    });
+  }
 });
 
 describe('guard-bash: applied migrations', () => {
