@@ -101,6 +101,9 @@ class EditHarness : AutoCloseable {
     /** While set, reading a pick waits for it (to catch a close in the middle of a copy). */
     @Volatile var gate: CountDownLatch? = null
 
+    /** Counted down when a read reaches [gate] and starts waiting for it, so a test can close exactly then. */
+    @Volatile var reading: CountDownLatch? = null
+
     private val sources = HashMap<Uri, ByteArray>()
     private var counter = 0
 
@@ -122,7 +125,10 @@ class EditHarness : AutoCloseable {
 
     val prep = MediaPrep(
         open = { uri ->
-            gate?.await(30, TimeUnit.SECONDS)
+            gate?.let { waiting ->
+                reading?.countDown()
+                waiting.await(30, TimeUnit.SECONDS)
+            }
             when {
                 uri.scheme == "file" -> File(uri.path!!).inputStream()
                 uri.authority?.endsWith(".captures") == true -> File(capturesDir, uri.lastPathSegment!!).inputStream()
@@ -152,10 +158,10 @@ class EditHarness : AutoCloseable {
     fun okPut() = server.enqueue(MockResponse.Builder().code(200).build())
     fun failedPut() = server.enqueue(MockResponse.Builder().code(500).build())
 
-    fun model(acting: ActingContext, cardStaff: String = "s1"): CardEditModel = CardEditModel(
+    fun model(acting: ActingContext, cardStaff: String = "s1", modelScope: CoroutineScope = scope): CardEditModel = CardEditModel(
         fake.api, acting, cardStaff, prep,
         UploadBatch(MediaUploader(fake.api, storageClient(), "b1")),
-        { saved += it }, scope,
+        { saved += it }, modelScope,
         { discardCapture(context, it) },
     )
 

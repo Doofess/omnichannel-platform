@@ -9,7 +9,13 @@ import dev.omni.pilot.branch.edit.EditFixtures.cardPath
 import dev.omni.pilot.branch.edit.EditFixtures.waitFor
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -490,6 +496,43 @@ class CardEditModelTest {
         assertEquals(emptyList<String>(), h.leftovers())
         assertNull(m.state.value.cropping)
         assertNotNull(m.state.value.card)
+    }
+
+    /** The pick job is queued here and runs only when a test says so: a close can come before the job's first line. */
+    private class QueuedDispatcher : CoroutineDispatcher() {
+        val queue = ConcurrentLinkedQueue<Runnable>()
+        override fun dispatch(context: CoroutineContext, block: Runnable) { queue.add(block) }
+        fun runAll() { while (true) (queue.poll() ?: return).run() }
+    }
+
+    @Test fun `closing before the copy has begun still deletes the capture`() {
+        val queued = QueuedDispatcher()
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson()))
+        val m = h.model(h.acting(ActingRole.trainer, "s1"), modelScope = CoroutineScope(SupervisorJob() + queued))
+        runBlocking { m.load() }
+        queued.runAll()
+        m.picked(SLOT_PHOTO, h.capture())
+        assertTrue(m.state.value.preparing)
+        m.close()
+        // The job's later steps resume through the queue too, so keep running it while the copy is read and deleted.
+        waitFor(what = "the pick to clean up") { queued.runAll(); h.leftovers().isEmpty() }
+        assertEquals(emptyList<String>(), h.leftovers())
+        assertNull(m.state.value.cropping)
+    }
+
+    @Test fun `closing while the copy is being read leaves nothing behind`() {
+        val m = owner()
+        val gate = CountDownLatch(1)
+        val reading = CountDownLatch(1)
+        h.gate = gate
+        h.reading = reading
+        m.picked(SLOT_PHOTO, h.capture())
+        assertTrue("the copy reached the read", reading.await(15, TimeUnit.SECONDS))
+        m.close()
+        gate.countDown()
+        waitFor(what = "the pick to clean up") { h.leftovers().isEmpty() }
+        Thread.sleep(200)
+        assertEquals(emptyList<String>(), h.leftovers())
     }
 
     @Test fun `replacing a prepared picture deletes the old file and uploads only the new one`() {
