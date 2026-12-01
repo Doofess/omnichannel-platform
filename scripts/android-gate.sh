@@ -17,7 +17,26 @@ fail=0
 
 SDK="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
 if command -v cygpath >/dev/null 2>&1; then export ANDROID_HOME="$(cygpath -u "$SDK")"; else export ANDROID_HOME="$SDK"; fi
+# No Java 17 on PATH: use the one `pnpm setup:android` installs (scripts/android/sdk.mjs), if it is there.
+if ! java -version 2>&1 | head -1 | grep -q '"17\.'; then
+  JH="$(node scripts/android/sdk.mjs java-home)"
+  if [ -n "$JH" ]; then
+    if command -v cygpath >/dev/null 2>&1; then JH="$(cygpath -u "$JH")"; fi
+    export JAVA_HOME="$JH" PATH="$JH/bin:$PATH"
+  fi
+fi
 if ! java -version 2>&1 | head -1 | grep -q '"17\.'; then echo "android: java 17 required"; java -version 2>&1 | head -1; exit 2; fi
+# Robolectric 4.17 finds its android-all jar under the Maven cache by a URL path, so a space in the profile folder
+# arrives as %20 and its native graphics runtime fails to load (UnsatisfiedLinkError in every Compose test, #260).
+# Point it at the same folder by its space-free 8.3 short name; the folder must exist to have one.
+if command -v cygpath >/dev/null 2>&1 && [ -n "${USERPROFILE:-}" ]; then
+  M2="$USERPROFILE/.m2/repository"
+  case "$M2" in *" "*)
+    mkdir -p "$M2"; M2S="$(cygpath -d "$M2")"
+    case "$M2S" in *" "*) echo "android: $M2 has a space and no short name; Robolectric's graphics tests will fail";; *)
+      export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dmaven.repo.local=$M2S";; esac;;
+  esac
+fi
 if [ ! -f apps/android/local.properties ]; then
   if command -v cygpath >/dev/null 2>&1; then SD="$(cygpath -m "$ANDROID_HOME")"; else SD="$ANDROID_HOME"; fi
   SD="${SD//:/\\:}"   # properties files need the drive-letter colon escaped

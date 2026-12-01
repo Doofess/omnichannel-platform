@@ -58,6 +58,22 @@ async function kotlinWarning() {
   }
 }
 
+// Without the SDK packages the app's Gradle file pins, the Android gate can't build here. The pins and the SDK folder
+// come from the gate's own module (one source); if it cannot be imported, no warning.
+async function androidSdkWarning(root) {
+  try {
+    const { sdkRoot, gatePackages, missingPackages } = await import(new URL('../../scripts/android/sdk.mjs', import.meta.url).href);
+    const packages = gatePackages(root);
+    const sdk = sdkRoot();
+    if (!packages || !sdk) return null;
+    const missing = missingPackages(sdk, packages);
+    if (missing.length === 0) return null;
+    return `The Android SDK at ${sdk} lacks ${missing.join(' and ')}, so the Android gate can't build here: run npx -y pnpm@12.4.1 setup:android.`;
+  } catch {
+    return null;
+  }
+}
+
 // The pre-merge gate command registered in .claude/settings.json (one source: the warnings follow the registration),
 // split into words; double quotes group a word. Null when no PreToolUse hook runs pre-merge-review's gate.py.
 function gateCommand(root) {
@@ -158,7 +174,7 @@ async function main() {
   const status = gitOut(cwd, ['--no-optional-locks', 'status', '--porcelain']) ?? '';
   const count = status.split(/\r?\n/).filter((l) => l.trim() !== '').length;
   const out = [`Branch ${branch}, ${count} uncommitted files.`];
-  const warnings = [localSettingsWarning(root), await kotlinWarning(), ...gateWarnings(root), pluginWarning(root, mainCheckoutOf(cwd, root))];
+  const warnings = [localSettingsWarning(root), await kotlinWarning(), await androidSdkWarning(root), ...gateWarnings(root), pluginWarning(root, mainCheckoutOf(cwd, root))];
   for (const warning of warnings) if (warning) out.push(warning);
 
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: out.join('\n') } }));

@@ -38,3 +38,38 @@ jobs:
       - run: supabase status -o env | grep -E '^(PUBLISHABLE_KEY|SECRET_KEY)=' | sed -E 's/^/SUPABASE_/; s/"//g' >> "$GITHUB_ENV"
       - run: pnpm test:db
       - run: pnpm test:api
+
+  # The Android gate (scripts/android-gate.sh) on every PR, whichever PC did the work (#260). No path filter: once it is
+  # a required check, a PR it skipped would wait for it forever.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # The gate's drift checks run the OpenAPI and strings generators.
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+      # The runner's SDK lacks the newest platforms: add the ones the app's Gradle file pins (scripts/android/sdk.mjs
+      # reads them there, as the local installer and the session-start warning do).
+      - run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+      - run: node scripts/android/sdk.mjs packages | xargs "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install > /dev/null
+        shell: bash # with pipefail, so a pin this can't read fails here and not as a missing platform later
+      - run: bash scripts/android-gate.sh
+        env:
+          # The gate asks the local Supabase stack for this key when it is unset; CI builds without a stack.
+          OMNI_SUPABASE_PUBLISHABLE_KEY: ci-build-only
+          GATE_LOG_DIR: ${{ runner.temp }}/android-gate
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-gate-logs
+          path: ${{ runner.temp }}/android-gate
