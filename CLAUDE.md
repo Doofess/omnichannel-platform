@@ -1,57 +1,61 @@
 # Claude project entry point
 
-Read and follow the shared project instructions:
+Read and follow the shared project rules:
 
 @AGENTS.md
 
-Start with `docs/STATUS.md`, `docs/COLLABORATION.md`, `docs/DECISIONS.md`, and the current draft at `docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md`.
-
-Every coding agent and session (on the laptop and the desktop) uses the same requirements, decisions, task ownership, and work log. Record durable information in these repository files; do not rely on any agent's chat memory. Before editing, check other sessions' active tasks and Git changes. Follow the shared handoff format in `docs/COLLABORATION.md`.
-
-First-pilot rules that AGENTS.md does not repeat: the pilot rules are D090-D128 (`docs/pilot/README.md`). Managers maintain member activity; inactive members keep their appointments, history and notices, but nobody can create new bookings for them (D098). The first pilot also covers workout counts and trainer assignment (D101), member self-booking of assigned-trainer sessions (D102), provider availability (D106) and receptionist tours (D382, D396-D404). Sign-in is phone number plus WhatsApp code only (D376-D379), each company has its own theme (D370) and appointment visibility follows the acting role (D380).
+Status is on the pinned road map (#250), handoffs are in pull request bodies, and the setup and process history is in the agent wiki (the `chief-of-staff` skill knows where). `docs/STATUS.md`, `docs/WORKLOG.md` and `docs/COLLABORATION.md` are frozen history.
 
 Claude-only working rules live in `.claude/rules/`: `environment.md` and `tools.md` always load, and the others load when you open files in their paths (migrations, strings, android, docs). They add how-to detail and never override AGENTS.md or newer user instructions.
 
 ## How work runs
 
-1. **Questions:** open design questions go through AskUserQuestion, up to four per call with the recommended option first, never as numbered questions in chat.
-2. **Plan:** `superpowers:writing-plans` writes it to `docs/superpowers/plans/YYYY-MM-DD-<name>.md`, on a short-lived task branch in its own worktree (Worktrees, below).
-3. **Execute:** `superpowers:executing-plans` by default, dispatching each task that edits more than a couple of files to the agent that owns them (Agents, below); `superpowers:subagent-driven-development` for a plan too long for one context. The ledger is `.superpowers/sdd/<plan basename>/progress.md`: after compaction, trust it and `git log`. The SessionStart note prints the next task.
-4. **Review:** `omni-reviewer` on the whole branch, then one fix pass.
-5. **Ship:** a pull request with CI `check`, then the `pre-merge-review` skill and the merge it prescribes (`environment.md`), and the WORKLOG handoff (AGENTS.md).
+The owner types the phases of Matt Pocock's chain for each slice: `/mattpocock-skills:grill-with-docs`, `/to-spec`, `/to-tickets`, `/implement-spec`. A spec is an issue with its tickets as sub-issues, and one integration branch. The lead builds nothing (lookups and one-line doc fixes aside): every ticket goes to its agent (Ticket routing, below). Per spec:
 
-- Before saying done, fixed or passing, run the check in this turn and quote the relevant output.
-- Bugs and failures: `superpowers:systematic-debugging` first.
-- Don't run `superpowers:diagnosing-superpowers` here: it can file upstream issues.
+1. Each ticket's agent builds it test first, on its own ticket branch in its own worktree (Worktrees, below).
+2. A high-risk ticket (migrations and RLS, booking concurrency and overlaps, sign-in and sessions, branch isolation and permissions, session credits) goes to `omni-reviewer` first.
+3. `merger` merges the ticket branch into the integration branch and pushes it; a conflict git can't settle goes back to the ticket's builder.
+4. With every ticket merged, `live-checker` checks the integration branch once on the real apps. Each failure becomes a fix ticket for its builder, failing test first. A check that needs the owner's hands (a real phone, a WhatsApp code) stops it: ask the owner, then resume it.
+5. `/mattpocock-skills:code-review` and `omni-reviewer` review the whole spec branch, then one fix pass.
+6. `test-runner` runs CI's checks on the integration branch.
+7. One pull request per spec, closing its issues as `docs/agents/issue-tracker.md` (How work closes) says, then the `pre-merge-review` skill and the merge it prescribes (`environment.md`).
+
+- Fix rounds resume the same builder in its worktree.
+- Before saying done, fixed or passing, quote the check's output from this turn.
+- Bugs and failures: `mattpocock-skills:diagnosing-bugs` first.
 
 ## Agents
 
-Each domain agent carries the tools for its area and may edit only its folders: a hook refuses its Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the list). Shell commands and generators aren't checked, so the agents are told to keep those inside their folders too.
+The roster is `.claude/agents/`: each file sets its agent's model, tools, skills, MCP servers and turn limit, and its description says what a brief gives it.
 
-| Agent | Edits | Model | Brings |
-|---|---|---|---|
-| `android` | `apps/android/`, `packages/strings/` | Sonnet, high | Kotlin LSP, frontend-design, Context7 |
-| `desktop` | `apps/desktop/`, `packages/client-core/`, `packages/strings/` | Sonnet, high | TypeScript LSP, frontend-design, Context7, Chrome DevTools MCP (only here) |
-| `backend` | `apps/api/`, `supabase/`, `tests/integration/`, `packages/` booking-domain, api-contract, api-client, member-import, branch-setup, strings | Opus, high | TypeScript and Postgres LSP, supabase-postgres-best-practices, Context7 |
-| `worker` | anything no domain agent owns: root files, `scripts/`, `docs/`, `deploy/`, `.github/`, `.claude/` | Sonnet, medium | the general tools |
-| `omni-reviewer` | nothing (read-only) | Opus, xhigh | the whole-branch review |
+| Agent | Job |
+|---|---|
+| `clients` | builds client tickets: the Android and Windows apps and their shared packages |
+| `server` | builds server tickets, contract first, and runs the OpenAPI generators |
+| `setup-writer` | writes setup tickets: agents, hooks, rules, settings, scripts, CI, instruction files |
+| `docs-writer` | writes docs tickets: the product records and D-rows |
+| `scout` | researches from primary sources into one dated note |
+| `merger` | merges ticket branches into the integration branch and pushes it |
+| `test-runner` | runs CI's checks and the Android gate; fixes nothing |
+| `live-checker` | runs the Windows app and the Android emulator against what the brief calls right |
+| `omni-reviewer` | reviews high-risk tickets and the whole spec branch; read-only |
 
-- Dispatch by the files a task touches. A task across areas is one dispatch per area: a D431 pair is `android`, then `desktop` with the Android change in its brief.
-- The five agents above set their own model: leave `model` off their dispatches, except to raise it for one hard task (a concurrency path, a tricky bug), since a `model` on the call replaces theirs. Set `model` on every other Agent call: `Explore` (Haiku) for searches and reading, and `Plan` or `general-purpose` with the model the work needs.
-- Run dispatches in parallel only when their files don't overlap, and let at most one reset the shared local database. The generators write across areas (`openapi:generate` and `openapi:kotlin` into the clients and `apps/android`, `strings:kotlin` into `apps/android`), so a dispatch that runs one runs alone.
-- A brief names the plan task's brief path, the scratch folder and whether to commit. Explore and Plan don't load `CLAUDE.md` or the rules: give them what they need.
-- Check every report: read the diff and run the tests yourself.
+- Run three to four at once. Each writer (`clients`, `server`, `setup-writer`, `docs-writer`, `scout`) works in its own worktree, so parallel tickets never share files; the local Supabase stack and the Android gate wait for machine-wide slots (`scripts/lock/slot.mjs`).
+- Hooks enforce each agent's edit area (`.claude/hooks/agent-areas.mjs`) and git verbs (`git-guard.mjs`), failing closed. A change outside an agent's area comes back in its report, for you to route.
+- The roster sets its own model: leave `model` off its dispatches, except to raise it for one hard task (a concurrency path, a tricky bug), since a `model` on the call replaces theirs. Set `model` on every other Agent call: `Explore` (Haiku) for searches and reading, and `Plan` or `general-purpose` with the model the work needs.
+- `merger`, `test-runner`, `live-checker` and `scout` skip `CLAUDE.md`, and `Explore` and `Plan` load neither it nor the rules: give them what they need.
+- Check every report against its diff.
 
 ## Worktrees
 
-- From the main checkout: `git worktree add .claude/worktrees/<name> -b <branch> origin/main`, copy `.claude/settings.local.json` into it, run `pnpm install`, then EnterWorktree with `path` (or start `claude` there). If the desktop app then says "Electron uninstall", run `node install.js` in `node_modules/.pnpm/electron@*/node_modules/electron` once.
+- Claude Code makes every worktree (a writer's, or EnterWorktree's) through the `WorktreeCreate` hook, `.claude/hooks/worktree-create.mjs`: under the main checkout's `.claude/worktrees/`, from the caller's HEAD, with the `.worktreeinclude` files copied and dependencies installed.
+- Nothing removes those worktrees: after a ticket merges, remove its worktree with `git worktree remove <path>` (each is about 300 MB).
 - In a worktree session, git runs as plain single commands from the worktree root, never aimed at the main checkout or a sibling worktree. Anything longer goes in a script file.
-- These rules override using-git-worktrees' default folder.
 
 ## Tools
 
-- `.claude/rules/tools.md` lists what is switched on and when to use it.
-- Once per PC: `npx -y pnpm@12.4.1 setup:kotlin-lsp`, and `"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false` in `.claude/settings.local.json`. The SessionStart note warns when either is missing.
+- `.claude/rules/tools.md` lists what is switched on, where it loads and its known limits.
+- Once per PC: `npx -y pnpm@12.4.1 setup:kotlin-lsp`, `npx -y pnpm@12.4.1 setup:android` (`environment.md`), and `"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false` in `.claude/settings.local.json`. Once per clone: claude-setup's `install.ps1 -Project <clone>`, for Matt Pocock's plugin. The SessionStart note warns when one is missing.
 - Language servers advise; `pnpm typecheck`, the tests and the Android gate decide when they disagree.
 - Edit files with Edit and Write; docs keep their line endings (`docs.md`).
 - Keep output small: quiet flags, `tail`, only failures; read long docs by heading with `offset` and `limit`.
@@ -71,6 +75,18 @@ The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 
 Single-context: one root `GLOSSARY.md`; decisions are the D-rows in `docs/DECISIONS.md`, never `docs/adr/`. See `docs/agents/domain.md`.
 
+### Ticket routing
+
+One builder's area per ticket, named under the ticket's `## Area`. A vertical ticket splits at most in two, `server` first and then `clients`, linked by "blocked by", so the contract settles before the apps use it. The areas are the area hook's (`.claude/hooks/agent-areas.mjs`):
+
+- `clients`: `apps/android/`, `apps/desktop/`, `packages/client-core/`, `packages/strings/`. An Android change and its D431 Windows counterpart are one ticket.
+- `server`: `apps/api/`, `supabase/`, `tests/integration/`, and `packages/` booking-domain, api-contract, api-client, member-import and branch-setup; in client folders, only the OpenAPI generators' output.
+- `setup-writer`: `.claude/`, `scripts/`, `.github/`, `deploy/`, and every root file but `README.md` and `GLOSSARY.md`.
+- `docs-writer`: `docs/`, `GLOSSARY.md`, `README.md`.
+- `scout`: a research question, kept as one dated note `docs/research/YYYY-MM-DD-<name>.md`.
+
+`FILE_MANIFEST.json` follows any writer's `git add` (`docs.md`). Reviewing, merging and checking aren't tickets: `omni-reviewer`, `merger`, `live-checker` and `test-runner` run in the per-spec flow (How work runs).
+
 ## Compact instructions
 
-When compacting, keep decisions, file paths, the ledger path, open todos and failing test names.
+When compacting, keep decisions, file paths, the spec and ticket numbers, the integration branch, each running agent and its worktree, open todos and failing test names.

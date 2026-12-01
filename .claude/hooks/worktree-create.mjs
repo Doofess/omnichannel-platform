@@ -71,7 +71,7 @@ if (fs.existsSync(pkgFile) && !(reopen && fs.existsSync(path.join(dir, 'node_mod
 }
 
 // Electron: pnpm here leaves the package without its binary (no path.txt), and the Windows app then stops with "Electron uninstall".
-// Its own install.js fetches the binary, from Electron's download cache when it has it (CLAUDE.md, Worktrees).
+// Its own install.js fetches the binary, from Electron's download cache when it has it.
 const store = path.join(dir, 'node_modules', '.pnpm');
 for (const entry of fs.existsSync(store) ? fs.readdirSync(store) : []) {
   const electron = path.join(store, entry, 'node_modules', 'electron');
