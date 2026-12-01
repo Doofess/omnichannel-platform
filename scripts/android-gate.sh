@@ -3,6 +3,14 @@
 # Full logs go to $GATE_LOG_DIR (same convention as scripts/gate.sh); only results are printed.
 set -o pipefail
 cd "$(dirname "$0")/.." || exit 2
+# One Android gate at a time on this PC (#259): re-run this script inside the machine-wide 'android' slot.
+# This bash by its Windows path, since cmd.exe (the helper's shell there) could otherwise find WSL's bash first.
+case ",${OMNI_LOCK_HELD:-}," in
+  *,android,*) ;;
+  *)
+    B="$BASH"; if command -v cygpath >/dev/null 2>&1; then B="$(cygpath -w "$BASH")"; fi
+    exec node scripts/lock/slot.mjs android "$B" scripts/android-gate.sh "$@" ;;
+esac
 L="${GATE_LOG_DIR:-${TMPDIR:-/tmp}/omni-gate-$(basename "$PWD")}"
 mkdir -p "$L" || exit 2
 fail=0

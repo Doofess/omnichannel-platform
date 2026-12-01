@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 2315,
-      "sha256": "775ad99c8035cc1dfdf0db12c25e21b420e56edb4b5926d6340f02e4706844d6"
+      "bytes": 2473,
+      "sha256": "27081894c3d9c085107d59cceb5114917f0f18236ecdd7601a862b4a804058b1"
     },
     {
       "path": "packages/booking-domain/package.json",
