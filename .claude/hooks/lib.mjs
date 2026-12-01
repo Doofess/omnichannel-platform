@@ -89,6 +89,42 @@ function nearestExistingDir(p) {
   return null;
 }
 
+/**
+ * `abs` resolved through links: the file itself when it exists (a file link is judged by its target), otherwise its
+ * nearest existing folder resolved through links plus the part below it that does not exist yet.
+ */
+// Guard reason: Windows 8.3 short names (C:/dev/OMNICH~1) and links must not hide a path from a check that compares it with the repo's real path.
+export function realPathOf(abs) {
+  let exists = false;
+  try {
+    fs.lstatSync(abs);
+    exists = true;
+  } catch {
+    /* not there yet: walk up to the nearest existing folder */
+  }
+  if (exists) {
+    try {
+      return fs.realpathSync.native(abs);
+    } catch {
+      return null; // a dangling link: a write through it lands somewhere unknown
+    }
+  }
+  let dir = path.dirname(abs);
+  const rest = [path.basename(abs)];
+  for (let i = 0; i < 64; i += 1) {
+    try {
+      if (fs.statSync(dir).isDirectory()) return path.join(fs.realpathSync.native(dir), ...rest);
+    } catch {
+      /* keep walking up */
+    }
+    const up = path.dirname(dir);
+    if (up === dir) return abs;
+    rest.unshift(path.basename(dir));
+    dir = up;
+  }
+  return abs;
+}
+
 // ---------- git ----------
 
 export function git(args, { cwd, env, buffer = false, input } = {}) {
@@ -277,10 +313,15 @@ const MIGRATION_RE = /^supabase\/migrations\/[^/]+\.sql$/;
  * neither ref exists.
  */
 export function migrationStatus(file) {
-  const abs = path.resolve(normalizePath(file));
+  const given = path.resolve(normalizePath(file));
+  const real = realPathOf(given);
+  // Guard reason: a dangling link has no real path, so a write through it lands somewhere unknown; judge the given
+  // path and fail closed (unresolved) rather than crash, because a crashing PreToolUse hook lets the call through.
+  const abs = real ?? given;
   const repo = topLevel(path.dirname(abs));
   if (!repo) return { isMigration: false, applied: false };
   const rel = toPosix(path.relative(repo, abs));
+  if (!real && MIGRATION_RE.test(rel)) return { isMigration: true, applied: true, unresolved: true, rel, repo };
   if (!MIGRATION_RE.test(rel)) return { isMigration: false, applied: false, rel, repo };
   for (const ref of ['origin/main', 'main']) {
     const exists = git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: repo });
@@ -291,7 +332,8 @@ export function migrationStatus(file) {
   return { isMigration: true, applied: null, rel, repo };
 }
 
-export function appliedMigrationReason(rel, ref) {
+export function appliedMigrationReason(rel, ref, unresolved = false) {
+  if (unresolved) return `${rel} is a link whose target can't be resolved, so a write through it lands somewhere unknown and is refused.`;
   return (
     `${rel} already exists on ${ref ?? 'origin/main'}, so it is applied and must never change. ` +
     'Leave it alone and add a new migration (`npx supabase migration new <name>`) with the follow-up change instead.'

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { cleanup, decisionOf, git, hook, makeRepo, reasonOf, run, write } from './_helpers.mjs';
+import { cleanup, decisionOf, git, hook, makeRepo, reasonOf, run, shortPathOf, write } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -102,6 +102,21 @@ describe('guard-bash: .env reads', () => {
 });
 
 describe('guard-bash: applied migrations', () => {
+  it('denies rm of an applied migration written by its Windows short path', (t) => {
+    const short = shortPathOf(repo());
+    if (!short) return t.skip('no 8.3 short names here');
+    const r = bash(`rm ${short.replaceAll('\\', '/')}/${APPLIED}`);
+    assert.equal(decisionOf(r), 'deny');
+    assert.match(reasonOf(r), /add a new migration/i);
+  });
+
+  it('allows rm of a new migration written by its Windows short path', (t) => {
+    const short = shortPathOf(repo());
+    if (!short) return t.skip('no 8.3 short names here');
+    const r = bash(`rm ${short.replaceAll('\\', '/')}/${NEW}`);
+    assert.notEqual(decisionOf(r), 'deny');
+  });
+
   for (const cmd of [
     `sed -i 's/a/b/' ${APPLIED}`,
     `sed --in-place -e 's/a/b/' ${APPLIED}`,

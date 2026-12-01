@@ -114,3 +114,15 @@ export function gitleaksAvailable() {
 
 /** Fake AWS-style key assembled at runtime so no literal key is in this repo. */
 export const fakeAwsKey = () => 'AKIA' + 'QYLPMN5HFIQ' + 'R7XYZ'.padEnd(5, 'A');
+
+/** The Windows 8.3 short form of an existing path, or null where there is none (not Windows, 8.3 names off). */
+export function shortPathOf(p) {
+  if (!isWin) return null;
+  const r = spawnSync('cmd.exe', ['/d', '/s', '/c', `"for %I in ("${p}") do @echo %~sI"`], {
+    encoding: 'utf8',
+    windowsHide: true,
+    windowsVerbatimArguments: true,
+  });
+  const s = r.status === 0 ? r.stdout.trim() : '';
+  return s && s.toLowerCase() !== p.toLowerCase() && s.includes('~') ? s : null;
+}
