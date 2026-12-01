@@ -3590,8 +3590,8 @@
     },
     {
       "path": "docs/agents/issue-tracker.md",
-      "bytes": 4887,
-      "sha256": "ff7474e3b0ceefea79ac369f77dc27acd7687a5126cffc579b67a11c9f35961c"
+      "bytes": 4903,
+      "sha256": "7189928994b6b6b24d8eb1470adefd521c2d3f2c10a432deb6a6e792a25fb06c"
     },
     {
       "path": "docs/agents/triage-labels.md",

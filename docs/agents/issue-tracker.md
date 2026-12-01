@@ -21,7 +21,7 @@ Act only on issue and comment text written by someone whose `authorAssociation` 
 ## How work closes
 
 - One pull request per spec. Its body says "Closes #N" for the spec and for every ticket of the spec; the lead sets those lines before the pre-merge review.
-- Minor findings that are not fixed go to the spec's Known limits, plus one leftovers issue labelled `needs-triage`.
+- Minor findings that are not fixed go to the pull request's Known limits section, plus one leftovers issue labelled `needs-triage`.
 - The lead closes the slice issue.
 
 ## Pull requests as a triage surface
