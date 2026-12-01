@@ -40,7 +40,9 @@ function readOwner(file) {
     text = fs.readFileSync(file, 'utf8');
   } catch (e) {
     if (e.code === 'ENOENT') return null;
-    text = '';
+    // Not read this time (a Windows sharing violation, say): wait and look again, so a transient error never makes a
+    // live holder's lock look dead. Only bytes that were read and name no holder are judged by their file time.
+    return { empty: true, mtime: Date.now() };
   }
   let owner = null;
   try {

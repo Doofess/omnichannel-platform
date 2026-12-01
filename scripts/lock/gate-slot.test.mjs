@@ -46,6 +46,7 @@ function runGate(dir, held) {
   const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
   env[key] = `${path.join(dir, 'bin')}${path.delimiter}${env[key]}`;
   delete env.OMNI_LOCK_HELD;
+  delete env.GATE_ANDROID;
   delete env.SUPABASE_SECRET_KEY;
   delete env.SUPABASE_PUBLISHABLE_KEY;
   if (held) env.OMNI_LOCK_HELD = held;
