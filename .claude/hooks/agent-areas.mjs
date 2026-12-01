@@ -13,12 +13,12 @@ const ROOT_FILES = 'root files';
 const DATED_NOTES = 'docs/research/YYYY-MM-DD-<name>.md';
 const DATED_NOTE = /^docs\/research\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/;
 
+// The four builders split by language server (owner's amendment to #251, 2026-12-01), so none loads two of them.
 export const AREAS = {
-  clients: ['apps/android/', 'apps/desktop/', 'packages/client-core/', 'packages/strings/', ...EVERY_AREA],
-  server: [
+  android: ['apps/android/', ...EVERY_AREA],
+  windows: ['apps/desktop/', 'packages/client-core/', 'packages/strings/', ...EVERY_AREA],
+  api: [
     'apps/api/',
-    'supabase/',
-    'tests/integration/',
     'packages/booking-domain/',
     'packages/api-contract/',
     'packages/api-client/',
@@ -26,6 +26,7 @@ export const AREAS = {
     'packages/branch-setup/',
     ...EVERY_AREA,
   ],
+  database: ['supabase/', 'tests/integration/db/', ...EVERY_AREA],
   'docs-writer': ['docs/', 'GLOSSARY.md', 'README.md', ...EVERY_AREA],
   'setup-writer': ['.claude/', 'scripts/', '.github/', 'deploy/', ROOT_FILES, ...EVERY_AREA],
   scout: [DATED_NOTES, ...EVERY_AREA],
@@ -39,12 +40,15 @@ const NAMED_ROOT_FILES = new Set(
 );
 
 /**
- * Generated output a role may write inside another role's area, and nothing else there. `server` runs the OpenAPI
- * generators: `openapi:generate` writes packages/api-contract/openapi.json (its own area) and `openapi:kotlin` writes
- * the Kotlin models below (scripts/openapi/kotlin.mjs, OUT). Hand-written client code stays with `clients`.
+ * Generated output a role may write inside another role's area, and nothing else there; it belongs to the role whose
+ * generator writes it, so the area around it (apps/android/) may not edit it. Exactly two (owner's amendment to #251):
+ * `windows` runs `strings:kotlin`, which writes one file (packages/strings/scripts/generate-kotlin.ts, OUT; the files
+ * beside it are hand-written), and `api` runs `openapi:kotlin`, which writes the model folder (scripts/openapi/kotlin.mjs,
+ * OUT); `openapi:generate` writes packages/api-contract/openapi.json, inside `api`'s own area.
  */
 export const GENERATED = {
-  server: ['apps/android/app/src/main/kotlin/dev/omni/pilot/api/model/'],
+  windows: { what: "the Kotlin strings generator's output", paths: ['apps/android/app/src/main/kotlin/dev/omni/pilot/strings/Generated.kt'] },
+  api: { what: "the OpenAPI generators' output", paths: ['apps/android/app/src/main/kotlin/dev/omni/pilot/api/model/'] },
 };
 
 const OTHER_OWNER = 'the lead';
@@ -56,8 +60,13 @@ function matches(rel, entry) {
 }
 const inside = (rel, entries) => entries.some((e) => matches(rel, e));
 
-/** The first area whose own paths match the repo-relative POSIX path, else `the lead`. */
+/** The role whose generator writes the repo-relative POSIX path, else undefined. */
+const generatorOf = (rel) => Object.keys(GENERATED).find((area) => inside(rel, GENERATED[area].paths));
+
+/** The generating role for generated output, else the first area whose own paths match, else `the lead`. */
 export function ownerOf(rel) {
+  const generator = generatorOf(rel);
+  if (generator) return generator;
   for (const [area, entries] of Object.entries(AREAS)) {
     if (inside(rel, entries.filter((e) => !EVERY_AREA.includes(e)))) return area;
   }
@@ -80,9 +89,15 @@ const GIT_DIR = /(^|\/)\.git(\/|$)/i;
 
 /** The paths `area` may edit, as the deny reason lists them. */
 function describeArea(area) {
-  const own = AREAS[area].join(', ');
+  // Each own folder names the other roles' generated output inside it, which it excludes.
+  const own = AREAS[area]
+    .map((entry) => {
+      const others = Object.entries(GENERATED).filter(([role, g]) => role !== area && g.paths.some((p) => matches(p, entry)));
+      return others.length ? `${entry} (except ${others.map(([role, g]) => `${g.paths.join(', ')}, ${role}'s`).join('; ')})` : entry;
+    })
+    .join(', ');
   const gen = GENERATED[area];
-  return gen ? `${own}, and in client folders only the OpenAPI generators' output (${gen.join(', ')})` : own;
+  return gen ? `${own}, and outside them only ${gen.what} (${gen.paths.join(', ')})` : own;
 }
 
 /**
@@ -116,6 +131,9 @@ export function scopeVerdict(area, absFile, cwd) {
   if (!own || pathKey(own) !== pathKey(top)) {
     return `\`${area}\` agent: ${toPosix(abs)} is outside your own worktree (${own ? toPosix(own) : 'none found from your working folder'}); edit only the worktree you were started in, and put scratch files under the temp folder.`;
   }
-  if (inside(rel, entries) || inside(rel, GENERATED[area] ?? [])) return undefined;
+  // Guard reason (owner's amendment to #251): generated output is rewritten by its generator, so a hand edit there is
+  // lost on the next run, even inside the editor's own folder; only the generator's owner may write it.
+  const generator = generatorOf(rel);
+  if (generator ? generator === area : inside(rel, entries)) return undefined;
   return `\`${area}\` agent may edit only ${describeArea(area)}. ${rel} belongs to ${ownerOf(rel)}: report it back instead of editing it.`;
 }

@@ -1,5 +1,5 @@
 // PreToolUse (Edit|Write|NotebookEdit), agent-only: keep a roster agent inside its area (agent-areas.mjs).
-// Usage: node agent-scope.mjs <clients|server|setup-writer|docs-writer|scout>
+// Usage: node agent-scope.mjs <android|windows|api|database|setup-writer|docs-writer|scout>
 import { runPre } from './lib.mjs';
 import { scopeVerdict } from './agent-areas.mjs';
 
