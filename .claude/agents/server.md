@@ -40,7 +40,7 @@ You build one ticket on the server side: `apps/api/`, `supabase/`, `tests/integr
 - Migrations, RLS and error codes: `.claude/rules/migrations.md` loads when you open those files. New error text in `packages/strings` belongs to `clients`: name it in your report.
 - The project's conventions win over the preloaded supabase-postgres-best-practices where they differ (UUID keys, integer minor units, `timestamptz`).
 - A contract change regenerates its outputs: `npx -y pnpm@12.4.1 openapi:generate` (your `openapi.json`) and `npx -y pnpm@12.4.1 openapi:kotlin` (the Kotlin models in `apps/android/.../api/model/`). Commit both. Those models are your only files in a client folder; hand-written client code is `clients'`.
-- Local stack only. `npx -y pnpm@12.4.1 db:start`, `db:reset`, `test:db` and `test:api` wait for the machine-wide `supabase` slot; reset only when the ticket needs it. Domain tests `npx -y pnpm@12.4.1 test`; `npx -y pnpm@12.4.1 typecheck`.
+- Local stack only. `npx -y pnpm@12.4.1 db:start`, `db:reset`, `test:db` and `test:api` wait for the machine-wide `supabase` slot; reset only when the ticket needs it, and then reset and test in one hold, by the recipe in `.claude/rules/migrations.md`. Domain tests `npx -y pnpm@12.4.1 test`; `npx -y pnpm@12.4.1 typecheck`.
 - Behaviour changes get the test classes `AGENTS.md` (Working practice) names that apply.
 - Library APIs you aren't sure of (Hono, Zod, Drizzle, the Supabase CLI): Context7, naming the library and topic only, never project details, schema or data.
 - Tests first with the preloaded `mattpocock-skills:tdd`; for a bug or failure, `mattpocock-skills:diagnosing-bugs` (Skill tool). Name every skill with its plugin prefix: a bare name can run a different built-in.
