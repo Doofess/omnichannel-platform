@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { ownerOf, scopeVerdict } from '../agent-areas.mjs';
-import { cleanup, decisionOf, git, hook, isWin, makeRepo, reasonOf, tmpDir } from './_helpers.mjs';
+import { cleanup, decisionOf, git, hook, isWin, makeRepo, reasonOf, shortPathOf, tmpDir } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -149,7 +149,7 @@ describe('scopeVerdict', () => {
     assert.match(scopeVerdict('clients', path.join(repo, 'tests/e2e/x.ts'), repo), /belongs to the lead/);
   });
 
-  it('no longer opens the old plan-ledger folder to every area (superpowers is gone, #258)', () => {
+  it('leaves the old plan-ledger folder, which no area names, to the lead', () => {
     const repo = repoFor();
     for (const area of ['clients', 'server', 'setup-writer', 'docs-writer', 'scout']) {
       assert.match(scopeVerdict(area, path.join(repo, '.superpowers/sdd/p/progress.md'), repo), /belongs to the lead/, area);
@@ -187,28 +187,68 @@ describe('scopeVerdict', () => {
     for (const s of okSpellings) assert.equal(scopeVerdict('clients', s, repo), undefined, s);
   });
 
-  it('judges a file against the repo that holds it, not against cwd', () => {
+  it('refuses a file in another repo than the one cwd is in, even inside the area (review fix pass #251, A1)', () => {
     const main = repoFor();
     const other = repoFor();
-    // cwd is the main checkout, the file lives in a second repo standing in for a worktree.
-    assert.match(scopeVerdict('clients', path.join(other, 'apps/api/src/x.ts'), main), /belongs to server/);
-    assert.equal(scopeVerdict('clients', path.join(other, 'apps/android/app/src/main/x.kt'), main), undefined);
+    for (const rel of ['apps/android/app/src/main/x.kt', 'apps/api/src/x.ts']) {
+      assert.match(scopeVerdict('clients', path.join(other, rel), main) ?? '', /outside your own worktree/, rel);
+    }
   });
 
-  it('resolves a file inside a real git worktree under .claude/worktrees/ against the worktree', () => {
+  it('resolves a file inside a real git worktree under .claude/worktrees/ against the worktree, when cwd is that worktree', () => {
     const main = repoFor();
     const wt = path.join(main, '.claude', 'worktrees', 'feat');
     fs.mkdirSync(path.dirname(wt), { recursive: true });
     git(main, 'worktree', 'add', '-q', '-b', 'feat', wt);
     // Were the main checkout the root, this would read `.claude/worktrees/feat/apps/android/...` and go to setup-writer.
-    assert.equal(scopeVerdict('clients', path.join(wt, 'apps/android/app/src/main/x.kt'), main), undefined);
-    assert.match(scopeVerdict('clients', path.join(wt, 'apps/api/src/x.ts'), main), /apps\/api\/src\/x\.ts belongs to server/);
-    assert.equal(scopeVerdict('clients', path.join(wt, 'apps/android/new/y.kt'), main), undefined);
+    assert.equal(scopeVerdict('clients', path.join(wt, 'apps/android/app/src/main/x.kt'), wt), undefined);
+    assert.match(scopeVerdict('clients', path.join(wt, 'apps/api/src/x.ts'), wt), /apps\/api\/src\/x\.ts belongs to server/);
+    assert.equal(scopeVerdict('clients', path.join(wt, 'apps/android/new/y.kt'), path.join(wt, 'apps')), undefined);
+    // From the main checkout, the worktree is someone else's.
+    assert.match(scopeVerdict('clients', path.join(wt, 'apps/android/app/src/main/x.kt'), main) ?? '', /outside your own worktree/);
   });
 
   it('allows a scratch file under the OS temp dir (outside any git repo)', () => {
     const scratch = path.join(tmpDir('scope-scratch-'), 'scratch', 'x.txt');
     assert.equal(scopeVerdict('clients', scratch, os.tmpdir()), undefined);
+  });
+});
+
+describe("a writer edits only its own worktree and its scratch folder (review fix pass #251, A1)", () => {
+  // The layout the hooks see: a main checkout, the writer's worktree and a sibling writer's, both under .claude/worktrees/.
+  const layout = () => {
+    const main = repoFor();
+    fs.mkdirSync(path.join(main, '.claude', 'worktrees'), { recursive: true });
+    const own = path.join(main, '.claude', 'worktrees', 'agent-own');
+    const sibling = path.join(main, '.claude', 'worktrees', 'agent-sib');
+    git(main, 'worktree', 'add', '-q', '-b', 'worktree-agent-own', own);
+    git(main, 'worktree', 'add', '-q', '-b', 'worktree-agent-sib', sibling);
+    return { main, own, sibling };
+  };
+  const writeAs = (role, cwd, file) =>
+    run(SCRIPT, { tool_name: 'Write', tool_input: { file_path: file, content: 'x' }, cwd, agent_id: 'a1', agent_type: role }, { args: [role], cwd });
+
+  it('allows a Write inside its own area of its own worktree', () => {
+    const { own } = layout();
+    assert.equal(decisionOf(writeAs('clients', own, path.join(own, 'apps/desktop/src/x.tsx'))), null);
+  });
+
+  it('refuses a Write into the main checkout or a sibling worktree, naming its own worktree', () => {
+    const { main, own, sibling } = layout();
+    for (const file of [path.join(main, 'apps/desktop/src/x.tsx'), path.join(sibling, 'apps/desktop/src/x.tsx')]) {
+      const r = writeAs('clients', own, file);
+      assert.equal(decisionOf(r), 'deny', file);
+      assert.match(reasonOf(r), /outside your own worktree/, file);
+    }
+  });
+
+  it('allows a Write into its scratch folder under Temp, in the long and the 8.3 short spelling', () => {
+    const { own } = layout();
+    const scratch = tmpDir('scope-scratch-');
+    const spellings = [path.join(scratch, 'fix-a', 'note.txt')];
+    const short = shortPathOf(scratch);
+    if (short) spellings.push(path.join(short, 'fix-a', 'note.txt'));
+    for (const file of spellings) assert.equal(decisionOf(writeAs('setup-writer', own, file)), null, file);
   });
 });
 

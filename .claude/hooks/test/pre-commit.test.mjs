@@ -123,6 +123,13 @@ describe('pre-commit: manifest', () => {
     git(repo, 'add', 'docs/a.md');
     assert.equal(decisionOf(commit(repo, 'git commit -m x', { tool_name: 'PowerShell' })), 'deny');
   });
+
+  it('works for a commit run by the Monitor tool (review fix pass #251, A9)', () => {
+    const repo = manifestRepo();
+    write(repo, 'docs/a.md', '# a changed\n');
+    git(repo, 'add', 'docs/a.md');
+    assert.equal(decisionOf(commit(repo, 'git commit -m x', { tool_name: 'Monitor' })), 'deny');
+  });
 });
 
 describe('pre-commit: target repo', () => {

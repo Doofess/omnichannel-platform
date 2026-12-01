@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { cleanup, git, hook, makeRepo, tmpDir } from './_helpers.mjs';
+import { cleanup, git, hook, makeRepo, shortPathOf, tmpDir } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -41,5 +41,63 @@ describe('lib.resolveRepo', () => {
   });
   it('returns null outside a repository', () => {
     assert.equal(lib.resolveRepo('ls', tmpDir()), null);
+  });
+});
+
+describe('lib.analyze: ( and ) are command boundaries', () => {
+  const repoA = makeRepo({ 'a.txt': 'a\n' });
+  const repoB = makeRepo({ 'b.txt': 'b\n' });
+  const gitDirs = (command) => lib.analyze(command, repoA).filter((s) => s.git).map((s) => s.git.dir);
+
+  it('judges git inside a subshell in the folder its cd names', () => {
+    const [dir] = gitDirs(`(cd "${repoB}" && git commit -am x)`);
+    assert.ok(same(dir, repoB), dir);
+  });
+  it('restores the folder after the subshell closes', () => {
+    const [dir] = gitDirs(`(cd "${repoB}") ; git reset --hard`);
+    assert.ok(same(dir, repoA), dir);
+  });
+  it('reads git called directly inside parentheses', () => {
+    const subs = lib.analyze('(git push --force origin x)', repoA).filter((s) => s.git).map((s) => s.git.sub);
+    assert.deepEqual(subs, ['push']);
+  });
+  it('keeps parentheses inside quotes as text', () => {
+    const segs = lib.analyze('git commit -m "fix (x) && y"', repoA);
+    assert.equal(segs.length, 1);
+    assert.deepEqual(segs[0].git.args, ['-m', 'fix (x) && y']);
+  });
+  it('ignores a ) with no ( before it', () => {
+    const [dir] = gitDirs(`cd "${repoB}" ) ; git status`);
+    assert.ok(same(dir, repoB), dir);
+  });
+});
+
+describe('lib path helpers', () => {
+  it('pathKey: one key for every spelling of a folder', () => {
+    const repo = makeRepo({ 'a.txt': 'a\n' });
+    const spellings = [repo, repo.replaceAll('\\', '/'), path.join(repo, 'sub', '..')];
+    if (process.platform === 'win32') spellings.push(repo.toUpperCase());
+    const short = shortPathOf(repo);
+    if (short) spellings.push(short);
+    assert.equal(new Set(spellings.map(lib.pathKey)).size, 1, spellings.join(' | '));
+    assert.notEqual(lib.pathKey(repo), lib.pathKey(path.join(repo, 'sub')));
+  });
+
+  it('walkUp: the first answer from the start folder upward, else undefined', () => {
+    const root = tmpDir();
+    const deep = path.join(root, 'a', 'b', 'c');
+    fs.mkdirSync(path.join(root, 'a', 'b'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'a', 'mark'), '');
+    assert.equal(lib.walkUp(deep, (d) => (fs.existsSync(path.join(d, 'mark')) ? d : undefined)), path.join(root, 'a'));
+    assert.equal(lib.walkUp(deep, () => undefined), undefined);
+  });
+
+  it('mainCheckoutOf: the main checkout from itself, a subfolder and a linked worktree; null outside a repo', () => {
+    const main = makeRepo({ 'a.txt': 'a\n' });
+    const wt = path.join(tmpDir(), 'wt');
+    git(main, 'worktree', 'add', '-q', '-b', 'side', wt);
+    fs.mkdirSync(path.join(wt, 'sub'));
+    for (const from of [main, wt, path.join(wt, 'sub')]) assert.ok(same(lib.mainCheckoutOf(from), main), from);
+    assert.equal(lib.mainCheckoutOf(tmpDir()), null);
   });
 });

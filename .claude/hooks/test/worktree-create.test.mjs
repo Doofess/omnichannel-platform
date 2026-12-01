@@ -128,6 +128,36 @@ describe('worktree-create', () => {
     assert.equal(git(again.path, 'rev-parse', 'HEAD'), head);
   });
 
+  it("recreates a removed worktree whose branch has no work of its own at the caller's HEAD (review fix pass #251, A11)", () => {
+    const repo = leadRepo();
+    const first = create(repo, 'agent-a8');
+    assert.equal(first.status, 0, first.stderr);
+    git(repo, 'worktree', 'remove', '--force', first.path);
+    write(repo, 'later.txt', 'later\n');
+    git(repo, 'add', 'later.txt');
+    git(repo, 'commit', '-q', '-m', 'later');
+    const again = create(repo, 'agent-a8');
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(again.path, first.path);
+    assert.equal(git(again.path, 'branch', '--show-current').trim(), 'worktree-agent-a8');
+    assert.equal(git(again.path, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'HEAD'));
+  });
+
+  it('recreates a removed worktree whose branch has commits of its own on that branch, keeping them (A11)', () => {
+    const repo = leadRepo();
+    const first = create(repo, 'agent-a9');
+    assert.equal(first.status, 0, first.stderr);
+    write(first.path, 'mine.txt', 'mine\n');
+    git(first.path, 'add', 'mine.txt');
+    git(first.path, 'commit', '-q', '-m', 'mine');
+    const mine = git(first.path, 'rev-parse', 'HEAD');
+    git(repo, 'worktree', 'remove', '--force', first.path);
+    const again = create(repo, 'agent-a9');
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(git(again.path, 'branch', '--show-current').trim(), 'worktree-agent-a9');
+    assert.equal(git(again.path, 'rev-parse', 'HEAD'), mine);
+  });
+
   let refusing;
   for (const name of ['../escape', '..', 'a/../../b', 'C:\\x', '/abs', '']) {
     it(`refuses the name ${JSON.stringify(name)}, making nothing`, () => {

@@ -1,4 +1,5 @@
-// PreToolUse (Bash|PowerShell, only `git commit`): FILE_MANIFEST.json must match the staged
+// PreToolUse (Bash|PowerShell on `git commit`, and every Monitor command, since Monitor runs a shell command that
+// can commit too; the script itself skips commands without a commit): FILE_MANIFEST.json must match the staged
 // files, and gitleaks must find no secret in them. Judges the repo the command targets
 // (leading `cd <dir> &&` or `git -C <dir>`), and the union of the index and what `-a`,
 // `<paths>` or an earlier `git add` in the same command would add to it.
