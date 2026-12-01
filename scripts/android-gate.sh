@@ -62,7 +62,7 @@ else
   echo "android: tests FAILED"; grep -E "FAILED|^e:|error:|What went wrong" -A2 "$L/gate-android.log" | head -30; fail=1
 fi
 # Counts and each failing test by name: -q keeps them out of Gradle's output, and a CI log is all a reader may have.
-node scripts/android/test-results.mjs apps/android/app/build/test-results/testDebugUnitTest
+node scripts/android/junit-summary.mjs apps/android/app/build/test-results/testDebugUnitTest
 [ -f apps/android/app/build/outputs/apk/debug/app-debug.apk ] && echo "apk: apps/android/app/build/outputs/apk/debug/app-debug.apk" || { echo "apk missing"; fail=1; }
 
 # Drift checks added by plan 26 tasks 2-4.

@@ -1,4 +1,4 @@
-// Tests for the Android gate's test summary (scripts/android/test-results.mjs), through its command line only,
+// Tests for the Android gate's test summary (scripts/android/junit-summary.mjs), through its command line only,
 // against JUnit XML fixtures shaped like Gradle's testDebugUnitTest output.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const CLI = path.join(HERE, 'test-results.mjs');
+const CLI = path.join(HERE, 'junit-summary.mjs');
 const made = [];
 after(() => {
   for (const d of made) fs.rmSync(d, { recursive: true, force: true });

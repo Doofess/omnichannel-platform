@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The Android gate's test summary: `node scripts/android/test-results.mjs <dir>` reads Gradle's JUnit XML in <dir>
+// The Android gate's test summary: `node scripts/android/junit-summary.mjs <dir>` reads Gradle's JUnit XML in <dir>
 // and prints the passed and failed counts, then each failing test with the first line of its message.
 // The gate runs Gradle with -q, which keeps failing test names out of its log (#260): this puts them in CI's job log.
 // It only reports; Gradle's exit status decides whether the gate fails. Node built-ins only.
