@@ -58,17 +58,23 @@ async function kotlinWarning() {
   }
 }
 
-// Without the SDK packages the app's Gradle file pins, the Android gate can't build here. The pins and the SDK folder
-// come from the gate's own module (one source); if it cannot be imported, no warning.
-async function androidSdkWarning(root) {
+// Without what `pnpm setup:android` installs (the SDK packages the app's Gradle file pins, the emulator and its image,
+// the omni_pixel device, a Java 17), the Android gate can't build or the emulator can't run here. What it installs
+// comes from the installer's own module (one source); if it cannot be imported, no warning.
+async function androidWarning(root) {
   try {
-    const { sdkRoot, gatePackages, missingPackages } = await import(new URL('../../scripts/android/sdk.mjs', import.meta.url).href);
-    const packages = gatePackages(root);
+    const { AVD, avdExists, gateJavaReady, missingPackages, sdkRoot, toolchainPackages } = await import(
+      new URL('../../scripts/android/sdk.mjs', import.meta.url).href
+    );
+    const packages = toolchainPackages(root);
     const sdk = sdkRoot();
     if (!packages || !sdk) return null;
     const missing = missingPackages(sdk, packages);
+    if (!avdExists()) missing.push(`the ${AVD.name} device`);
+    if (!gateJavaReady()) missing.push('a Java 17');
     if (missing.length === 0) return null;
-    return `The Android SDK at ${sdk} lacks ${missing.join(' and ')}, so the Android gate can't build here: run npx -y pnpm@12.4.1 setup:android.`;
+    const list = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`;
+    return `Android here lacks ${list} (SDK folder ${sdk}), so the Android gate or the emulator can't run: run npx -y pnpm@12.4.1 setup:android.`;
   } catch {
     return null;
   }
@@ -174,7 +180,7 @@ async function main() {
   const status = gitOut(cwd, ['--no-optional-locks', 'status', '--porcelain']) ?? '';
   const count = status.split(/\r?\n/).filter((l) => l.trim() !== '').length;
   const out = [`Branch ${branch}, ${count} uncommitted files.`];
-  const warnings = [localSettingsWarning(root), await kotlinWarning(), await androidSdkWarning(root), ...gateWarnings(root), pluginWarning(root, mainCheckoutOf(cwd, root))];
+  const warnings = [localSettingsWarning(root), await kotlinWarning(), await androidWarning(root), ...gateWarnings(root), pluginWarning(root, mainCheckoutOf(cwd, root))];
   for (const warning of warnings) if (warning) out.push(warning);
 
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: out.join('\n') } }));

@@ -29,7 +29,7 @@ Outside the first pilot, but preserved as broader planned gym-product requiremen
 
 Keep this scope and research in **docs/pilot/** on shared main. Keep the existing broader docs linked and preserve history; do not move or duplicate original captures. This is a documentation boundary, not a separate application/database/tenant. Use short-lived task branches when future implementation is authorized; do not create a permanent divergent pilot branch merely to group notes. A releases/tags policy can be chosen later. No Git branch or product scaffold was created for this planning organization.
 
-Both Claude and Codex start with root AGENTS.md and docs/STATUS.md, COLLABORATION.md, DECISIONS.md and recent WORKLOG.md, then this pilot index. Future tasks must name their pilot or later-phase scope explicitly. A recommendation in research is not user approval of a feature, supplier, library or deployment.
+Every agent starts with root AGENTS.md and docs/DECISIONS.md, then this pilot index; status is on the road map issue (#250) and handoffs are in pull request bodies (docs/STATUS.md, WORKLOG.md and COLLABORATION.md are frozen history). Future tasks must name their pilot or later-phase scope explicitly. A recommendation in research is not user approval of a feature, supplier, library or deployment.
 
 ## Reviewable artifacts
 

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { absPath, realPathOf, toPosix, topLevel } from './lib.mjs';
+import { absPath, pathKey, realPathOf, toPosix, topLevel } from './lib.mjs';
 
 // An entry ending in `/` is a folder, one of the two rules below is a rule, and any other entry is one file.
 // FILE_MANIFEST.json lists files from every area, so any writer may regenerate it (scripts/update-manifest.mjs).
@@ -87,7 +87,8 @@ function describeArea(area) {
 
 /**
  * A deny reason when `area` may not edit `absFile`, else undefined. The file is judged against the git top level
- * of the folder that holds it (a worktree under .claude/worktrees/ is its own top level), never against cwd.
+ * of the folder that holds it (a worktree under .claude/worktrees/ is its own top level), and that must be the
+ * agent's own worktree: the repo holding `cwd`.
  * Fails closed: a path inside a .git folder is refused, and a path whose repo can't be found (not in a repo, git
  * missing, a walk that gave up) is allowed only under the OS temp folder, where scratch files go.
  */
@@ -108,6 +109,12 @@ export function scopeVerdict(area, absFile, cwd) {
   if (!rel || rel.startsWith('../') || rel === '..' || path.isAbsolute(rel)) {
     // git placed the file in a repo whose real path doesn't contain it (a subst or mapped drive, say): refuse.
     return `\`${area}\` agent: ${toPosix(abs)} doesn't resolve inside its repository ${toPosix(top)}, so the edit is refused.`;
+  }
+  // Guard reason (owner, 2026-12-01): the main checkout, the lead's worktree and sibling writers' worktrees hold other
+  // people's work, so a writer edits only the worktree it was started in (its cwd's repo); without one, it edits none.
+  const own = cwd ? topLevel(absPath(cwd)) : null;
+  if (!own || pathKey(own) !== pathKey(top)) {
+    return `\`${area}\` agent: ${toPosix(abs)} is outside your own worktree (${own ? toPosix(own) : 'none found from your working folder'}); edit only the worktree you were started in, and put scratch files under the temp folder.`;
   }
   if (inside(rel, entries) || inside(rel, GENERATED[area] ?? [])) return undefined;
   return `\`${area}\` agent may edit only ${describeArea(area)}. ${rel} belongs to ${ownerOf(rel)}: report it back instead of editing it.`;

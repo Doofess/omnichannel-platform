@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import { JDK, SYSTEM_IMAGE } from '../../../scripts/android/sdk.mjs';
 import { cleanup, git, hook, makeRepo, run, tmpDir, write } from './_helpers.mjs';
 
 after(cleanup);
@@ -57,7 +58,7 @@ describe('session-start: branch line', () => {
     assert.equal(ctxOf(dir), 'Branch work, 1 uncommitted files.');
   });
 
-  it('gives no note about plan ledgers, in the checkout or its worktrees (superpowers is gone, #258)', () => {
+  it('says nothing about plan ledgers left in the checkout or its worktrees (#258)', () => {
     const dir = repo();
     const wt = path.join(dir, '.claude', 'worktrees', 'wt');
     git(dir, 'worktree', 'add', '-q', '-b', 'wt', wt);
@@ -269,35 +270,96 @@ function androidRepo() {
 }
 
 /** An SDK folder holding the packages named by their sdkmanager paths, each marked installed by its package.xml. */
-function sdkDir(packages) {
-  const dir = tmpDir('ss-sdk-');
+function sdkDir(packages, dir = tmpDir('ss-sdk-')) {
   for (const p of packages) write(dir, `${p.replaceAll(';', '/')}/package.xml`, '<package/>\n');
   return dir;
 }
 
-describe('session-start: Android SDK warning', () => {
-  it('warns when there is no SDK, naming the pinned packages and the installer', () => {
-    const ctx = ctxOf(androidRepo(), { env: { ANDROID_HOME: tmpDir('ss-nosdk-') } });
-    assert.match(ctx, /platforms;android-99\.0 and build-tools;99\.0\.1/);
+// Everything `pnpm setup:android` installs for the Android app above.
+const GATE_PACKAGES = ['platforms;android-99.0', 'build-tools;99.0.1'];
+const ALL_PACKAGES = [...GATE_PACKAGES, 'platform-tools', 'emulator', SYSTEM_IMAGE];
+
+/** A folder of virtual devices; `device` puts the omni_pixel device there as avdmanager leaves it. */
+function avdDir({ device = true } = {}) {
+  const dir = tmpDir('ss-avd-');
+  if (device) {
+    write(dir, 'omni_pixel.ini', 'path=x\n');
+    write(dir, 'omni_pixel.avd/config.ini', 'hw.keyboard=yes\n');
+  }
+  return dir;
+}
+
+// Windows keeps PATH under whatever case it was created with ('Path' as a rule); a second key would be a second PATH.
+const PATH_KEY = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+
+/** A PATH whose first `java` is node, which answers `-version` with an error, so PATH has no Java 17. */
+function noJavaPath() {
+  const dir = tmpDir('ss-java-');
+  const java = path.join(dir, process.platform === 'win32' ? 'java.exe' : 'java');
+  try {
+    fs.linkSync(process.execPath, java);
+  } catch {
+    fs.copyFileSync(process.execPath, java);
+  }
+  return `${dir}${path.delimiter}${process.env[PATH_KEY] ?? ''}`;
+}
+
+/**
+ * The note for the Android checkout on a PC whose SDK holds `packages`, whose device folder has omni_pixel unless
+ * `device` is false, and which has setup:android's Java 17 unless `java` is false (then PATH's java is not 17 either).
+ */
+function androidCtx({ packages = ALL_PACKAGES, device = true, java = true, sdkHome = true } = {}) {
+  const lad = localAppData();
+  if (java) write(lad, `omni/jdk/${JDK.release}/bin/java.exe`, '');
+  const env = { ANDROID_AVD_HOME: avdDir({ device }), ANDROID_USER_HOME: '' };
+  if (sdkHome) env.ANDROID_HOME = sdkDir(packages);
+  else {
+    env.ANDROID_HOME = '';
+    sdkDir(packages, path.join(lad, 'Android', 'Sdk'));
+  }
+  if (!java) env[PATH_KEY] = noJavaPath();
+  return ctxOf(androidRepo(), { lad, env });
+}
+
+/** What the Android warning says is missing, or '' when there is no Android warning. */
+const lacking = (ctx) => /^Android here lacks (.*) \(SDK folder /m.exec(ctx)?.[1] ?? '';
+
+describe('session-start: Android toolchain warning', () => {
+  it('warns when there is no SDK, naming every package setup:android installs and the installer', () => {
+    const ctx = androidCtx({ packages: [] });
+    for (const p of ALL_PACKAGES) assert.ok(lacking(ctx).includes(p), `${p} not named in: ${ctx}`);
     assert.match(ctx, /npx -y pnpm@12\.4\.1 setup:android/);
   });
 
   it('warns about only the pinned package that is missing', () => {
-    const ctx = ctxOf(androidRepo(), { env: { ANDROID_HOME: sdkDir(['platforms;android-99.0', 'build-tools;35.0.0']) } });
-    assert.match(ctx, /build-tools;99\.0\.1/);
-    assert.doesNotMatch(ctx, /platforms;android-99\.0/);
+    assert.equal(lacking(androidCtx({ packages: ALL_PACKAGES.filter((p) => p !== 'build-tools;99.0.1') })), 'build-tools;99.0.1');
   });
 
-  it('is quiet when ANDROID_HOME holds the pinned platform and build tools', () => {
-    const ctx = ctxOf(androidRepo(), { env: { ANDROID_HOME: sdkDir(['platforms;android-99.0', 'build-tools;99.0.1']) } });
-    assert.doesNotMatch(ctx, /Android|setup:android/);
+  it('warns when the emulator or its pinned system image is missing', () => {
+    const ctx = androidCtx({ packages: [...GATE_PACKAGES, 'platform-tools'] });
+    assert.equal(lacking(ctx), `emulator and ${SYSTEM_IMAGE}`);
+    assert.match(ctx, /setup:android/);
+  });
+
+  it('warns when the omni_pixel device is missing', () => {
+    const ctx = androidCtx({ device: false });
+    assert.equal(lacking(ctx), 'the omni_pixel device');
+    assert.match(ctx, /setup:android/);
+  });
+
+  it('warns when there is no Java 17, neither on PATH nor where setup:android puts one', () => {
+    const ctx = androidCtx({ java: false });
+    assert.equal(lacking(ctx), 'a Java 17');
+    assert.match(ctx, /setup:android/);
+  });
+
+  it('is quiet when the SDK packages, the device and setup:android\'s Java 17 are all there', () => {
+    assert.doesNotMatch(androidCtx(), /Android|setup:android/);
   });
 
   it('looks in %LOCALAPPDATA%\\Android\\Sdk when ANDROID_HOME is not set, as the gate does', () => {
-    const lad = localAppData();
-    for (const p of ['platforms/android-99.0', 'build-tools/99.0.1']) write(lad, `Android/Sdk/${p}/package.xml`, '<package/>\n');
-    assert.doesNotMatch(ctxOf(androidRepo(), { lad, env: { ANDROID_HOME: '' } }), /setup:android/);
-    assert.match(ctxOf(androidRepo(), { env: { ANDROID_HOME: '' } }), /setup:android/);
+    assert.doesNotMatch(androidCtx({ sdkHome: false }), /setup:android/);
+    assert.match(androidCtx({ sdkHome: false, packages: [] }), /setup:android/);
   });
 
   it('is quiet in a checkout without the Android app', () => {

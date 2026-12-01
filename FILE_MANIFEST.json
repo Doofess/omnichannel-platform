@@ -10,8 +10,8 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "bytes": 3427,
-      "sha256": "f659c7ecf512f63d70234eb382adfd60ea257dc5275dd0d0c12f5225c2e5e251"
+      "bytes": 3010,
+      "sha256": "5f5729e5890e40ae1d5e9b65b3c7330523464a6953d5f94a5a1167bd5a288ff9"
     },
     {
       "path": ".gitignore",
@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 10832,
-      "sha256": "83631b8b11241bfe0c9b39ee00893a4dc55fdc9d43c64c9d40ddc6e791e80edf"
+      "bytes": 10947,
+      "sha256": "c78c591e3b12e8e66680b762182409cfb5d7c1f976e3e4c2d56eac1ac0976753"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 7471,
-      "sha256": "056161cd146661834706d03c8a811388d566a8d6106cd3193540e505ac0a0fc0"
+      "bytes": 7701,
+      "sha256": "e2ed7a7a776ec106747d9821e17c0ec35f1153a969d7fa2a9a8151203d0f9e12"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 30287,
-      "sha256": "df5ee18da15da99db3714ff5672164acdf6cdbedacf64e8cd2729a7791c99414"
+      "bytes": 30376,
+      "sha256": "bf0b7f417dd6401592b771bf5ec7fdbb24928033cec6e3bdacf0d20a5831adab"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 2549,
-      "sha256": "091cb73f6b7587d03503fddead9617714925b898681f389ef4d5d070160bc1c6"
+      "bytes": 2621,
+      "sha256": "db812c310e8e67fb97cb7b3d946d2544ae09745bb29e1409f47d22b4ff2585f0"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 12319,
-      "sha256": "0ced3783cc1b5522c77a4105fde5638a13432a9099ff9acb3e7c93f20f07121f"
+      "bytes": 12594,
+      "sha256": "d2b9c14cdce8ea2517669e17db4539992f91c0efa7df9a6c7fe463e0175ad0f5"
     },
     {
       "path": "supabase/.gitignore",
@@ -3590,8 +3590,8 @@
     },
     {
       "path": "docs/agents/issue-tracker.md",
-      "bytes": 4903,
-      "sha256": "7189928994b6b6b24d8eb1470adefd521c2d3f2c10a432deb6a6e792a25fb06c"
+      "bytes": 5078,
+      "sha256": "1f4d54a3c72ac1af7a2f6760fb7fc710185bd02556cc6797001c5a6225ebc739"
     },
     {
       "path": "docs/agents/triage-labels.md",
