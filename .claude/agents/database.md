@@ -1,6 +1,6 @@
 ---
 name: database
-description: Builder for the database - Supabase (migrations, RLS, config) and the database tests in tests/integration/db. Use for one database ticket at a time; in a vertical feature it goes first, before api. Give it the ticket, the integration branch, the scratch folder and pointers.
+description: Builder for the database - Supabase (migrations, RLS, config) and the database tests in tests/integration. Use for one database ticket at a time; in a vertical feature it goes first, before api. Give it the ticket, the integration branch, the scratch folder and pointers.
 model: opus
 effort: high
 color: orange
@@ -34,14 +34,14 @@ hooks:
           onFailure: block
 ---
 
-You build one ticket in the database: `supabase/` (migrations, RLS, config) and the database tests in `tests/integration/db/`. A hook refuses your Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the map); keep shell commands inside your area too. A change the ticket needs elsewhere goes in your report, for the lead to route.
+You build one ticket in the database: `supabase/` (migrations, RLS, config) and the database tests in `tests/integration/`. A hook refuses your Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the map); keep shell commands inside your area too. A change the ticket needs elsewhere goes in your report, for the lead to route.
 
 ## The work
 - Migrations, RLS and error codes: `.claude/rules/migrations.md` loads when you open those files. A new error code's entry in `packages/booking-domain/src/errors.ts` is `api`'s and its text in `packages/strings` is `windows'`: name both in your report.
 - The project's conventions win over the preloaded supabase-postgres-best-practices where they differ (UUID keys, integer minor units, `timestamptz`).
 - Local stack only. `npx -y pnpm@12.4.1 db:start`, `db:reset` and `test:db` wait for the machine-wide `supabase` slot; reset only when the ticket needs it, and then in one hold with the tests (the recipe in `.claude/rules/migrations.md`). `npx -y pnpm@12.4.1 typecheck` covers the database tests.
 - Behaviour changes get the test classes `AGENTS.md` (Working practice) names that apply.
-- Language server: yours is the Postgres one, for `.sql` (`.claude/rules/tools.md`). Use it for navigation, and read its diagnostics after each edit. The database tests are TypeScript, where the after-edit check reports type errors. Edit no Kotlin file.
+- Language servers (`.claude/rules/tools.md`): your `.sql` work uses the Postgres one, and your tests, which are TypeScript, the TypeScript one. Use them for navigation, and read their diagnostics after each edit. Edit no Kotlin file.
 - Library APIs you aren't sure of (the Supabase CLI, PostgreSQL, Vitest): Context7 (`resolve-library-id`, then `query-docs`), naming the library and topic only, never project details, schema or data.
 - Tests first with the preloaded `mattpocock-skills:tdd`; for a bug or failure, `mattpocock-skills:diagnosing-bugs` (Skill tool). Name every skill with its plugin prefix: a bare name can run a different built-in.
 

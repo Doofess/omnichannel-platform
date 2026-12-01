@@ -26,7 +26,8 @@ export const AREAS = {
     'packages/branch-setup/',
     ...EVERY_AREA,
   ],
-  database: ['supabase/', 'tests/integration/db/', ...EVERY_AREA],
+  // All of tests/integration/: the database tests and their package.json and tsconfig.json (lead's ruling on #267).
+  database: ['supabase/', 'tests/integration/', ...EVERY_AREA],
   'docs-writer': ['docs/', 'GLOSSARY.md', 'README.md', ...EVERY_AREA],
   'setup-writer': ['.claude/', 'scripts/', '.github/', 'deploy/', ROOT_FILES, ...EVERY_AREA],
   scout: [DATED_NOTES, ...EVERY_AREA],

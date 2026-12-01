@@ -146,6 +146,8 @@ describe('the roster areas, through the hook (spec #251, Seam 1)', () => {
       [
         ['supabase/migrations/x.sql', 'database'],
         ['tests/integration/db/x.test.ts', 'database'],
+        ['tests/integration/package.json', 'database'],
+        ['tests/integration/tsconfig.json', 'database'],
         ['docs/STATUS.md', 'docs-writer'],
       ],
     ));
@@ -161,7 +163,7 @@ describe('the roster areas, through the hook (spec #251, Seam 1)', () => {
   it('database: allowed in Supabase and the database tests; refused in the API and its packages', () =>
     assertArea(
       'database',
-      ['supabase/migrations/x.sql', 'supabase/config.toml', 'tests/integration/db/x.test.ts'],
+      ['supabase/migrations/x.sql', 'supabase/config.toml', 'tests/integration/db/x.test.ts', 'tests/integration/package.json', 'tests/integration/tsconfig.json'],
       [
         ['apps/api/src/x.ts', 'api'],
         ['packages/booking-domain/src/errors.ts', 'api'],
