@@ -50,7 +50,7 @@ Each domain agent carries the tools for its area and may edit only its folders: 
 
 ## Tools
 
-- `.claude/rules/tools.md` lists what is switched on and when to use it. Everything is vendored in `.claude/skills/` (each with a `VENDOR.md`, refreshed by pull request) or listed in `.mcp.json`; it loads after the workspace trust prompt, with no install.
+- `.claude/rules/tools.md` lists what is switched on and when to use it.
 - Once per PC: `npx -y pnpm@12.4.1 setup:kotlin-lsp`, and `"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false` in `.claude/settings.local.json`. The SessionStart note warns when either is missing.
 - Language servers advise; `pnpm typecheck`, the tests and the Android gate decide when they disagree.
 - Edit files with Edit and Write; docs keep their line endings (`docs.md`).

@@ -9443,13 +9443,15 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 ## December 1, 2026 — Claude — Matt Pocock's plugin on at project scope
 
 **Changed files**
-- `.claude/settings.json` (`mattpocock-skills@claude-plugins-official` in `enabledPlugins`), `.claude/rules/tools.md` (off the "Not switched on" list, one bullet in the switched-on part), `docs/WORKLOG.md`, `FILE_MANIFEST.json` if the update step changed it.
+- `.claude/settings.json` (`mattpocock-skills@claude-plugins-official` in `enabledPlugins`), `.claude/rules/tools.md` (off the "Not switched on" list, one bullet in the switched-on part), `CLAUDE.md` (the tools paragraph's install sentence removed), `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
 
 **Source and status**
-- The user's decision of 2026-12-01: the plugin ships as its own PR before the setup grilling. Same step as marshell PR #235. CLAUDE.md, AGENTS.md, the agents and superpowers are not changed; the grilling decides those.
+- The user's decision of 2026-12-01: the plugin ships as its own PR before the setup grilling. Same step as Doofess/marshell#235. CLAUDE.md, AGENTS.md, the agents and superpowers are not changed; the grilling decides those.
 
 **Verification**
-- See the PR's checks.
+- `pnpm test:hooks`: 242 pass, 6 fail; the same 6 fail on unmodified main at 85977d78 (`resolveRepo`, the leading-`cd`/`git -C` cases and the `/c/...` path cases), so this change does not cause them.
+- gitleaks passed in the pre-commit hook.
+- The plugin is checked after the merge, once `install.ps1 -Project` has run.
 
 **Open questions**
 - None.
@@ -9458,4 +9460,4 @@ typecheck ok, db 1914 passed, API 2295 passed, domain 1642 passed and 1 skipped,
 - The pre-merge review and merge; each clone runs `install.ps1 -Project <clone>` once.
 
 **Commit or PR**
-- Branch `setup/matt-plugin`, pull request opened from it.
+- PR #239, branch `setup/matt-plugin`, first commit bb9fdfac.
