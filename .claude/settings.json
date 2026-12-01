@@ -175,8 +175,5 @@
     "dataviz": "off",
     "plugin-authoring": "off",
     "run": "off"
-  },
-  "enabledMcpjsonServers": [
-    "context7"
-  ]
+  }
 }
