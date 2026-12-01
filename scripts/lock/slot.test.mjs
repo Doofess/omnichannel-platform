@@ -45,8 +45,8 @@ function env(lockDir, extra = {}) {
   return e;
 }
 
-function run(lockDir, slot, command, extra) {
-  return spawnSync(process.execPath, [SLOT, slot, command], { env: env(lockDir, extra), encoding: 'utf8' });
+function run(lockDir, slot, command, extra, opts = {}) {
+  return spawnSync(process.execPath, [SLOT, slot, command], { env: env(lockDir, extra), encoding: 'utf8', ...opts });
 }
 
 function start(lockDir, slot, command) {
@@ -109,6 +109,38 @@ test("a dead holder's lock is recovered", async () => {
   assert.match(next.stderr, /recover/i);
   assert.ok(!fs.existsSync(a + '.end'), 'waited for the orphaned command instead of recovering');
   await waitFor(() => fs.existsSync(a + '.end'), 15000);
+});
+
+// A lock file that can't be read as a holder (NULs from a crash mid-write, or valid JSON that names no pid).
+for (const [what, bytes] of [
+  ['NUL-filled', Buffer.alloc(16)],
+  ['a JSON null', 'null'],
+]) {
+  test(`an old unreadable lock file (${what}) is recovered by its file time`, () => {
+    const dir = tmp();
+    const locks = path.join(dir, 'locks');
+    fs.mkdirSync(locks);
+    const lock = path.join(locks, 'supabase.lock');
+    fs.writeFileSync(lock, bytes);
+    const old = new Date(Date.now() - 60_000);
+    fs.utimesSync(lock, old, old);
+    const r = run(locks, 'supabase', cmd(fixture(dir), path.join(dir, 'a')), {}, { timeout: 15000 });
+    assert.equal(r.status, 0, `${r.error?.code ?? ''} ${r.stderr}`);
+    assert.match(r.stderr, /unreadable lock file.*recover/i);
+    assert.ok(fs.existsSync(path.join(dir, 'a.end')));
+  });
+}
+
+test('a fresh unreadable lock file is waited on for its grace, then recovered', () => {
+  const dir = tmp();
+  const locks = path.join(dir, 'locks');
+  fs.mkdirSync(locks);
+  fs.writeFileSync(path.join(locks, 'supabase.lock'), Buffer.alloc(16));
+  const began = Date.now();
+  const r = run(locks, 'supabase', cmd(fixture(dir), path.join(dir, 'a')), {}, { timeout: 20000 });
+  assert.equal(r.status, 0, `${r.error?.code ?? ''} ${r.stderr}`);
+  assert.match(r.stderr, /waiting for slot 'supabase'.*unreadable lock file/i);
+  assert.ok(Date.now() - began >= 4000, 'recovered a fresh lock file before its grace ended');
 });
 
 test('a command already inside the slot runs the slot again without waiting for itself', () => {
