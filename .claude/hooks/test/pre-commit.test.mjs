@@ -133,7 +133,7 @@ describe('pre-commit: target repo', () => {
     write(wt, 'docs/a.md', '# changed in the worktree\n');
     git(wt, 'add', 'docs/a.md');
     // session cwd is the clean main checkout
-    const r = commit(repo, `cd ${wt.replaceAll('\\', '/')} && git commit -m x`);
+    const r = commit(repo, `cd "${wt.replaceAll('\\', '/')}" && git commit -m x`);
     assert.equal(decisionOf(r), 'deny');
     assert.match(reasonOf(r), /docs\/a\.md/);
     // the same commit with no cd looks at the clean checkout
@@ -150,7 +150,7 @@ describe('pre-commit: target repo', () => {
     write(wt, 'docs/a.md', '# changed\n');
     git(wt, 'add', 'docs/a.md');
     const posix = '/' + wt[0].toLowerCase() + wt.slice(2).replaceAll('\\', '/');
-    assert.equal(decisionOf(commit(repo, `cd ${posix} && git commit -m x`)), 'deny');
+    assert.equal(decisionOf(commit(repo, `cd "${posix}" && git commit -m x`)), 'deny');
   });
 });
 
