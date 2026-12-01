@@ -313,7 +313,7 @@ const PUSH_FLAGS = new Set(['-u', '--set-upstream', '-q', '--quiet', '-v', '--ve
 const MERGER_VERBS = new Set(['merge', 'add', 'commit', 'push']);
 
 function mergerProblem(call) {
-  if (call.sub === 'fetch') return null;
+  if (call.sub === 'fetch') return fetchProblem(call.args);
   if (!MERGER_VERBS.has(call.sub)) return `git ${call.sub} is not on the merger's list (merge, add, commit, push and reads)`;
   if (call.sub === 'merge' && call.args.length === 1 && ['--abort', '--continue'].includes(call.args[0])) return null;
   // Guard reason: a strategy (-s ours, -X theirs) settles conflicts by dropping one side's work; conflicts go back to the builder.

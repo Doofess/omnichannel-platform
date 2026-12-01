@@ -368,6 +368,15 @@ describe("git-guard, writers: a fetch takes no refspec (A7)", PARALLEL, () => {
   }
 });
 
+describe('git-guard, merger: a fetch takes no refspec either (A7)', PARALLEL, () => {
+  for (const cmd of ['git fetch', 'git fetch origin', 'git fetch --prune origin']) {
+    it(`allows: ${cmd}`, () => allowedEverywhere(cmd, { role: 'merger' }));
+  }
+  for (const cmd of ['git fetch . +HEAD:refs/heads/main', 'git fetch origin main:main', 'git fetch origin +integ']) {
+    it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, { role: 'merger' }, /fetch/));
+  }
+});
+
 describe('git-guard: false refusals end (A8)', PARALLEL, () => {
   it("allows the lead's git checkout - (back to the previous branch)", () => allowedEverywhere('git checkout -', {}));
   it("allows the lead's git checkout @{-1}", () => allowedEverywhere('git checkout @{-1}', {}));
