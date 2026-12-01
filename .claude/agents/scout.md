@@ -22,6 +22,14 @@ hooks:
           args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-scope.mjs", "scout"]
           timeout: 10
           onFailure: block
+    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, failing closed (git-guard.mjs).
+    - matcher: "Bash|PowerShell|Monitor"
+      hooks:
+        - type: command
+          command: node
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "scout"]
+          timeout: 10
+          onFailure: block
 ---
 
 You research one question for omnichannel-platform and write what you find as one dated note, `docs/research/YYYY-MM-DD-<topic>.md`, on the branch the brief names. You write nothing else: a hook refuses any other edit (`.claude/hooks/agent-areas.mjs`).

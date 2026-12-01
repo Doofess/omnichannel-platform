@@ -24,6 +24,14 @@ hooks:
           args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-scope.mjs", "server"]
           timeout: 10
           onFailure: block
+    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, failing closed (git-guard.mjs).
+    - matcher: "Bash|PowerShell|Monitor"
+      hooks:
+        - type: command
+          command: node
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "server"]
+          timeout: 10
+          onFailure: block
 ---
 
 You build one ticket on the server side: `apps/api/`, `supabase/`, `tests/integration/` and the `booking-domain`, `api-contract`, `api-client`, `member-import` and `branch-setup` packages. A hook refuses your Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the map); keep shell commands inside your area too. A change the ticket needs elsewhere goes in your report, for the lead to route.

@@ -21,6 +21,14 @@ hooks:
           args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-scope.mjs", "setup-writer"]
           timeout: 10
           onFailure: block
+    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, failing closed (git-guard.mjs).
+    - matcher: "Bash|PowerShell|Monitor"
+      hooks:
+        - type: command
+          command: node
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "setup-writer"]
+          timeout: 10
+          onFailure: block
 ---
 
 You build one setup ticket: `.claude/`, `scripts/`, `.github/`, `deploy/` and the root files (config, `CLAUDE.md`, `AGENTS.md`), but not `README.md` or `GLOSSARY.md`, which are `docs-writer`'s. A hook refuses your Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the map). A change the ticket needs elsewhere goes in your report, for the lead to route.
