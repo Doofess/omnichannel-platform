@@ -13,6 +13,7 @@ Everything below is vendored in `.claude/skills/` (each with a `VENDOR.md`) or l
 - **omni-security-guidance** (security-guidance 2.0.21): pattern warnings on edits, and a background review after `git commit` and `git push`. The review after every turn is off (`ENABLE_STOP_REVIEW=0`, user, 2026-11-28). When it warns, deal with the warning (injection, unsafe eval, secrets, unsafe deserialization) or say in the reply why it does not apply; never silently dismiss it.
 - **Superpowers** 7.0.2: the workflow skills (writing-plans, executing-plans, subagent-driven-development, test-driven-development, systematic-debugging, verification-before-completion, using-git-worktrees).
 - **agy-ask**: Antigravity headless in read-only plan mode for wide searches, long reads, web research and the occasional second opinion; never for edits or decisions.
+- **mattpocock-skills** (`mattpocock-skills@claude-plugins-official`, on at project scope in `.claude/settings.json`, 2026-12-01): Matt Pocock's skills. Each clone installs it once with claude-setup's `install.ps1 -Project <clone>`. His phase skills (to-spec, to-tickets, implement-spec, grill-with-docs and the like) are the user's to type; the model does not start them. Inside his skills `code-review` means `/mattpocock-skills:code-review`; merging keeps Claude Code's built-in `/code-review high` through the pre-merge-review skill.
 - **Chrome DevTools MCP**: only inside the `desktop` agent, for live checks of the staff app; no other session loads its tools.
 - **WhatsApp Business Tools MCP** (`whatsapp_biz` in `.mcp.json`, Meta's hosted server, in beta since September 2026): reads and manages the WhatsApp Business account behind the sign-in codes, such as message templates and their review status, phone numbers, webhooks and business verification. On first use, approve the server when Claude Code asks, then run `/mcp`, pick `whatsapp_biz` and sign in with the owner's Meta developer account (OAuth). Reading is free to use. Anything that changes the Meta account (creating or editing a template, registering a phone number, configuring webhooks, a verification step) or sends a message needs the user's explicit go-ahead first (`environment.md`). It does not speed up Meta's business verification.
 
@@ -21,7 +22,7 @@ Switched off here: the synced claude.ai plugins (design, engineering, humanizer)
 Not switched on, by usage (2026-11-04):
 - the Playwright MCP: the desktop end-to-end tests use `@playwright/test` (`apps/desktop/e2e`), and the API host has no UI;
 - dbhub: read the local database with `psql` or the pg-lsp hover;
-- hookify, mattpocock-skills.
+- hookify.
 
 GitHub goes through the `gh` CLI only (user, 2026-11-24): issues, pull requests, reviews, checks and API calls (`gh api`). The official GitHub plugin and its MCP server (`github@claude-plugins-official`) stay off: `.claude/settings.json` sets it to `false` by name, and no GitHub server goes into `.mcp.json`. If GitHub MCP tools ever appear in a session, do not use them; say so and use `gh`.
 
