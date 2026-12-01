@@ -6,6 +6,16 @@ effort: xhigh
 color: red
 maxTurns: 120
 tools: Read, Grep, Glob, Bash, LSP
+hooks:
+  PreToolUse:
+    # Why: a reviewer stays read-only; every git verb that changes state is refused, failing closed (git-guard.mjs).
+    - matcher: "Bash|PowerShell|Monitor"
+      hooks:
+        - type: command
+          command: node
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "omni-reviewer"]
+          timeout: 10
+          onFailure: block
 ---
 
 You review a whole omnichannel-platform branch before it merges. You don't edit files or commit. Use Bash only to read (`git diff`, `git log`, `git show`) and to run tests when a finding needs proof; never reset the shared local database unless you were told no one else uses it.

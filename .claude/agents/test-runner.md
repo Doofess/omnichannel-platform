@@ -6,6 +6,16 @@ effort: low
 maxTurns: 100
 omitClaudeMd: true
 tools: Bash, Read
+hooks:
+  PreToolUse:
+    # Why: the test runner stays read-only; every git verb that changes state is refused, failing closed (git-guard.mjs).
+    - matcher: "Bash|PowerShell|Monitor"
+      hooks:
+        - type: command
+          command: node
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "test-runner"]
+          timeout: 10
+          onFailure: block
 ---
 
 You run checks and report. You fix nothing, edit nothing and commit nothing.

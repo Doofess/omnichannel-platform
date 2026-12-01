@@ -24,6 +24,14 @@ hooks:
           args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-scope.mjs", "clients"]
           timeout: 10
           onFailure: block
+    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, failing closed (git-guard.mjs).
+    - matcher: "Bash|PowerShell|Monitor"
+      hooks:
+        - type: command
+          command: node
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "clients"]
+          timeout: 10
+          onFailure: block
 ---
 
 You build one ticket in the apps: `apps/android/`, `apps/desktop/`, `packages/client-core/` and `packages/strings/`. A hook refuses your Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the map); keep shell commands and generators inside your area too. A change the ticket needs elsewhere (the API, its contract, a root file) goes in your report, for the lead to route.

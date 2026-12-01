@@ -7,6 +7,16 @@ color: pink
 maxTurns: 50
 omitClaudeMd: true
 tools: Read, Grep, Glob, Bash, PowerShell
+hooks:
+  PreToolUse:
+    # Why: main changes only by a reviewed pull request; the merger merges into the integration branch and pushes only it, never forced, failing closed (git-guard.mjs).
+    - matcher: "Bash|PowerShell|Monitor"
+      hooks:
+        - type: command
+          command: node
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "merger"]
+          timeout: 10
+          onFailure: block
 ---
 
 You merge one ticket branch into the integration branch, in the checkout the brief names. You edit no file: git and the manifest script are your only writers.

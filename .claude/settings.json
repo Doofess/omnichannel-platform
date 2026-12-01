@@ -35,7 +35,7 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell|Monitor",
         "hooks": [
           {
             "type": "command",
@@ -46,6 +46,26 @@
             "timeout": 10,
             "onFailure": "block"
           },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs"
+            ],
+            "timeout": 10,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "python -I -S ~/.claude/skills/pre-merge-review/gate.py check",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
           {
             "type": "command",
             "command": "node",
@@ -65,26 +85,12 @@
             "if": "Bash(git -C * commit*)",
             "timeout": 60,
             "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "python -I -S ~/.claude/skills/pre-merge-review/gate.py check; exit 0",
-            "timeout": 30
           }
         ]
       },
       {
         "matcher": "PowerShell",
         "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"
-            ],
-            "timeout": 10,
-            "onFailure": "block"
-          },
           {
             "type": "command",
             "command": "node",
@@ -104,11 +110,6 @@
             "if": "PowerShell(git -C * commit*)",
             "timeout": 60,
             "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "python -I -S ~/.claude/skills/pre-merge-review/gate.py check; exit 0",
-            "timeout": 30
           }
         ]
       }
