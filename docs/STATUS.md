@@ -1,5 +1,7 @@
 # Current project status
 
+> **Frozen on 2026-12-01.** Nothing is appended below this header. Status lives in the road map (#250), handoffs in pull request bodies, and history in the agent wiki. What follows is history.
+
 The summary on this line was last updated October 28, 2026, Asia/Jerusalem; each later line of this file carries its own date. **Building is authorized with one plan per subsystem; the first covers the monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants, tested locally (D155). Code lives in this repository under `apps/`, `packages/` and `supabase/` beside `docs/` (D156). Cloud account provisioning and purchasing remain unauthorized.**
 
 - Private repo: https://github.com/Doofess/omnichannel-platform. Initial documentation/history commit `f0d8515` was successfully pushed to `main`.

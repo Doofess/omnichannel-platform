@@ -25,7 +25,7 @@ There is no `docs/adr/` folder; don't create one.
 
 ## Recording a decision
 
-Where a skill says "write an ADR", add the next D-row to `docs/DECISIONS.md` instead. Rows stay in numeric order and each records its source (the user's own words, a recommendation, or an open choice). Implementation notes go under "Implementation notes (not new rules)". `.claude/rules/docs.md` holds the editing rules (line endings, manifest).
+Where a skill says "write an ADR", add the next D-row to `docs/DECISIONS.md` instead, but only for a product decision: what the app does and who may do what. Setup, process and implementation choices get no D-row; they live in the spec issue and the agent wiki. Rows stay in numeric order and each records its source (the user's own words, a recommendation, or an open choice). Implementation notes go under "Implementation notes (not new rules)". `.claude/rules/docs.md` holds the editing rules (line endings, manifest).
 
 ## Use the glossary's vocabulary
 

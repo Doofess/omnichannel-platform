@@ -1,5 +1,7 @@
 # Shared work log
 
+> **Frozen on 2026-12-01.** Nothing is appended below this header. Status lives in the road map (#250), handoffs in pull request bodies, and history in the agent wiki. What follows is history.
+
 Append session entries in chronological order. Do not rewrite historical discussion or treat one agent's recommendations as human approval.
 
 ## October 11, 2026 — Codex — P001
