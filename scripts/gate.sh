@@ -3,6 +3,16 @@
 # Full logs go to $GATE_LOG_DIR (default: a per-checkout folder under the temp dir); only failures and counts are printed.
 set -o pipefail
 cd "$(dirname "$0")/.." || exit 2
+# The db and api suites and the key read below use the local stack every worktree on this PC shares (#251): re-run this
+# script inside the machine-wide 'supabase' slot, before any of them, so no other worktree resets or stops the stack
+# mid-run. Inside the slot already (migrations.md's reset-then-gate hold) it goes straight on.
+# This bash by its Windows path, since cmd.exe (the helper's shell there) could otherwise find WSL's bash first.
+case ",${OMNI_LOCK_HELD:-}," in
+  *,supabase,*) ;;
+  *)
+    B="$BASH"; if command -v cygpath >/dev/null 2>&1; then B="$(cygpath -w "$BASH")"; fi
+    exec node scripts/lock/slot.mjs supabase "$B" scripts/gate.sh "$@" ;;
+esac
 L="${GATE_LOG_DIR:-${TMPDIR:-/tmp}/omni-gate-$(basename "$PWD")}"
 mkdir -p "$L" || exit 2
 P="npx -y pnpm@12.4.1"
