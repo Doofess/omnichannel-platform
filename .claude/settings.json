@@ -11,6 +11,9 @@
     ]
   },
   "disableClaudeAiConnectors": true,
+  "worktree": {
+    "baseRef": "head"
+  },
   "env": {
     "ENABLE_STOP_REVIEW": "0",
     "SUPERPOWERS_DISABLE_TELEMETRY": "1"
@@ -131,6 +134,20 @@
             ],
             "if": "Edit(*.json)",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/worktree-create.mjs"
+            ],
+            "timeout": 600
           }
         ]
       }
