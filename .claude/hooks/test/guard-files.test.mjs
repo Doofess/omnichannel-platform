@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { cleanup, decisionOf, git, hook, makeRepo, reasonOf, run, write } from './_helpers.mjs';
+import { cleanup, decisionOf, git, hook, makeRepo, reasonOf, run, shortPathOf, write } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -24,6 +24,23 @@ const call = (repo, tool_name, tool_input) =>
   run(SCRIPT, { tool_name, tool_input, cwd: repo, hook_event_name: 'PreToolUse' });
 
 describe('guard-files: migrations', () => {
+  it('denies Edit of an applied migration written by its Windows short path', (t) => {
+    const repo = repoWithApplied();
+    const short = shortPathOf(repo);
+    if (!short) return t.skip('no 8.3 short names here');
+    const r = call(repo, 'Edit', { file_path: path.join(short, APPLIED), old_string: 'a', new_string: 'b' });
+    assert.equal(decisionOf(r), 'deny');
+    assert.match(reasonOf(r), /add a new migration/i);
+  });
+
+  it('allows a new migration written by its Windows short path', (t) => {
+    const repo = repoWithApplied();
+    const short = shortPathOf(repo);
+    if (!short) return t.skip('no 8.3 short names here');
+    const r = call(repo, 'Write', { file_path: path.join(short, NEW), content: 'x' });
+    assert.notEqual(decisionOf(r), 'deny');
+  });
+
   it('denies Edit of a migration that exists on main', () => {
     const repo = repoWithApplied();
     const r = call(repo, 'Edit', { file_path: path.join(repo, APPLIED), old_string: 'a', new_string: 'b' });
