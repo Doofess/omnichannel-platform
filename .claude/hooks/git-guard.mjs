@@ -174,8 +174,10 @@ const DISCARD_VERBS = new Set(['checkout', 'restore', 'reset', 'clean', 'stash',
 
 /** Each roster agent's role. A name missing here is refused every git command (fail closed). */
 const ROLE_OF = {
-  clients: 'writer',
-  server: 'writer',
+  android: 'writer',
+  windows: 'writer',
+  api: 'writer',
+  database: 'writer',
   'setup-writer': 'writer',
   'docs-writer': 'writer',
   scout: 'writer',
