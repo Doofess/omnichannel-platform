@@ -17,15 +17,17 @@ fail=0
 
 SDK="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
 if command -v cygpath >/dev/null 2>&1; then export ANDROID_HOME="$(cygpath -u "$SDK")"; else export ANDROID_HOME="$SDK"; fi
-# No Java 17 on PATH: use the one `pnpm setup:android` installs (scripts/android/sdk.mjs), if it is there.
-# Match the version line, not line 1: a set JAVA_TOOL_OPTIONS makes java print "Picked up ..." first.
-if ! java -version 2>&1 | grep -q 'version "17\.'; then
-  JH="$(node scripts/android/sdk.mjs java-home)"
+# The Java 17 `pnpm setup:android` accepts and the session-start warning looks for, by their one lookup (java17 in
+# scripts/android/sdk.mjs): JAVA_HOME's, else PATH's, else the one setup:android installs.
+if JH="$(node scripts/android/sdk.mjs java-home)"; then
   if [ -n "$JH" ]; then
     if command -v cygpath >/dev/null 2>&1; then JH="$(cygpath -u "$JH")"; fi
     export JAVA_HOME="$JH" PATH="$JH/bin:$PATH"
+  else
+    unset JAVA_HOME # PATH's Java 17: gradlew runs JAVA_HOME's java whenever it is set, and that one is not a 17
   fi
 fi
+# Match the version line, not line 1: a set JAVA_TOOL_OPTIONS makes java print "Picked up ..." first.
 if ! java -version 2>&1 | grep -q 'version "17\.'; then echo "android: java 17 required"; java -version 2>&1 | grep version; exit 2; fi
 # Robolectric 4.17 finds its android-all jar under the Maven cache by a URL path, so a space in the profile folder
 # arrives as %20 and its native graphics runtime fails to load (UnsatisfiedLinkError in every Compose test, #260).
