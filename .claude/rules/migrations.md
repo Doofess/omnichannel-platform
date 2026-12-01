@@ -10,7 +10,7 @@ paths:
 - Never edit a migration that is already on `main` (a hook blocks it). Change behaviour with a new file `supabase/migrations/YYYYMMDDNNNNNN_name.sql`, numbered after the last one, and `CREATE OR REPLACE` the function there.
 - `SECURITY DEFINER` functions set `search_path = ''` and schema-qualify everything, including built-ins (`pg_catalog.now()`, `app.ctx_account()`).
 - Changing a function's signature means `DROP FUNCTION` the old one and re-issuing its `REVOKE`/`GRANT EXECUTE` lines. Copy them from the migration that created it.
-- Errors are raised as bare codes (`RAISE EXCEPTION 'DESK_REQUEST_CLOSED'`). Every new code needs an entry in `packages/booking-domain/src/errors.ts` and text in both halves of `packages/strings/src/errors.ts`. The strings package is `clients`' area: `server` names the text in its report, and the lead routes it to `clients`.
+- Errors are raised as bare codes (`RAISE EXCEPTION 'DESK_REQUEST_CLOSED'`). Every new code needs an entry in `packages/booking-domain/src/errors.ts` and text in both halves of `packages/strings/src/errors.ts`.
 - Lock order on the phone paths:
   1. the per-phone advisory lock, taken exactly as the existing phone functions do (copy the key expression from the latest migration that defines them; currently `hashtextextended('phone:' || phone, 0)`);
   2. the account's request rows;

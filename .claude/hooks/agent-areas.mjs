@@ -13,7 +13,8 @@ const ROOT_FILES = 'root files';
 const DATED_NOTES = 'docs/research/YYYY-MM-DD-<name>.md';
 const DATED_NOTE = /^docs\/research\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/;
 
-// The four builders split by language server (owner's amendment to #251, 2026-12-01), so none loads two of them.
+// The four builders split by language (owner's amendment to #251, 2026-12-01), so none loads both the Kotlin and the
+// TypeScript server; `database` uses the Postgres one beside the TypeScript one for its tests (lead's ruling on #269).
 export const AREAS = {
   android: ['apps/android/', ...EVERY_AREA],
   windows: ['apps/desktop/', 'packages/client-core/', 'packages/strings/', ...EVERY_AREA],
