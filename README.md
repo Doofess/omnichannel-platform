@@ -138,10 +138,10 @@ The pilot is being built one subsystem plan at a time (D155). Every change reach
 **Humans, Claude and Codex start here:**
 
 1. [AGENTS.md](AGENTS.md) holds the shared instructions; [CLAUDE.md](CLAUDE.md) points to it.
-2. Read [STATUS](docs/STATUS.md), [COLLABORATION](docs/COLLABORATION.md) (task ownership and handoffs), [DECISIONS](docs/DECISIONS.md) (the D-numbered ledger) and the latest [WORKLOG](docs/WORKLOG.md) entries.
+2. Read [DECISIONS](docs/DECISIONS.md) (the D-numbered ledger). Status is on the pinned road map issue (#250), handoffs are in pull request bodies, and the setup and process history is in the agent wiki; [STATUS](docs/STATUS.md), [WORKLOG](docs/WORKLOG.md) and [COLLABORATION](docs/COLLABORATION.md) are frozen history.
 3. [docs/pilot/README.md](docs/pilot/README.md) controls the first pilot's scope and rules.
 
-The repository is the shared record. Neither agent reads the other's chats, so decisions, open questions and verification go into these files.
+The repository and its GitHub issues are the shared record. Neither agent reads the other's chats, so decisions go into the D-rows, and open questions and verification go into the spec issue and its pull request.
 
 | Topic | Where |
 |---|---|
@@ -149,7 +149,7 @@ The repository is the shared record. Neither agent reads the other's chats, so d
 | Pilot rules and data model | [Pilot rules](docs/pilot/README.md), [data model and API](docs/pilot/DATA_MODEL_AND_API.md), [authentication](docs/pilot/AUTHENTICATION.md), [WhatsApp setup](docs/pilot/WHATSAPP_SETUP.md), [end-to-end audit](docs/pilot/END_TO_END_AUDIT.md) |
 | Screens and flows | [Frontend plan](docs/FRONTEND_PLAN.md), [staff and member flows](docs/STAFF_MEMBER_FLOWS.md), [design draft and sketches](docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md) |
 | Hosting | [INFRASTRUCTURE](docs/INFRASTRUCTURE.md) |
-| Implementation plans | [docs/superpowers/plans/](docs/superpowers/plans) |
+| Plans and status | Spec issues and their tickets ([issue tracker](docs/agents/issue-tracker.md)); the road map is #250; [old plans](docs/superpowers/plans) are history |
 | Later roadmap | [Classes and notifications](docs/CLASSES_AND_NOTIFICATIONS.md), [employee scheduling](docs/EMPLOYEE_SCHEDULING.md), [opening hours and announcements](docs/OPENING_HOURS_AND_ANNOUNCEMENTS.md), [main application: POS, CRM and CTI](docs/MAIN_APPLICATION.md), [research](docs/research/README.md) |
 | Branch details | [Branch information](docs/BRANCH_INFORMATION.md) |
 
