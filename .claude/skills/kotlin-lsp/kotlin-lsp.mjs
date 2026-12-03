@@ -86,7 +86,8 @@ export function runServer(command, args, dir) {
   const finish = () => {
     if (done) return;
     done = true;
-    if (expired) {
+    // An expired build fails to start; a server that logged the phrase and still exited 0 works.
+    if (expired && code !== 0) {
       try {
         fs.writeFileSync(expiryMarker(dir), `This build reported on ${new Date().toISOString()} that it has expired.\n`);
       } catch {

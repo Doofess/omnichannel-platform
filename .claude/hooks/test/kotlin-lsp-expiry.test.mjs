@@ -58,6 +58,14 @@ describe('runServer: expiry marker', () => {
     assert.ok(fs.existsSync(expiryMarker(r.dir)), 'marker missing');
   });
 
+  it('leaves no marker, and clears an earlier one, when the server prints the phrase but exits 0', () => {
+    const r = launch(`process.stderr.write('This build of kotlin-server has expired.\\n'); process.exit(0);\n`, undefined, {
+      marked: true,
+    });
+    assert.equal(r.status, 0);
+    assert.ok(!fs.existsSync(expiryMarker(r.dir)), 'marker left after a clean exit');
+  });
+
   it('leaves no marker when a working server logs that something else has expired', () => {
     const r = launch(`process.stderr.write('the session token has expired\\n'); process.exit(0);\n`);
     assert.equal(r.status, 0);
