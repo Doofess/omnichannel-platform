@@ -13,7 +13,7 @@ Upstream commit: `0fbfda5a91f4adc311daca25acc99132f40f0b6e (2026-11-25)`
 - `author` names this repo (upstream: Anthropic support), since the launcher and installer are maintained here.
 - `description` says it starts the repo-pinned 271.2085.0 install.
 
-`kotlin-lsp.mjs`, `launch.mjs` and `install.mjs` are this repo's own code (not upstream): the pinned version and download URLs, the launcher, and `npx -y pnpm@12.4.1 setup:kotlin-lsp`, which installs into `%LOCALAPPDATA%\omni\kotlin-lsp\<version>` after checking the published SHA-256.
+`kotlin-lsp.mjs`, `launch.mjs` and `install.mjs` are this repo's own code (not upstream): the pinned version and download URLs, the launcher (which leaves `omni-expired.txt` in the install folder when the server reports that its build has expired, and the SessionStart note warns while it is there), and `npx -y pnpm@12.4.1 setup:kotlin-lsp`, which installs into `%LOCALAPPDATA%\omni\kotlin-lsp\<version>` after checking the published SHA-256.
 
 ## Bumping the Kotlin server version
 
