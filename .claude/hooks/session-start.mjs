@@ -108,6 +108,9 @@ function gateWarnings(root) {
   if (script && !existsSync(script.replace(/^~(?=[\\/])/, os.homedir()))) {
     out.push(`The pre-merge gate script ${script} is missing, so the gate hook refuses every shell command here: run claude-setup's install.ps1.`);
   }
+  // Guard: the hook's SessionStart timeout in .claude/settings.json stays above the probes' own timeouts summed (this
+  // one's, and javaMajor's in scripts/android/sdk.mjs, run up to twice), since Claude Code drops the note of a hook it
+  // cancels (PR #240 review, 5). Raise it with them rather than cut a probe below a cold JVM start.
   // `--version` exits non-zero from Windows' Store alias stub, which a PATH lookup alone would take for Python.
   const probe = spawnSync(words[0], ['--version'], { stdio: 'ignore', timeout: 2000, windowsHide: true });
   if (probe.error || probe.status !== 0) {

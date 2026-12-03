@@ -158,6 +158,48 @@ describe('worktree-create', () => {
     assert.equal(git(again.path, 'rev-parse', 'HEAD'), mine);
   });
 
+  it('recreates a worktree whose folder was deleted by hand (prunable), at the caller\'s HEAD and installed (PR #240 review, 2)', () => {
+    const repo = leadRepo();
+    const first = create(repo, 'agent-b1');
+    assert.equal(first.status, 0, first.stderr);
+    fs.rmSync(first.path, { recursive: true, force: true });
+    assert.match(git(repo, 'worktree', 'list', '--porcelain'), /^prunable /m);
+    const again = create(repo, 'agent-b1');
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(again.path, first.path);
+    assert.ok(fs.existsSync(path.join(again.path, '.git')), 'the folder is not a checkout');
+    assert.equal(git(again.path, 'branch', '--show-current').trim(), 'worktree-agent-b1');
+    assert.equal(git(again.path, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'HEAD'));
+    assert.ok(fs.existsSync(path.join(again.path, 'node_modules', '.modules.yaml')), 'node_modules was not installed');
+  });
+
+  it('recreates a deleted-by-hand worktree whose branch has commits of its own, keeping them (PR #240 review, 2)', () => {
+    const repo = leadRepo();
+    const first = create(repo, 'agent-b2');
+    assert.equal(first.status, 0, first.stderr);
+    write(first.path, 'mine.txt', 'mine\n');
+    git(first.path, 'add', 'mine.txt');
+    git(first.path, 'commit', '-q', '-m', 'mine');
+    const mine = git(first.path, 'rev-parse', 'HEAD');
+    fs.rmSync(first.path, { recursive: true, force: true });
+    const again = create(repo, 'agent-b2');
+    assert.equal(again.status, 0, again.stderr);
+    assert.ok(fs.existsSync(path.join(again.path, '.git')), 'the folder is not a checkout');
+    assert.equal(git(again.path, 'rev-parse', 'HEAD'), mine);
+  });
+
+  it('fails the creation, printing no path, when a deleted worktree left a folder that is not a checkout (PR #240 review, 2)', () => {
+    const repo = leadRepo();
+    const first = create(repo, 'agent-b3');
+    assert.equal(first.status, 0, first.stderr);
+    fs.rmSync(first.path, { recursive: true, force: true });
+    write(first.path, '.claude/settings.local.json', '{}\n');
+    const again = create(repo, 'agent-b3');
+    assert.notEqual(again.status, 0);
+    assert.equal(again.stdout.trim(), '');
+    assert.match(again.stderr, /already exists/);
+  });
+
   let refusing;
   for (const name of ['../escape', '..', 'a/../../b', 'C:\\x', '/abs', '']) {
     it(`refuses the name ${JSON.stringify(name)}, making nothing`, () => {
