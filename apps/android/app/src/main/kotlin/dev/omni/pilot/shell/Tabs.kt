@@ -657,7 +657,8 @@ fun Tabs(me: Me, branchId: String, roles: List<ActingRole>, account: AccountView
                 photo = { MenuPhoto(me, branchId, role, services, active = menuOpen) },
                 onBranch = { chooseFromMenu(Tab.Branch) },
                 onSettings = { chooseFromMenu(Tab.Settings) },
-                onCustomerService = serviceUrl?.let { u -> { shellScope.launch { drawer.close() }; services.external.openOrNote(u) } },
+                customerServiceUrl = serviceUrl,
+                onCustomerService = { u -> shellScope.launch { drawer.close() }; services.external.openOrNote(u) },
                 onClose = { shellScope.launch { drawer.close() } },
             )
         },
