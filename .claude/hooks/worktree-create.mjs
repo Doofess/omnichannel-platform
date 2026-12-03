@@ -26,7 +26,14 @@ const dir = path.join(root, '.claude', 'worktrees', name);
 
 // A known name reopens its worktree as it stands, as Claude Code does, so a resumed agent finds its own work.
 const listed = git(['worktree', 'list', '--porcelain'], { cwd: source });
-const reopen = listed.ok && listed.stdout.split(/\r?\n/).some((l) => l.startsWith('worktree ') && pathKey(l.slice(9)) === pathKey(dir));
+const entry = listed.ok
+  ? listed.stdout.split(/\r?\n\r?\n/).map((block) => block.split(/\r?\n/)).find((lines) => lines.some((l) => l.startsWith('worktree ') && pathKey(l.slice(9)) === pathKey(dir)))
+  : undefined;
+// Guard: only a live entry whose folder is still a checkout reopens. A folder deleted by hand leaves a `prunable` entry;
+// reopening it would start the agent in a bare folder that git resolves to the main checkout (PR #240 review, 2).
+const reopen = !!entry && !entry.some((l) => l.startsWith('prunable')) && fs.existsSync(path.join(dir, '.git'));
+// A stale entry blocks `git worktree add` at its path and its branch, so it is pruned first; prune drops only entries whose folder is gone.
+if (entry && !reopen) git(['worktree', 'prune'], { cwd: source });
 
 if (!reopen) {
   // Base: the caller's HEAD. This hook is the only source of the base: Claude Code's worktree.baseRef setting is not
