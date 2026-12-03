@@ -4,12 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { JDK, SYSTEM_IMAGE } from '../../../scripts/android/sdk.mjs';
+import { KOTLIN_LSP_VERSION as KOTLIN_VERSION } from '../../skills/kotlin-lsp/kotlin-lsp.mjs';
 import { cleanup, git, hook, makeRepo, run, tmpDir, write } from './_helpers.mjs';
 
 after(cleanup);
 
 const SCRIPT = hook('session-start.mjs');
-const KOTLIN_VERSION = '271.2085.0';
+// The pin itself is checked in kotlin-lsp.test.mjs; here it only names the folder the warning looks for.
+const KOTLIN_NOT_INSTALLED = new RegExp(`kotlin-lsp ${KOTLIN_VERSION.replaceAll('.', '\\.')} is not installed`);
 
 /** A LOCALAPPDATA folder; `installed` creates the kotlin-lsp install with its server binary, `'folder'` the folder alone. */
 function localAppData({ installed = true } = {}) {
@@ -120,13 +122,13 @@ describe('session-start: kotlin-lsp install warning', () => {
     const dir = repo();
     const ctx = ctxOf(dir, { lad: localAppData({ installed: false }) });
     assert.match(ctx, /^Branch work, 0 uncommitted files\./);
-    assert.match(ctx, /kotlin-lsp 271\.2085\.0 is not installed/);
+    assert.match(ctx, KOTLIN_NOT_INSTALLED);
     assert.match(ctx, /npx -y pnpm@12.4.1 setup:kotlin-lsp/);
   });
 
   it('warns when the install folder exists without the server binary (an interrupted install)', () => {
     const dir = repo();
-    assert.match(ctxOf(dir, { lad: localAppData({ installed: 'folder' }) }), /kotlin-lsp 271\.2085\.0 is not installed/);
+    assert.match(ctxOf(dir, { lad: localAppData({ installed: 'folder' }) }), KOTLIN_NOT_INSTALLED);
   });
 
   it('is quiet when the server binary is installed', () => {
