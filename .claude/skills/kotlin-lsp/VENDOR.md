@@ -9,9 +9,9 @@ Upstream commit: `0fbfda5a91f4adc311daca25acc99132f40f0b6e (2026-11-25)`
 
 - `name` is `omni-kotlin-lsp`, so it loads as `omni-kotlin-lsp@skills-dir`: a skills-dir plugin doesn't load when an installed plugin has its name, and PCs that used this repo before 2026-11-28 still have `kotlin-lsp@claude-plugins-official` installed at project scope.
 - `command` is `node` and `args` is `["${CLAUDE_PLUGIN_ROOT}/launch.mjs", "--stdio"]`, where upstream runs a `kotlin-lsp` command from PATH. That command came from a per-PC shim; the launcher starts the install this repo pins, and exits at once with a message naming `npx -y pnpm@12.4.1 setup:kotlin-lsp` when it is missing.
-- `version` is `1.1.0` (upstream `1.0.0`).
+- `version` is this repo's own, from `1.1.0` (upstream `1.0.0`), raised with each server bump below.
 - `author` names this repo (upstream: Anthropic support), since the launcher and installer are maintained here.
-- `description` says it starts the repo-pinned 271.2085.0 install.
+- `description` says it starts the repo-pinned 271.3588.0 install.
 
 `kotlin-lsp.mjs`, `launch.mjs` and `install.mjs` are this repo's own code (not upstream): the pinned version and download URLs, the launcher, and `npx -y pnpm@12.4.1 setup:kotlin-lsp`, which installs into `%LOCALAPPDATA%\omni\kotlin-lsp\<version>` after checking the published SHA-256.
 

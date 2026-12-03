@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const KOTLIN_LSP_VERSION = '271.2085.0';
+export const KOTLIN_LSP_VERSION = '271.3588.0';
 
 /** Download URLs for a Windows build, or null when JetBrains ships none for this architecture. */
 export function kotlinLspUrls(version, arch) {

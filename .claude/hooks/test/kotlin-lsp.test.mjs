@@ -11,25 +11,25 @@ after(cleanup);
 const skillDir = path.resolve(HOOKS, '..', 'skills', 'kotlin-lsp');
 const lsp = await import(pathToFileURL(path.join(skillDir, 'kotlin-lsp.mjs')).href);
 
-const BASE = 'https://download.jetbrains.com/language-server/kotlin-server/271.2085.0/kotlin-server-271.2085.0';
+const BASE = 'https://download.jetbrains.com/language-server/kotlin-server/271.3588.0/kotlin-server-271.3588.0';
 
 describe('kotlinLspUrls', () => {
   it('has no suffix for AMD64 and X64', () => {
     for (const arch of ['AMD64', 'X64']) {
-      assert.deepEqual(lsp.kotlinLspUrls('271.2085.0', arch), {
+      assert.deepEqual(lsp.kotlinLspUrls('271.3588.0', arch), {
         zip: `${BASE}.win.zip`,
         sha256: `${BASE}.win.zip.sha256`,
       });
     }
   });
   it('uses the aarch64 build for ARM64', () => {
-    assert.deepEqual(lsp.kotlinLspUrls('271.2085.0', 'ARM64'), {
+    assert.deepEqual(lsp.kotlinLspUrls('271.3588.0', 'ARM64'), {
       zip: `${BASE}-aarch64.win.zip`,
       sha256: `${BASE}-aarch64.win.zip.sha256`,
     });
   });
   it('is null for any other architecture', () => {
-    assert.equal(lsp.kotlinLspUrls('271.2085.0', 'X86'), null);
+    assert.equal(lsp.kotlinLspUrls('271.3588.0', 'X86'), null);
   });
 });
 
@@ -46,8 +46,8 @@ describe('sha256FromText', () => {
 describe('installDir and serverCommand', () => {
   it('lives under LOCALAPPDATA\\omni\\kotlin-lsp\\<version>', () => {
     const dir = lsp.installDir({ LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local' });
-    assert.ok(dir.endsWith(path.join('omni', 'kotlin-lsp', '271.2085.0')), dir);
-    assert.equal(lsp.KOTLIN_LSP_VERSION, '271.2085.0');
+    assert.ok(dir.endsWith(path.join('omni', 'kotlin-lsp', '271.3588.0')), dir);
+    assert.equal(lsp.KOTLIN_LSP_VERSION, '271.3588.0');
   });
   it('runs bin\\intellij-server.exe and passes the launcher arguments through', () => {
     const cmd = lsp.serverCommand('D:\\x');
@@ -77,7 +77,7 @@ describe('moveIntoPlace (pre-merge review round 5)', () => {
     const stage = path.join(root, 'stage');
     fs.mkdirSync(path.join(stage, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(stage, 'bin', 'intellij-server.exe'), 'exe');
-    const target = path.join(root, '271.2085.0');
+    const target = path.join(root, '271.3588.0');
     fs.mkdirSync(path.join(target, 'lib'), { recursive: true });
     fs.writeFileSync(path.join(target, 'lib', 'leftover.jar'), 'old');
     lsp.moveIntoPlace(stage, target);
@@ -91,7 +91,7 @@ describe('moveIntoPlace (pre-merge review round 5)', () => {
     const stage = path.join(root, 'stage');
     fs.mkdirSync(path.join(stage, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(stage, 'bin', 'intellij-server.exe'), 'exe');
-    const target = path.join(root, '271.2085.0');
+    const target = path.join(root, '271.3588.0');
     lsp.moveIntoPlace(stage, target);
     assert.ok(fs.existsSync(path.join(target, 'bin', 'intellij-server.exe')));
   });
