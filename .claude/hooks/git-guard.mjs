@@ -10,7 +10,7 @@
 // are not read for git calls.
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyze, git, mainCheckoutOf, pathKey, runPre, topLevel, worktreeBranch } from './lib.mjs';
+import { analyze, git, mainCheckoutOf, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
 
 const isGitWord = (w) => /^(?:.*[\\/])?git(?:\.exe)?$/i.test(w);
 // Guard reason (owner, 2026-12-01): the unwrapping of bash -c, pwsh -c, cmd /c, eval and xargs stays, because wrapping
@@ -30,11 +30,22 @@ function gitCalls(command, cwd, depth = 0) {
     }
     if (depth >= MAX_DEPTH) continue;
     const k = seg.words.findIndex((w, i) => i > 0 && isGitWord(w));
-    if (k > 0) calls.push(...gitCalls(seg.words.slice(k).map(quote).join(' '), seg.dir, depth + 1));
-    for (const w of seg.words.slice(1)) if (HOLDS_GIT.test(w)) calls.push(...gitCalls(w, seg.dir, depth + 1));
+    const inner = [];
+    if (k > 0) inner.push(...gitCalls(seg.words.slice(k).map(quote).join(' '), seg.dir, depth + 1));
+    for (const w of seg.words.slice(1)) if (HOLDS_GIT.test(w)) inner.push(...gitCalls(w, seg.dir, depth + 1));
+    // A GIT_DIR=-style prefix of the wrapper, or an `env GIT_DIR=x git ...` assignment before git, reaches the git inside.
+    const carried = [...seg.relocatedBy, ...relocatingVars(seg.words.slice(1, k > 0 ? k : undefined))];
+    for (const c of inner) c.relocatedBy = [...new Set([...carried, ...c.relocatedBy])];
+    calls.push(...inner);
   }
   return calls;
 }
+
+/** What points this git call at a checkout other than the folder it runs in, for a refusal, else null. */
+const relocation = (call) => (call.relocatedBy.length ? call.relocatedBy.join(', ') : null);
+const RELOCATED =
+  'which point git at a checkout other than the folder it runs in, so this guard cannot judge it; ' +
+  'run it from that checkout instead (`cd <dir>` or `git -C <dir>`), without them';
 
 const options = (args) => args.filter((a) => a.startsWith('-'));
 /** A short option cluster (`-uf`) or the long form holding `letter`/`long`. */
@@ -157,6 +168,10 @@ function everySession(call, ctx) {
   const problem = forcePush(call) ?? globalConfig(call);
   if (problem) return problem;
   if (!DISCARD_VERBS.has(call.sub)) return null;
+  // Guard reason (PR #240 review): the checks below judge the folder git runs in; these options and variables move git
+  // elsewhere (the lead's or the main checkout from a folder in no repo), so a discard verb with them is refused outright.
+  const moved = relocation(call);
+  if (moved) return `git ${call.sub} with ${moved}, ${RELOCATED}`;
   const top = topKey(call.dir);
   if (!top) return null; // not in a repo: git has no work there to discard
   const found = discards(call);
@@ -338,6 +353,10 @@ const PROBLEM = { writer: writerProblem, merger: mergerProblem, reader: readerPr
 function roleProblem(role, call, ctx) {
   const problem = everySession(call, ctx);
   if (problem || call.sub === null || onlyReads(call)) return problem;
+  // Guard reason (PR #240 review): each role's checks judge the checkout and branch of the folder git runs in, so a
+  // change aimed elsewhere by --git-dir, --work-tree or GIT_DIR (a writer's commit in the main checkout) is refused.
+  const moved = relocation(call);
+  if (moved) return `git ${call.sub} with ${moved}, ${RELOCATED}`;
   return PROBLEM[role](call, ctx);
 }
 

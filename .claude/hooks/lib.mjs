@@ -280,14 +280,24 @@ const baseName = (w) => path.basename(String(w).replaceAll('\\', '/')).toLowerCa
 
 const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl']);
 
+// The variables that make git act on a repo or work tree other than the folder it runs in.
+const RELOCATING_VARS = /^(?:GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR)$/i;
+/** The relocating variables among `NAME=value` words. */
+export const relocatingVars = (words) =>
+  words.map((w) => /^([A-Za-z_]\w*)=/.exec(w)?.[1]).filter((n) => n && RELOCATING_VARS.test(n));
+
 /**
  * Analyse each segment: effective directory after leading `cd`s, and for git
  * segments the `-C` directory, subcommand and arguments. A `cd` inside `( ... )` lasts until its `)`.
+ * `relocatedBy` (on each segment and its git call) names what points git away from that directory: a `GIT_DIR=`-style
+ * prefix, one set by an earlier `export`, `set` or `$env:` in the command, or git's `--git-dir`, `--work-tree` or
+ * `-c core.worktree`.
  */
 export function analyze(command, cwd) {
   let dir = normalizePath(cwd ?? process.cwd());
   const out = [];
   const outer = []; // the folder each open `(` returns to
+  const exported = []; // relocating variables an earlier segment set; they last to the command's end (fail closed)
   for (const seg of parseCommand(command)) {
     if (seg.group === '(') {
       outer.push(dir);
@@ -298,9 +308,15 @@ export function analyze(command, cwd) {
       continue;
     }
     let words = seg.words.slice();
-    while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words.shift();
+    const prefix = [];
+    while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) prefix.push(words.shift());
     const name = words.length ? baseName(words[0]) : '';
-    const info = { ...seg, words, name, dir, git: null };
+    const relocatedBy = [...new Set([...exported, ...relocatingVars(prefix)])];
+    const info = { ...seg, words, name, dir, git: null, relocatedBy };
+    // Bash `export GIT_DIR=x`, cmd `set GIT_DIR=x`, PowerShell `$env:GIT_DIR = x`: later git in this command uses it.
+    const psVar = /^\$env:([A-Za-z_]\w*)(?:=|$)/i.exec(words[0] ?? '')?.[1];
+    if (psVar && RELOCATING_VARS.test(psVar)) exported.push(psVar);
+    if (name === 'export' || name === 'set') exported.push(...relocatingVars(words.slice(1)));
     if (CD_COMMANDS.has(name)) {
       const args = words.slice(1);
       let t = null;
@@ -318,9 +334,13 @@ export function analyze(command, cwd) {
       info.dir = dir;
     } else if (name === 'git') {
       let gdir = dir;
+      const moved = [...relocatedBy];
       let i = 1;
       while (i < words.length) {
         const w = words[i];
+        const opt = /^(--git-dir|--work-tree)(?:=|$)/.exec(w)?.[1];
+        if (opt) moved.push(opt);
+        if ((w === '-c' && /^core\.worktree=/i.test(words[i + 1] ?? '')) || /^--config-env=core\.worktree=/i.test(w)) moved.push('-c core.worktree');
         if (w === '-C') {
           gdir = absPath(words[i + 1] ?? '.', gdir);
           i += 2;
@@ -332,7 +352,7 @@ export function analyze(command, cwd) {
           break;
         }
       }
-      info.git = { dir: gdir, sub: words[i] ?? null, args: words.slice(i + 1) };
+      info.git = { dir: gdir, sub: words[i] ?? null, args: words.slice(i + 1), relocatedBy: [...new Set(moved)] };
     }
     out.push(info);
   }

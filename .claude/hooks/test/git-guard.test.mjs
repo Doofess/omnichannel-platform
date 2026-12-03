@@ -406,3 +406,37 @@ describe('git-guard: fails closed', PARALLEL, () => {
   }
   it('lets a command without git through for any role', () => allowedEverywhere('npx -y pnpm@12.4.1 test:hooks', { role: 'nobody', cwd: wt }));
 });
+
+describe('git-guard: --git-dir, --work-tree and GIT_DIR/GIT_WORK_TREE point git at another checkout (PR #240 review, finding 1)', PARALLEL, () => {
+  let outside; // a folder in no repo, as in the review's probe
+  before(() => {
+    outside = tmpDir();
+  });
+  const gd = () => `"${lead}/.git"`;
+  for (const cmd of [
+    () => `git --work-tree="${lead}" --git-dir=${gd()} reset --hard`,
+    () => `git --work-tree "${lead}" --git-dir ${gd()} checkout -- a.txt`,
+    () => `GIT_DIR=${gd()} GIT_WORK_TREE="${lead}" git reset --hard`,
+    () => `env GIT_DIR=${gd()} GIT_WORK_TREE="${lead}" git clean -fd`,
+    () => `git -c core.worktree="${lead}" --git-dir=${gd()} restore a.txt`,
+    () => `$env:GIT_DIR = ${gd()}; $env:GIT_WORK_TREE = "${lead}"; git reset --hard`,
+    () => `export GIT_DIR=${gd()} GIT_WORK_TREE="${lead}" && git stash`,
+    () => `GIT_DIR=${gd()} GIT_WORK_TREE="${lead}" bash -c "git reset --hard"`,
+  ]) {
+    it(`refuses a discard from outside any repo: ${cmd.toString().replace(/^\(\) => /, '')}`, () => refusedEverywhere(cmd(), { cwd: outside, agent: true }, /--git-dir|--work-tree|GIT_DIR/));
+  }
+  it("refuses a writer's commit aimed at the main checkout with --git-dir and --work-tree", () =>
+    refusedEverywhere(`git --git-dir=${gd()} --work-tree="${lead}" commit -m x`, { role: 'setup-writer', cwd: wt }, /--git-dir|--work-tree/));
+  it("refuses a writer's commit with a GIT_DIR prefix", () =>
+    refusedEverywhere(`GIT_DIR=${gd()} git commit -m x`, { role: 'android', cwd: wt }, /GIT_DIR/));
+  it("refuses the merger's commit from the integration branch aimed at the checkout on main", () =>
+    refusedEverywhere(`git --git-dir="${lead}/.git/worktrees/main-wt" --work-tree="${mainWt}" commit -m x`, { role: 'merger' }, /--git-dir/));
+  for (const [cmd, opts] of [
+    [() => `git --git-dir=${gd()} log --oneline -1`, {}],
+    [() => `git --git-dir=${gd()} log --oneline -1`, { role: 'setup-writer' }],
+    [() => 'git -c core.quotepath=false status', { role: 'setup-writer' }],
+    [() => 'git commit -m "never set GIT_DIR=x or --git-dir"', { role: 'setup-writer' }],
+  ]) {
+    it(`allows: ${cmd.toString().replace(/^\(\) => /, '')} (${opts.role ?? 'every session'})`, () => allowedEverywhere(cmd(), { ...opts, cwd: opts.role ? wt : outside }));
+  }
+});
