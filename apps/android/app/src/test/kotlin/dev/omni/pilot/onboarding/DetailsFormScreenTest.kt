@@ -243,9 +243,8 @@ class DetailsFormScreenTest {
     @Test fun `save with nothing filled shows the required notes and sends nothing`() {
         show(me(DetailsKind.member))
         rule.onNodeWithTag("details-save").performScrollTo().performClick()
-        rule.waitForIdle()
-        assertTrue(exists("details-gender-error"))
-        assertTrue(exists("names-missing"))
+        // The notes come from the model's answer to the press, not from the click itself: wait for them.
+        rule.waitUntil(5_000) { exists("details-gender-error") && exists("names-missing") }
         assertTrue(h.fake.requests.isEmpty())
     }
 

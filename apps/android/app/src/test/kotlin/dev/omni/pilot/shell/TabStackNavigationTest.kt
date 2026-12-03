@@ -261,6 +261,8 @@ class TabStackNavigationTest {
     }
 
     private fun pickInForm(field: String, id: String) {
+        // The form's frame can be up before its fields are (a slow runner shows the screen tag first).
+        rule.waitUntil(5_000) { exists(field) }
         rule.onNodeWithTag(field).performClick()
         rule.waitUntil(5_000) { exists("$field-$id") }
         rule.onNodeWithTag("$field-$id").performClick()
