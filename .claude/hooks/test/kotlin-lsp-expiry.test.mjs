@@ -32,7 +32,7 @@ function launch(source, input = Buffer.alloc(0), { marked = false } = {}) {
     timeout: 15000,
     windowsHide: true,
   });
-  assert.notEqual(r.error?.code, 'ETIMEDOUT');
+  assert.ifError(r.error); // a timeout or an overfull buffer, before stdout and stderr are trusted
   return { dir, status: r.status, stdout: r.stdout, stderr: r.stderr.toString('utf8') };
 }
 
@@ -150,9 +150,17 @@ more();\n`,
     child.stdin.end();
     let out = '';
     child.stdout.on('data', (c) => (out += c));
-    const timer = setTimeout(() => child.kill(), 15000);
+    let spawnError = null;
+    child.on('error', (e) => (spawnError = e));
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, 15000);
     const [code] = await once(child, 'close');
     clearTimeout(timer);
+    assert.ifError(spawnError);
+    assert.ok(!timedOut, 'launcher timed out');
     assert.equal(out, 'done');
     assert.equal(code, 0);
   });
