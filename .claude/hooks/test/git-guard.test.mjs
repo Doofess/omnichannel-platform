@@ -440,3 +440,19 @@ describe('git-guard: --git-dir, --work-tree and GIT_DIR/GIT_WORK_TREE point git 
     it(`allows: ${cmd.toString().replace(/^\(\) => /, '')} (${opts.role ?? 'every session'})`, () => allowedEverywhere(cmd(), { ...opts, cwd: opts.role ? wt : outside }));
   }
 });
+
+describe('git-guard, every session: worktree remove --force, checkout-index -f and read-tree -u --reset discard (PR #240 review, finding 4)', PARALLEL, () => {
+  // The checkout a forced removal deletes is its path operand, not the folder git runs in, so it is refused anywhere.
+  it("refuses a subagent's forced removal of the main checkout's worktree from its own worktree", () =>
+    refusedEverywhere(`git worktree remove --force "${mainWt}"`, { cwd: wt, agent: true }, /worktree remove/));
+  for (const cmd of ['git worktree remove -f ../x', 'git worktree remove -ff ../x', 'git worktree remove --force --force ../x', 'git worktree remove ../x --force']) {
+    it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, {}, /worktree remove/));
+  }
+  for (const cmd of ['git checkout-index -a -f', 'git checkout-index --force --all', 'git checkout-index -fa', 'git read-tree -u --reset HEAD', 'git read-tree --reset -u HEAD']) {
+    it(`refuses in the lead's checkout: ${cmd}`, () => refusedEverywhere(cmd, {}, /lead's checkout/));
+  }
+  for (const cmd of ['git worktree remove ../x', 'git worktree list', 'git worktree prune', 'git checkout-index -a', 'git read-tree --reset HEAD', 'git read-tree -m -u HEAD']) {
+    it(`allows: ${cmd}`, () => allowedEverywhere(cmd, {}));
+  }
+  it("allows a subagent's forced checkout-index in its own worktree", () => allowedEverywhere('git checkout-index -a -f', { cwd: wt, agent: true }));
+});

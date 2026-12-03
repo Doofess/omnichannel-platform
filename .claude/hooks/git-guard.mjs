@@ -139,6 +139,12 @@ function discards(call) {
       return hasFlag(args, 'f', '--force', '--discard-changes') ? 'git switch --discard-changes or --force' : null;
     case 'rm':
       return hasFlag(args, 'f', '--force') ? 'git rm --force' : null;
+    case 'checkout-index':
+      // Also: without --force it keeps a file that already exists, so only the forced form overwrites changes.
+      return hasFlag(args, 'f', '--force') ? 'git checkout-index --force (without it, existing files are kept)' : null;
+    case 'read-tree':
+      // Also: -u --reset overwrites the work tree, where --reset alone only rewrites the index and -m -u stops on changes.
+      return args.includes('--reset') && hasFlag(args, 'u') ? 'git read-tree -u --reset (`git read-tree --reset` without -u touches only the index)' : null;
     default:
       return null;
   }
@@ -164,8 +170,18 @@ function protectedCheckouts(input) {
   return keys;
 }
 
+// Guard reason (PR #240 review): a forced removal deletes the named worktree with its uncommitted work, and the checkout
+// at risk is the path operand, not the folder git runs in, so it is refused wherever it runs.
+function forcedWorktreeRemove(call) {
+  if (call.sub !== 'worktree' || operands(call.args)[0] !== 'remove' || !hasFlag(call.args, 'f', '--force')) return null;
+  return (
+    'git worktree remove --force, which deletes the worktree with its uncommitted work; run `git worktree remove <path>` ' +
+    'without it (git then refuses a worktree with changes: commit them there or report it)'
+  );
+}
+
 function everySession(call, ctx) {
-  const problem = forcePush(call) ?? globalConfig(call);
+  const problem = forcePush(call) ?? globalConfig(call) ?? forcedWorktreeRemove(call);
   if (problem) return problem;
   if (!DISCARD_VERBS.has(call.sub)) return null;
   // Guard reason (PR #240 review): the checks below judge the folder git runs in; these options and variables move git
@@ -183,7 +199,7 @@ function everySession(call, ctx) {
   }
   return null;
 }
-const DISCARD_VERBS = new Set(['checkout', 'restore', 'reset', 'clean', 'stash', 'switch', 'rm']);
+const DISCARD_VERBS = new Set(['checkout', 'restore', 'reset', 'clean', 'stash', 'switch', 'rm', 'checkout-index', 'read-tree']);
 
 // ---------- the roles ----------
 
