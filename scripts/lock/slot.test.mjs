@@ -10,7 +10,7 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { readOwner, recover, tryCreate } from './slot.mjs';
+import { acquire, readOwner, recover, tryCreate } from './slot.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SLOT = path.join(HERE, 'slot.mjs');
@@ -183,6 +183,72 @@ test("a dead recoverer's guard is recovered too, and the slot with it", () => {
   assert.match(r.stderr, /recovered/i);
   assert.ok(fs.existsSync(path.join(dir, 'a.end')));
   assert.deepEqual(fs.readdirSync(locks), [], 'left a lock or guard file behind');
+});
+
+// Review of #240 round 2, finding 4: on Windows, creating a lock or guard file that another process is reading, or
+// that is delete-pending, fails with EPERM, EBUSY or EACCES. Such a failure is waited out, never thrown at once and
+// never retried in a tight loop; a folder that stays unwritable gives up with its error. The file system is stubbed.
+function failCreates(t, codes, which = () => true) {
+  const real = fs.writeFileSync;
+  const failed = [];
+  t.mock.method(fs, 'writeFileSync', (file, ...rest) => {
+    if (failed.length < codes.length && which(String(file))) {
+      const code = codes[failed.length];
+      failed.push(code);
+      throw Object.assign(new Error(`${code}: stubbed, open '${file}'`), { code });
+    }
+    return real(file, ...rest);
+  });
+  return failed;
+}
+
+function lockDirFor(t) {
+  const locks = path.join(tmp(), 'locks');
+  const before = process.env.OMNI_LOCK_DIR;
+  process.env.OMNI_LOCK_DIR = locks;
+  t.after(() => (before === undefined ? delete process.env.OMNI_LOCK_DIR : (process.env.OMNI_LOCK_DIR = before)));
+  return locks;
+}
+
+test('a transient error creating the lock file is waited out', async (t) => {
+  const locks = lockDirFor(t);
+  const failed = failCreates(t, ['EPERM', 'EBUSY', 'EACCES']);
+  const began = Date.now();
+  const lock = await acquire('supabase', 'test');
+  assert.deepEqual(failed, ['EPERM', 'EBUSY', 'EACCES']);
+  assert.equal(readOwner(lock.file)?.token, lock.token);
+  assert.equal(path.dirname(lock.file), locks);
+  assert.ok(Date.now() - began >= 500, 'retried without waiting');
+});
+
+test('a lock folder that stays unwritable gives up with its error, without spinning', async (t) => {
+  const locks = lockDirFor(t);
+  const failed = failCreates(t, Array(10_000).fill('EPERM'));
+  const began = Date.now();
+  await assert.rejects(acquire('supabase', 'test', { giveUpMs: 1000 }), (e) => {
+    assert.match(e.message, /EPERM/);
+    assert.ok(e.message.includes(locks), e.message);
+    return true;
+  });
+  assert.ok(Date.now() - began >= 1000, 'gave up before its bound');
+  assert.ok(failed.length <= 10, `tried ${failed.length} times in about a second`);
+});
+
+test("a guard file that can't be created for a dead holder is waited out, then gives up", async (t) => {
+  const locks = lockDirFor(t);
+  fs.mkdirSync(locks);
+  const file = path.join(locks, 'supabase.lock');
+  fs.writeFileSync(file, JSON.stringify(holder(deadPid())));
+  const guard = (f) => f.includes('.recover-');
+  const twice = failCreates(t, ['EBUSY', 'EPERM'], guard);
+  const lock = await acquire('supabase', 'test');
+  assert.deepEqual(twice, ['EBUSY', 'EPERM']);
+  assert.equal(readOwner(file)?.token, lock.token, 'did not recover the dead holder');
+  fs.writeFileSync(file, JSON.stringify(holder(deadPid())));
+  t.mock.restoreAll();
+  const always = failCreates(t, Array(10_000).fill('EPERM'), guard);
+  await assert.rejects(acquire('supabase', 'test', { giveUpMs: 1000 }), /EPERM/);
+  assert.ok(always.length <= 10, `tried the guard ${always.length} times in about a second`);
 });
 
 const running = (pid) => {
