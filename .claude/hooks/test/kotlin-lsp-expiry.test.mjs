@@ -1,0 +1,80 @@
+// The Kotlin launcher's expiry marker (#276): runServer passes the server's stdio through and leaves a marker in the
+// install folder when the server reports that its build has expired. Fake servers are Node scripts.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { HOOKS, cleanup, tmpDir, write } from './_helpers.mjs';
+
+after(cleanup);
+
+const moduleUrl = pathToFileURL(path.resolve(HOOKS, '..', 'skills', 'kotlin-lsp', 'kotlin-lsp.mjs')).href;
+const { expiryMarker } = await import(moduleUrl);
+
+/** Runs runServer (as launch.mjs does) on the fake server `source`, with `input` on stdin; returns raw stdout bytes. */
+function launch(source, input = Buffer.alloc(0)) {
+  const dir = tmpDir('klsp-expiry-');
+  const server = write(dir, 'fake-server.mjs', source);
+  const driver = `import { runServer } from ${JSON.stringify(moduleUrl)};
+runServer(${JSON.stringify(process.execPath)}, [${JSON.stringify(server)}, '--stdio'], ${JSON.stringify(dir)});`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', driver], {
+    input,
+    timeout: 15000,
+    windowsHide: true,
+  });
+  assert.notEqual(r.error?.code, 'ETIMEDOUT');
+  return { dir, status: r.status, stdout: r.stdout, stderr: r.stderr.toString('utf8') };
+}
+
+describe('runServer: expiry marker', () => {
+  it('leaves the marker when the server prints that its build has expired and exits 7', () => {
+    const r = launch(`process.stderr.write('This build of kotlin-server has expired. Please update.\\n'); process.exit(7);\n`);
+    assert.equal(r.status, 7);
+    assert.match(r.stderr, /This build of kotlin-server has expired/);
+    assert.ok(fs.existsSync(expiryMarker(r.dir)), 'marker missing');
+  });
+
+  it('leaves the marker on exit 7 alone', () => {
+    const r = launch(`process.exit(7);\n`);
+    assert.equal(r.status, 7);
+    assert.ok(fs.existsSync(expiryMarker(r.dir)), 'marker missing');
+  });
+
+  it('leaves the marker when the expiry text arrives split across writes, whatever the exit code', () => {
+    const r = launch(`process.stderr.write('build has ex'); setTimeout(() => { process.stderr.write('pired\\n'); process.exit(1); }, 100);\n`);
+    assert.equal(r.status, 1);
+    assert.ok(fs.existsSync(expiryMarker(r.dir)), 'marker missing');
+  });
+
+  it('leaves no marker for another failure', () => {
+    const r = launch(`process.stderr.write('could not open the workspace\\n'); process.exit(3);\n`);
+    assert.equal(r.status, 3);
+    assert.match(r.stderr, /could not open the workspace/);
+    assert.ok(!fs.existsSync(expiryMarker(r.dir)), 'unexpected marker');
+  });
+});
+
+describe('runServer: stdio pass-through', () => {
+  it('passes stdin to the server and its stdout back byte for byte, its stderr through, and leaves no marker', () => {
+    // An LSP frame, then CRLFs, a NUL and bytes that are not valid UTF-8.
+    const body = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"x":"שלום"}}';
+    const frame = Buffer.concat([
+      Buffer.from(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`),
+      Buffer.from([0x00, 0x0d, 0x0a, 0xff, 0xfe, 0x80, 0x0a]),
+    ]);
+    const input = Buffer.concat(Array.from({ length: 200 }, () => frame));
+    const r = launch(
+      `const parts = []; process.stdin.on('data', (c) => parts.push(c)); process.stdin.on('end', () => {
+  process.stderr.write('server log line\\n');
+  process.stdout.write(Buffer.concat(parts), () => process.exit(0));
+});\n`,
+      input,
+    );
+    assert.equal(r.status, 0);
+    assert.ok(Buffer.compare(r.stdout, input) === 0, `stdout differs: ${r.stdout.length} bytes, sent ${input.length}`);
+    assert.match(r.stderr, /server log line/);
+    assert.ok(!fs.existsSync(expiryMarker(r.dir)), 'unexpected marker');
+  });
+});

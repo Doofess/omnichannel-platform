@@ -1,7 +1,7 @@
-// Starts the repo-pinned Kotlin language server, passing our arguments (--stdio) through. Never waits when it is missing.
-import { spawn } from 'node:child_process';
+// Starts the repo-pinned Kotlin language server, passing our arguments (--stdio) through. Never waits when it is missing,
+// and marks the install expired when the server says so (runServer).
 import fs from 'node:fs';
-import { installDir, serverCommand, KOTLIN_LSP_VERSION } from './kotlin-lsp.mjs';
+import { installDir, runServer, serverCommand, KOTLIN_LSP_VERSION } from './kotlin-lsp.mjs';
 
 const dir = installDir();
 const { command, args } = serverCommand(dir);
@@ -13,9 +13,4 @@ if (!process.env.LOCALAPPDATA || !fs.existsSync(command)) {
   process.exit(1);
 }
 
-const child = spawn(command, [...args, ...process.argv.slice(2)], { stdio: 'inherit', windowsHide: true });
-child.on('error', (e) => {
-  process.stderr.write(`kotlin-lsp failed to start: ${e.message}\n`);
-  process.exit(1);
-});
-child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+runServer(command, [...args, ...process.argv.slice(2)], dir);

@@ -1,4 +1,5 @@
 // Shared by launch.mjs and install.mjs: where the pinned Kotlin language server lives and how to start it.
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -38,4 +39,60 @@ export function moveIntoPlace(stage, target) {
 /** The command line of claude-setup's old kotlin-lsp.cmd shim: `"<dir>\bin\intellij-server.exe" %*`. */
 export function serverCommand(dir) {
   return { command: path.join(dir, 'bin', 'intellij-server.exe'), args: [] };
+}
+
+/**
+ * The file runServer leaves in an install folder whose build reported that it has expired. session-start warns while
+ * it is there; a bumped pin installs a new folder, which has none.
+ */
+export function expiryMarker(dir) {
+  return path.join(dir, 'omni-expired.txt');
+}
+
+// An expired build prints "This build of kotlin-server has expired." on stderr and exits 7 (271.2085.0, 2026-12-03).
+const EXPIRED_TEXT = /has expired/i;
+const EXPIRED_EXIT = 7;
+
+/**
+ * Runs the server with stdin and stdout inherited, so the LSP stream never passes through this process. Its stderr is
+ * copied through unchanged and watched for the expiry text; on expiry, the marker goes into `dir`. Exits with the
+ * server's code.
+ */
+export function runServer(command, args, dir) {
+  const child = spawn(command, args, { stdio: ['inherit', 'inherit', 'pipe'], windowsHide: true });
+  let expired = false;
+  let tail = '';
+  child.stderr.on('data', (chunk) => {
+    process.stderr.write(chunk);
+    // The text may arrive split across chunks, so the end of the previous one is kept.
+    const text = tail + chunk.toString('latin1');
+    if (EXPIRED_TEXT.test(text)) expired = true;
+    tail = text.slice(-32);
+  });
+  child.on('error', (e) => {
+    process.stderr.write(`kotlin-lsp failed to start: ${e.message}\n`);
+    process.exit(1);
+  });
+  let code = null;
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (expired) {
+      try {
+        fs.writeFileSync(expiryMarker(dir), `This build reported on ${new Date().toISOString()} that it has expired.\n`);
+      } catch {
+        // Best effort: an unwritable install folder only loses the SessionStart warning, never the server's exit code.
+      }
+    }
+    process.exitCode = code;
+    child.stderr.destroy();
+  };
+  child.on('exit', (exitCode, signal) => {
+    code = exitCode ?? (signal ? 1 : 0);
+    if (exitCode === EXPIRED_EXIT) expired = true;
+    // 'close' waits for stderr to drain; a grandchild still holding the pipe must not keep the launcher alive.
+    setTimeout(finish, 2000).unref();
+  });
+  child.on('close', finish);
 }
