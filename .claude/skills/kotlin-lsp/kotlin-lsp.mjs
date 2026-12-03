@@ -43,7 +43,7 @@ export function serverCommand(dir) {
 
 /**
  * The file runServer leaves in an install folder whose build reported that it has expired. session-start warns while
- * it is there; a bumped pin installs a new folder, which has none.
+ * it is there; a bumped pin installs a new folder, which has none, and a clean run (exit 0) removes it.
  */
 export function expiryMarker(dir) {
   return path.join(dir, 'omni-expired.txt');
@@ -84,6 +84,13 @@ export function runServer(command, args, dir) {
         fs.writeFileSync(expiryMarker(dir), `This build reported on ${new Date().toISOString()} that it has expired.\n`);
       } catch {
         // Best effort: an unwritable install folder only loses the SessionStart warning, never the server's exit code.
+      }
+    } else if (code === 0) {
+      // A clean run proves the build works, so an earlier marker (a false alarm) goes; a failed run proves nothing.
+      try {
+        fs.rmSync(expiryMarker(dir), { force: true });
+      } catch {
+        // Best effort, as above.
       }
     }
     process.exitCode = code;

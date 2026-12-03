@@ -13,10 +13,14 @@ after(cleanup);
 const moduleUrl = pathToFileURL(path.resolve(HOOKS, '..', 'skills', 'kotlin-lsp', 'kotlin-lsp.mjs')).href;
 const { expiryMarker } = await import(moduleUrl);
 
-/** Runs runServer (as launch.mjs does) on the fake server `source`, with `input` on stdin; returns raw stdout bytes. */
-function launch(source, input = Buffer.alloc(0)) {
+/**
+ * Runs runServer (as launch.mjs does) on the fake server `source`, with `input` on stdin; returns raw stdout bytes.
+ * `marked` puts a marker in the install folder first, as an earlier expired run would have.
+ */
+function launch(source, input = Buffer.alloc(0), { marked = false } = {}) {
   const dir = tmpDir('klsp-expiry-');
   const server = write(dir, 'fake-server.mjs', source);
+  if (marked) fs.writeFileSync(expiryMarker(dir), 'expired\n');
   const driver = `import { runServer } from ${JSON.stringify(moduleUrl)};
 runServer(${JSON.stringify(process.execPath)}, [${JSON.stringify(server)}, '--stdio'], ${JSON.stringify(dir)});`;
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', driver], {
@@ -55,6 +59,18 @@ describe('runServer: expiry marker', () => {
     assert.equal(r.status, 0);
     assert.match(r.stderr, /the session token has expired/);
     assert.ok(!fs.existsSync(expiryMarker(r.dir)), 'unexpected marker');
+  });
+
+  it('clears an earlier marker when the server runs and exits 0 without the phrase', () => {
+    const r = launch(`process.stderr.write('server log line\\n'); process.exit(0);\n`, undefined, { marked: true });
+    assert.equal(r.status, 0);
+    assert.ok(!fs.existsSync(expiryMarker(r.dir)), 'stale marker kept');
+  });
+
+  it('keeps an earlier marker when the server fails without the phrase', () => {
+    const r = launch(`process.exit(3);\n`, undefined, { marked: true });
+    assert.equal(r.status, 3);
+    assert.ok(fs.existsSync(expiryMarker(r.dir)), 'marker removed');
   });
 
   it('leaves no marker for another failure', () => {
