@@ -68,19 +68,14 @@ export function runServer(command, args, dir) {
   // server's log is then dropped, and its stderr is still read, so the server never blocks on a full pipe.
   process.stderr.on('error', () => {
     stderrOpen = false;
-    child.stderr.resume();
   });
   child.stderr.on('data', (chunk) => {
     // The text may arrive split across chunks, so the end of the previous one is kept.
     const text = tail + chunk.toString('latin1');
     if (EXPIRED_TEXT.test(text)) expired = true;
     tail = text.slice(-64); // longer than the phrase, so a split one is still seen whole
-    if (!stderrOpen || process.stderr.destroyed) return;
-    // Backpressure: hold the server's stderr until the parent has taken what is queued.
-    if (!process.stderr.write(chunk)) {
-      child.stderr.pause();
-      process.stderr.once('drain', () => child.stderr.resume());
-    }
+    // No backpressure pause: a paused stream could wedge the server or be cut off before the phrase is read.
+    if (stderrOpen && !process.stderr.destroyed) process.stderr.write(chunk);
   });
   child.on('error', (e) => {
     process.stderr.write(`kotlin-lsp failed to start: ${e.message}\n`);
