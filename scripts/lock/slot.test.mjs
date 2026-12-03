@@ -41,6 +41,8 @@ setTimeout(() => { fs.writeFileSync(out + '.end', String(Date.now())); process.e
 
 // The command string the helper hands to the shell; JSON quoting keeps paths with spaces whole in cmd and sh.
 const cmd = (script, out, ms = 0, code = 0) => `node ${JSON.stringify(script)} ${JSON.stringify(out)} ${ms} ${code}`;
+// One sh word, single-quoted, for text with quotes in it.
+const shWord = (s) => `'${s.replaceAll("'", `'\\''`)}'`;
 
 function env(lockDir, extra = {}) {
   const e = { ...process.env, OMNI_LOCK_DIR: lockDir, ...extra };
@@ -181,6 +183,39 @@ test("a dead recoverer's guard is recovered too, and the slot with it", () => {
   assert.match(r.stderr, /recovered/i);
   assert.ok(fs.existsSync(path.join(dir, 'a.end')));
   assert.deepEqual(fs.readdirSync(locks), [], 'left a lock or guard file behind');
+});
+
+const running = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+};
+
+// Review of #240 round 2, finding 1: a stop sent to the helper alone (`timeout`, `kill <pid>`, pnpm forwarding one)
+// stops the command and frees the slot. The command is compound, so the shell can't exec into it: the real process
+// is the shell's child, and it is the one that must stop.
+test('a stop sent to the helper alone stops the whole command and frees the slot', {
+  skip: process.platform === 'win32' && 'a Windows stop is TerminateProcess, which runs no signal handler',
+}, async () => {
+  const dir = tmp();
+  const locks = path.join(dir, 'locks');
+  const pidFile = path.join(dir, 'pid');
+  const work = `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1e5)`;
+  const helper = start(locks, 'supabase', `node -e ${shWord(work)}; echo done`);
+  let pid;
+  try {
+    await waitFor(() => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8') !== '');
+    pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    helper.kill('SIGTERM');
+    await waitFor(() => helper.exitCode !== null || helper.signalCode !== null, 5000).catch(() => assert.fail('the helper kept running'));
+    await waitFor(() => !running(pid), 5000).catch(() => assert.fail(`the command (pid ${pid}) kept running`));
+    assert.deepEqual(fs.readdirSync(locks), [], 'the slot is still held');
+  } finally {
+    for (const p of [pid, helper.pid]) if (p && running(p)) process.kill(p, 'SIGKILL');
+  }
 });
 
 test('a command already inside the slot runs the slot again without waiting for itself', () => {

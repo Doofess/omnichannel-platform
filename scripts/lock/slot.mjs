@@ -192,12 +192,24 @@ async function main() {
   const held = (process.env.OMNI_LOCK_HELD || '').split(',').filter(Boolean);
   const lock = held.includes(slot) ? null : await acquire(slot, rest.join(' ')); // the words as typed, for "held by"
   if (lock) process.on('exit', () => release(lock));
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-    process.on(sig, () => {}); // the child gets the signal too; this process exits, and releases, when the child does
-  }
   const env = { ...process.env, OMNI_LOCK_HELD: [...new Set([...held, slot])].join(',') };
   // The command is the caller's own command line (package scripts, the gate), run by the shell like a package script.
-  const child = spawn(command, { stdio: 'inherit', shell: true, env });
+  // On POSIX the command leads its own process group, so a stop reaches the shell's children as well as the shell:
+  // signalling the shell alone left a compound command's real process running (review of #240, round 2, finding 1).
+  const posix = process.platform !== 'win32';
+  const child = spawn(command, { stdio: 'inherit', shell: true, env, detached: posix });
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    // A stop sent to this process goes on to the command's group; this process exits, and releases, when the command
+    // does. Its group no longer has the terminal, so a terminal's Ctrl+C reaches the command only through this.
+    // POSIX only: Windows stops a process with TerminateProcess, which runs no handler, and Ctrl+C reaches every
+    // process on the console, so there is nothing to forward (child.kill there would cut cmd.exe off from its command).
+    process.on(sig, () => {
+      if (!posix || !child.pid) return;
+      try {
+        process.kill(-child.pid, sig);
+      } catch {} // the group has already gone: 'close' exits
+    });
+  }
   child.on('error', (e) => {
     console.error(`lock: could not start ${command}: ${e.message}`);
     process.exit(1);
