@@ -15,6 +15,12 @@ const POLL_MS = 250;
 const REPEAT_MS = 30_000;
 // A lock file still empty or unreadable this long after it was last written belongs to a holder that died writing it.
 const EMPTY_GRACE_MS = 5_000;
+// What Windows gives for a create beside a process reading the file, or for a delete-pending file: it passes, so a
+// caller waits and tries again (tryCreate still throws them; acquire waits them out).
+const TRANSIENT = new Set(['EPERM', 'EBUSY', 'EACCES']);
+// How long such errors may go on before a caller gives up with the error. A reader's or a delete-pending handle goes
+// in milliseconds and a virus scanner's in seconds; past 30 s (REPEAT_MS, one "waiting" note) the folder is broken.
+const GIVE_UP_MS = 30_000;
 
 function lockDir() {
   if (process.env.OMNI_LOCK_DIR) return process.env.OMNI_LOCK_DIR;
@@ -108,26 +114,43 @@ const describe = (o) =>
       ? 'a holder that is starting'
       : `pid ${o.pid} (${o.command}) in ${o.cwd}, since ${o.since}`;
 
-async function acquire(slot, command) {
+export async function acquire(slot, command, { giveUpMs = GIVE_UP_MS } = {}) {
   const dir = lockDir();
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${slot}.lock`);
   const me = { pid: process.pid, token: randomUUID(), command, cwd: process.cwd(), since: new Date().toISOString() };
   let said = 0;
+  let failing = 0; // when the current run of transient errors on the lock or guard file began
   for (;;) {
-    if (tryCreate(file, me)) {
-      if (said) console.error(`lock: got slot '${slot}'`);
-      return { file, token: me.token };
-    }
-    const owner = readOwner(file);
-    if (!owner) continue;
-    if (isDead(owner)) {
-      if (recover(file, owner)) {
+    let owner;
+    let dead;
+    try {
+      if (tryCreate(file, me)) {
+        if (said) console.error(`lock: got slot '${slot}'`);
+        return { file, token: me.token };
+      }
+      owner = readOwner(file);
+      dead = owner && isDead(owner);
+      if (dead && recover(file, owner)) {
         console.error(`lock: slot '${slot}' was held by ${describe(owner)}, which is gone; recovered it`);
+        failing = 0;
         continue;
       }
-      // Another waiter is recovering it: poll, so this loop never spins while that waiter holds the guard.
-    } else if (!said || Date.now() - said >= REPEAT_MS) {
+      failing = 0;
+    } catch (e) {
+      // Review of #240 round 2, finding 4: a Windows sharing violation or delete-pending file is waited out, with a
+      // sleep, so it never spins; one that never clears gives up, so an unwritable lock folder never hangs silently.
+      if (!TRANSIENT.has(e.code)) throw e;
+      failing ||= Date.now();
+      if (Date.now() - failing >= giveUpMs) {
+        throw new Error(`the lock files in ${dir} still could not be written after ${giveUpMs / 1000} s: ${e.message}`);
+      }
+      await new Promise((r) => setTimeout(r, POLL_MS));
+      continue;
+    }
+    if (!owner) continue; // the holder released between the create and the read: a transient error never gets here
+    // A dead holder that another waiter is recovering is polled, so this loop never spins while that waiter holds the guard.
+    if (!dead && (!said || Date.now() - said >= REPEAT_MS)) {
       // SIM 0008: a waiting caller says what it waits for, so a background run reads as waiting, not hanging.
       console.error(`lock: waiting for slot '${slot}' (${lockDir()}), held by ${describe(owner)}`);
       said = Date.now();
@@ -190,14 +213,34 @@ async function main() {
   }
   // Reentrant: a command already running inside this slot (the gate re-running itself through the helper) goes straight on.
   const held = (process.env.OMNI_LOCK_HELD || '').split(',').filter(Boolean);
-  const lock = held.includes(slot) ? null : await acquire(slot, rest.join(' ')); // the words as typed, for "held by"
-  if (lock) process.on('exit', () => release(lock));
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-    process.on(sig, () => {}); // the child gets the signal too; this process exits, and releases, when the child does
+  let lock = null;
+  if (!held.includes(slot)) {
+    try {
+      lock = await acquire(slot, rest.join(' ')); // the words as typed, for "held by"
+    } catch (e) {
+      console.error(`lock: ${e.message}`); // nothing is held yet, so there is nothing to release
+      process.exit(1);
+    }
   }
+  if (lock) process.on('exit', () => release(lock));
   const env = { ...process.env, OMNI_LOCK_HELD: [...new Set([...held, slot])].join(',') };
   // The command is the caller's own command line (package scripts, the gate), run by the shell like a package script.
-  const child = spawn(command, { stdio: 'inherit', shell: true, env });
+  // On POSIX the command leads its own process group, so a stop reaches the shell's children as well as the shell:
+  // signalling the shell alone left a compound command's real process running (review of #240, round 2, finding 1).
+  const posix = process.platform !== 'win32';
+  const child = spawn(command, { stdio: 'inherit', shell: true, env, detached: posix });
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    // A stop sent to this process goes on to the command's group; this process exits, and releases, when the command
+    // does. Its group no longer has the terminal, so a terminal's Ctrl+C reaches the command only through this.
+    // POSIX only: Windows stops a process with TerminateProcess, which runs no handler, and Ctrl+C reaches every
+    // process on the console, so there is nothing to forward (child.kill there would cut cmd.exe off from its command).
+    process.on(sig, () => {
+      if (!posix || !child.pid) return;
+      try {
+        process.kill(-child.pid, sig);
+      } catch {} // the group has already gone: 'close' exits
+    });
+  }
   child.on('error', (e) => {
     console.error(`lock: could not start ${command}: ${e.message}`);
     process.exit(1);
