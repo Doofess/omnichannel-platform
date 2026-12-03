@@ -246,7 +246,8 @@ class SideMenuTest {
         fake.on("GET", "/branches/b1/availability", Answer.ok(StaffFixtures.availabilityJson(emptyList(), emptyList())))
         fake.on("GET", "/branches/b1/calendar", MemberFixtures.page(emptyList()))
         rule.onNodeWithTag("tab-appointments").performClick()
-        rule.waitUntil(5_000) { exists("calendar-view-menu") }
+        // The top bar takes another layout once the providers load, which builds the view menu anew: press it after that.
+        rule.waitUntil(5_000) { exists("calendar-view-menu") && exists("calendar-people") }
         rule.onNodeWithTag("calendar-view-menu").performClick()
         rule.onNodeWithTag("calendar-view-month").performClick()
         rule.waitUntil(5_000) { exists("month-grid") }
