@@ -128,6 +128,7 @@ describe("git-guard, every session: no discards in the lead's checkout", PARALLE
     'git stash drop',
     'git switch --discard-changes other',
     'git rm -f a.txt',
+    'git rm -rf docs',
     'cd docs && git checkout -- .',
   ]) {
     it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, {}, /lead's checkout/));
@@ -143,6 +144,9 @@ describe("git-guard, every session: no discards in the lead's checkout", PARALLE
     'git checkout -b fresh',
     'git merge --abort',
     'git rm --cached a.txt',
+    // PR #240 round-2 finding 7: with --cached, rm touches only the index, forced or not.
+    'git rm --cached -f a.txt',
+    'git rm -f --cached a.txt',
   ]) {
     it(`allows: ${cmd}`, () => allowedEverywhere(cmd, {}));
   }

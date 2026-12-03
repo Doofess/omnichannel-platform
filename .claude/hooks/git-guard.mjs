@@ -138,7 +138,9 @@ function discards(call) {
     case 'switch':
       return hasFlag(args, 'f', '--force', '--discard-changes') ? 'git switch --discard-changes or --force' : null;
     case 'rm':
-      return hasFlag(args, 'f', '--force') ? 'git rm --force' : null;
+      // Also: with --cached, rm touches only the index and the working tree keeps the file, so only that form passes forced.
+      if (hasFlag(args, null, '--cached')) return null;
+      return hasFlag(args, 'f', '--force') ? 'git rm --force (`git rm --cached` passes)' : null;
     case 'checkout-index':
       // Also: without --force it keeps a file that already exists, so only the forced form overwrites changes.
       return hasFlag(args, 'f', '--force') ? 'git checkout-index --force (without it, existing files are kept)' : null;
