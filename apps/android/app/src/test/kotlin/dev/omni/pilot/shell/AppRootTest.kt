@@ -34,6 +34,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.openMenuTab
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.english
 import dev.omni.pilot.testing.hebrew
@@ -72,12 +73,19 @@ class AppRootTest {
         initial: SessionStatus,
         now: Long = 0L,
         tickets: DeskTicketStore = testDeskTickets(),
-        /** `me` to answer from the gate's first read on (the gate reads at once), and the branch last used on this phone. */
+        /**
+         * `me` to answer from the gate's first read on, and the branch last used on this phone. The gate reads `/me` as soon as
+         * this builds it, on another thread, and an unprogrammed route answers 404: a test that programs `/me` after this
+         * returns races that read and, when it loses (a busy 2-core runner), never gets past the gate. Whatever the first
+         * read needs is given here ([me], or [program] for several answers), never set after.
+         */
         me: String? = null,
         last: String? = null,
+        program: (FakeApi) -> Unit = {},
     ): AppServices {
         val e = TestEnv(initial).also { env = it }
         if (me != null) e.fake.on("GET", "/me", Answer.ok(me))
+        program(e.fake)
         if (last != null) e.memory.preload("a1", last)
         val prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file })
         return AppServices(
@@ -96,9 +104,8 @@ class AppRootTest {
 
     @Test fun `a note from before sign-out is gone on the sign-in screen`() {
         Feedback.clear()
-        val s = services(SessionStatus.Authenticated("u1"))
+        val s = services(SessionStatus.Authenticated("u1"), me = meJson(admission = "admitted"))
         val fake = env!!.fake
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
         fake.on("POST", "/auth/signout", Answer.ok("""{"signed_out":true}"""))
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
@@ -133,8 +140,7 @@ class AppRootTest {
     }
 
     @Test fun `with a home route the three tabs show in order with their Hebrew titles`() {
-        val s = services(SessionStatus.Authenticated("u1"))
-        env!!.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
+        val s = services(SessionStatus.Authenticated("u1"), me = meJson(admission = "admitted"))
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
         val keys = listOf(K.TABS_HOME, K.TABS_APPOINTMENTS, K.TABS_ACTIVITY)
@@ -146,8 +152,7 @@ class AppRootTest {
     }
 
     @Test fun `the Appointments tab shows a calendar page with today's day, the other tabs do not`() {
-        val s = services(SessionStatus.Authenticated("u1"))
-        env!!.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
+        val s = services(SessionStatus.Authenticated("u1"), me = meJson(admission = "admitted"))
         rule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
                 dev.omni.pilot.ui.LocalNow provides { Instant.parse("2026-11-17T23:30:00Z") },
@@ -165,9 +170,10 @@ class AppRootTest {
     }
 
     @Test fun `switching the language to English flips the layout direction without recreating`() {
-        val s = services(SessionStatus.Authenticated("u1"))
+        val s = services(SessionStatus.Authenticated("u1")) {
+            it.on("GET", "/me", Answer.ok(meJson(admission = "admitted", language = "he")), Answer.ok(meJson(admission = "admitted", language = "en", version = 4)))
+        }
         val fake = env!!.fake
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", language = "he")), Answer.ok(meJson(admission = "admitted", language = "en", version = 4)))
         fake.on("PATCH", "/me/preferences", Answer.ok("""{"language":"en","version":4,"updated_at":"2026-10-29T10:00:00Z"}"""))
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tabs-root") }
@@ -215,9 +221,8 @@ class AppRootTest {
     }
 
     @Test fun `a notification tap opens its item in the Inbox tab, and an unreadable one shows inbox gone`() {
-        val s = services(SessionStatus.Authenticated("u1"))
+        val s = services(SessionStatus.Authenticated("u1"), me = meJson(admission = "admitted"))
         val fake = env!!.fake
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
         fake.on(
             "GET", "/branches/b1/me/notifications/n1",
             Answer.ok(
@@ -273,9 +278,8 @@ class AppRootTest {
         s.retainedKeys().filter { ":card:" in it && (role == null || ":card:$role:" in it) }
 
     private fun memberTab(memberId: String? = null, memberActive: Boolean? = null): AppServices {
-        val s = services(SessionStatus.Authenticated("u1"))
+        val s = services(SessionStatus.Authenticated("u1"), me = meJson(admission = "admitted", memberId = memberId, memberActive = memberActive))
         val fake = env!!.fake
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = memberId, memberActive = memberActive)))
         fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
         fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
         fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
@@ -339,23 +343,28 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("staff-card") }
     }
 
-    private fun lastCardRole() = env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).last().headers["x-acting-role"]
+    /** The acting role of the newest card read, or null before the first: the card's frame shows before its read is sent. */
+    private fun lastCardRole() = env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).lastOrNull()?.headers?.get("x-acting-role")
 
     @Test fun `a role switch on the Branch tab returns it to its root, releases the old card model and reads the card as the new role`() {
         val s = staffBranchTab()
         rule.openMenuTab("branch")
         openCard()
+        rule.waitUntil(5_000) { lastCardRole() != null }
         assertEquals("trainer", lastCardRole())
         assertEquals(cardModels(s).toString(), 1, cardModels(s, "trainer").size)
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.consultant) }
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
         rule.waitUntil(5_000) { cardModels(s, "trainer").isEmpty() }
         openCard()
+        // The card on show can be the old one until the new role's read lands.
+        rule.waitUntil(5_000) { lastCardRole() == "consultant" }
         assertEquals("consultant", lastCardRole())
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.trainer) }
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
         rule.waitUntil(5_000) { cardModels(s, "consultant").isEmpty() }
         openCard()
+        rule.waitUntil(5_000) { lastCardRole() == "trainer" }
         assertEquals("trainer", lastCardRole())
     }
 
@@ -386,6 +395,8 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
         rule.openMenuTab("branch")
         openCard()
+        // The card's frame shows while the card still loads; its edit button comes with it.
+        rule.waitUntil(5_000) { rule.onAllTags("card-edit") }
         tap("card-edit")
         rule.waitUntil(5_000) { rule.onAllTags("cert-add") }
         tap("cert-add")

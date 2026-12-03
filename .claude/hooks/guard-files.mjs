@@ -34,7 +34,7 @@ runPre((input) => {
 
   if (tool !== 'Read') {
     const m = migrationStatus(abs);
-    if (m.isMigration && m.applied) return appliedMigrationReason(m.rel, m.ref);
+    if (m.isMigration && m.applied) return appliedMigrationReason(m.rel, m.ref, m.unresolved);
     if (m.isMigration && m.applied === null) {
       warn(`neither origin/main nor main exists in ${m.repo}; cannot tell whether ${m.rel} is applied, allowing the edit.`);
     }

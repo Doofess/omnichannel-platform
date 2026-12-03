@@ -261,6 +261,8 @@ class TabStackNavigationTest {
     }
 
     private fun pickInForm(field: String, id: String) {
+        // The form's frame can be up before its fields are (a slow runner shows the screen tag first).
+        rule.waitUntil(5_000) { exists(field) }
         rule.onNodeWithTag(field).performClick()
         rule.waitUntil(5_000) { exists("$field-$id") }
         rule.onNodeWithTag("$field-$id").performClick()
@@ -364,6 +366,19 @@ class TabStackNavigationTest {
         rule.waitForIdle()
     }
 
+    /**
+     * The staff calendar's List view, chosen from the view menu. The top bar takes another layout once the providers load
+     * (search, people and views move to a line of their own), which builds the view menu anew: a press that comes before
+     * that is lost with the old button, so the menu is pressed only once the people button is there.
+     */
+    private fun showCalendarList() {
+        rule.waitUntil(5_000) { exists("staff-calendar") && exists("calendar-people") }
+        rule.onNodeWithTag("calendar-view-menu").performClick()
+        rule.waitUntil(5_000) { exists("calendar-view-list") }
+        rule.onNodeWithTag("calendar-view-list").performClick()
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+    }
+
     @Test fun `system Back while a page is still opening returns to the page that opened it`() {
         staff("manager")
         rule.waitUntil(5_000) { exists("home-members") }
@@ -377,11 +392,7 @@ class TabStackNavigationTest {
     @Test fun `system Back while an appointment opens from the calendar leaves the appointment and keeps the view`() {
         staff("manager")
         tab("appointments")
-        rule.waitUntil(5_000) { exists("staff-calendar") }
-        rule.onNodeWithTag("calendar-view-menu").performClick()
-        rule.waitUntil(5_000) { exists("calendar-view-list") }
-        rule.onNodeWithTag("calendar-view-list").performClick()
-        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        showCalendarList()
         openAndBackAtOnce("appt-row-a1", backs = 1)
         rule.waitUntil(5_000) { exists("staff-calendar") }
         assertTrue("the appointment that was opening is gone", !exists("appointment-detail"))
@@ -391,11 +402,7 @@ class TabStackNavigationTest {
     @Test fun `a second system Back while the calendar comes back from an appointment does nothing`() {
         staff("manager")
         tab("appointments")
-        rule.waitUntil(5_000) { exists("staff-calendar") }
-        rule.onNodeWithTag("calendar-view-menu").performClick()
-        rule.waitUntil(5_000) { exists("calendar-view-list") }
-        rule.onNodeWithTag("calendar-view-list").performClick()
-        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        showCalendarList()
         tap("appt-row-a1")
         rule.waitUntil(5_000) { exists("appointment-detail") }
         rule.waitForIdle()
@@ -475,6 +482,8 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("appointment-detail") }
         assertTrue("opened the detail, not left on Home", !exists("home"))
         rule.onNodeWithTag("tab-home").assertIsSelected()
+        // The detail's frame shows while the appointment still loads; the member link comes with it.
+        rule.waitUntil(5_000) { exists("appt-member-link") }
         tap("appt-member-link")
         rule.waitUntil(5_000) { exists("member-book") }
         tap("member-book")

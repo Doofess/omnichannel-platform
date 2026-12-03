@@ -613,9 +613,9 @@ class TourDetailTest {
         rule.onNodeWithTag("tour-edit-later").performScrollTo().performClick()
         rule.onNodeWithTag("tour-edit-name").performScrollTo().performTextInput("a")
         rule.onNodeWithTag("tour-edit-confirm").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("tour-edit-saved") }
+        // The note and the error are one recomposition apart on a slow runner: wait for both.
+        rule.waitUntil(5_000) { exists("tour-edit-saved") && exists("tour-edit-error") }
         rule.onNodeWithTag("tour-edit-saved").assertTextContains("השעה החדשה נשמרה.", substring = true)
-        assertTrue(exists("tour-edit-error"))
         assertTrue(exists("tour-edit-dialog"))
     }
 

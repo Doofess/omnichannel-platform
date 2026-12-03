@@ -68,26 +68,64 @@ export function absPath(p, base) {
 
 export const toPosix = (p) => p.replaceAll('\\', '/');
 
-export function samePath(a, b) {
-  const x = path.resolve(a);
-  const y = path.resolve(b);
-  return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y;
-}
-
-function nearestExistingDir(p) {
-  let d = path.resolve(p);
+/**
+ * Walk from `start` up to the filesystem root: the first answer `fn(dir)` gives that is not undefined, else undefined.
+ * Stops after 64 folders, so a looping link cannot hang a hook.
+ */
+export function walkUp(start, fn) {
+  let d = path.resolve(start);
   for (let i = 0; i < 64; i += 1) {
-    try {
-      if (fs.statSync(d).isDirectory()) return d;
-    } catch {
-      /* keep walking up */
-    }
+    const found = fn(d);
+    if (found !== undefined) return found;
     const up = path.dirname(d);
-    if (up === d) return null;
+    if (up === d) return undefined;
     d = up;
   }
-  return null;
+  return undefined;
 }
+
+const isDir = (d) => {
+  try {
+    return fs.statSync(d).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+const nearestExistingDir = (p) => walkUp(p, (d) => (isDir(d) ? d : undefined)) ?? null;
+
+/**
+ * `abs` resolved through links: the file itself when it exists (a file link is judged by its target), otherwise its
+ * nearest existing folder resolved through links plus the part below it that does not exist yet.
+ */
+// Guard reason: Windows 8.3 short names (C:/dev/OMNICH~1) and links must not hide a path from a check that compares it with the repo's real path.
+export function realPathOf(abs) {
+  let exists = false;
+  try {
+    fs.lstatSync(abs);
+    exists = true;
+  } catch {
+    /* not there yet: walk up to the nearest existing folder */
+  }
+  if (exists) {
+    try {
+      return fs.realpathSync.native(abs);
+    } catch {
+      return null; // a dangling link: a write through it lands somewhere unknown
+    }
+  }
+  const dir = nearestExistingDir(path.dirname(abs));
+  return dir ? path.join(fs.realpathSync.native(dir), path.relative(dir, abs)) : abs;
+}
+
+/** A path as a comparable key: resolved through links and short names, `/`-separated, case-folded on Windows. */
+export function pathKey(p) {
+  const abs = path.resolve(normalizePath(p));
+  const real = toPosix(realPathOf(abs) ?? abs);
+  return process.platform === 'win32' ? real.toLowerCase() : real;
+}
+
+export const samePath = (a, b) => pathKey(a) === pathKey(b);
 
 // ---------- git ----------
 
@@ -113,6 +151,26 @@ export function topLevel(dir) {
   return out ? path.resolve(out) : null;
 }
 
+/** The branch worktree-create.mjs makes for the worktree named `name`: the branch that worktree starts on. */
+export const worktreeBranch = (name) => `worktree-${name}`;
+
+/**
+ * The main checkout of the repo holding `dir` (the folder whose `.git` every worktree shares), resolved through links,
+ * else null: outside a repo, or a common git dir that is not a `.git` folder (a bare repo).
+ */
+export function mainCheckoutOf(dir) {
+  const d = dir ? nearestExistingDir(normalizePath(dir)) : null;
+  if (!d) return null;
+  const r = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: d });
+  const common = r.ok ? r.stdout.trim() : '';
+  if (!common || path.basename(common).toLowerCase() !== '.git') return null;
+  try {
+    return fs.realpathSync.native(path.dirname(common));
+  } catch {
+    return null;
+  }
+}
+
 // ---------- shell command parsing ----------
 
 const OPS = ['&&', '||', ';', '|', '&', '\n'];
@@ -124,7 +182,9 @@ function stripHeredocs(command) {
 /**
  * Split a Bash/PowerShell command line into segments of words.
  * Quotes group words, heredoc bodies are dropped, backslashes stay literal (Windows paths),
- * and `>`/`>>` targets are collected as redirects.
+ * and `>`/`>>` targets are collected as redirects. An unquoted `(` where a command starts, and its `)`, end a segment
+ * and are kept as `{ group: '(' | ')' }` markers, so `analyze` can scope a subshell's `cd`. `$(...)` and backticks
+ * are crafted spellings, outside what the guards promise to read (agent-wiki SIM 0005).
  */
 export function parseCommand(command) {
   const s = stripHeredocs(String(command ?? ''));
@@ -134,6 +194,7 @@ export function parseCommand(command) {
   let buf = '';
   let have = false;
   let pendingRedirect = null;
+  const parens = []; // each open `(`: 'group' (a subshell) or 'word' (text)
 
   const pushWord = () => {
     if (!have) return;
@@ -173,6 +234,20 @@ export function parseCommand(command) {
       i = j;
     } else if (c === ' ' || c === '\t' || c === '\r') {
       pushWord();
+    } else if (c === '(' || c === ')') {
+      // Guard reason: `(cd <dir> && git ...)` runs git in <dir>, so a subshell's bounds must be seen to judge it there.
+      // Only a `(` where a command starts opens one; elsewhere (PowerShell's `Get-Content (Join-Path a .env)`) it and
+      // its `)` stay in the word, so the reader and its file stay one command for the other guards.
+      const opensGroup = c === '(' && !have && !words.length && !redirects.length && !pendingRedirect;
+      const kind = c === '(' ? (opensGroup ? 'group' : 'word') : parens.pop();
+      if (c === '(') parens.push(kind);
+      if (kind === 'group') {
+        endSegment();
+        segments.push({ words: [], redirects: [], group: c });
+      } else {
+        have = true;
+        buf += c;
+      }
     } else if (c === '>' || (c === '<' && s[i + 1] !== '<')) {
       if (have && /^\d$/.test(buf) && c === '>') {
         buf = '';
@@ -205,18 +280,43 @@ const baseName = (w) => path.basename(String(w).replaceAll('\\', '/')).toLowerCa
 
 const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl']);
 
+// The variables that make git act on a repo or work tree other than the folder it runs in.
+const RELOCATING_VARS = /^(?:GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR)$/i;
+/** The relocating variables among `NAME=value` words. */
+export const relocatingVars = (words) =>
+  words.map((w) => /^([A-Za-z_]\w*)=/.exec(w)?.[1]).filter((n) => n && RELOCATING_VARS.test(n));
+
 /**
  * Analyse each segment: effective directory after leading `cd`s, and for git
- * segments the `-C` directory, subcommand and arguments.
+ * segments the `-C` directory, subcommand and arguments. A `cd` inside `( ... )` lasts until its `)`.
+ * `relocatedBy` (on each segment and its git call) names what points git away from that directory: a `GIT_DIR=`-style
+ * prefix, one set by an earlier `export`, `set` or `$env:` in the command, or git's `--git-dir`, `--work-tree` or
+ * `-c core.worktree`.
  */
 export function analyze(command, cwd) {
   let dir = normalizePath(cwd ?? process.cwd());
   const out = [];
+  const outer = []; // the folder each open `(` returns to
+  const exported = []; // relocating variables an earlier segment set; they last to the command's end (fail closed)
   for (const seg of parseCommand(command)) {
+    if (seg.group === '(') {
+      outer.push(dir);
+      continue;
+    }
+    if (seg.group === ')') {
+      if (outer.length) dir = outer.pop();
+      continue;
+    }
     let words = seg.words.slice();
-    while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words.shift();
+    const prefix = [];
+    while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) prefix.push(words.shift());
     const name = words.length ? baseName(words[0]) : '';
-    const info = { ...seg, words, name, dir, git: null };
+    const relocatedBy = [...new Set([...exported, ...relocatingVars(prefix)])];
+    const info = { ...seg, words, name, dir, git: null, relocatedBy };
+    // Bash `export GIT_DIR=x`, cmd `set GIT_DIR=x`, PowerShell `$env:GIT_DIR = x`: later git in this command uses it.
+    const psVar = /^\$env:([A-Za-z_]\w*)(?:=|$)/i.exec(words[0] ?? '')?.[1];
+    if (psVar && RELOCATING_VARS.test(psVar)) exported.push(psVar);
+    if (name === 'export' || name === 'set') exported.push(...relocatingVars(words.slice(1)));
     if (CD_COMMANDS.has(name)) {
       const args = words.slice(1);
       let t = null;
@@ -234,9 +334,13 @@ export function analyze(command, cwd) {
       info.dir = dir;
     } else if (name === 'git') {
       let gdir = dir;
+      const moved = [...relocatedBy];
       let i = 1;
       while (i < words.length) {
         const w = words[i];
+        const opt = /^(--git-dir|--work-tree)(?:=|$)/.exec(w)?.[1];
+        if (opt) moved.push(opt);
+        if ((w === '-c' && /^core\.worktree=/i.test(words[i + 1] ?? '')) || /^--config-env=core\.worktree=/i.test(w)) moved.push('-c core.worktree');
         if (w === '-C') {
           gdir = absPath(words[i + 1] ?? '.', gdir);
           i += 2;
@@ -248,7 +352,7 @@ export function analyze(command, cwd) {
           break;
         }
       }
-      info.git = { dir: gdir, sub: words[i] ?? null, args: words.slice(i + 1) };
+      info.git = { dir: gdir, sub: words[i] ?? null, args: words.slice(i + 1), relocatedBy: [...new Set(moved)] };
     }
     out.push(info);
   }
@@ -277,10 +381,15 @@ const MIGRATION_RE = /^supabase\/migrations\/[^/]+\.sql$/;
  * neither ref exists.
  */
 export function migrationStatus(file) {
-  const abs = path.resolve(normalizePath(file));
+  const given = path.resolve(normalizePath(file));
+  const real = realPathOf(given);
+  // Guard reason: a dangling link has no real path, so a write through it lands somewhere unknown; judge the given
+  // path and fail closed (unresolved) rather than crash, because a crashing PreToolUse hook lets the call through.
+  const abs = real ?? given;
   const repo = topLevel(path.dirname(abs));
   if (!repo) return { isMigration: false, applied: false };
   const rel = toPosix(path.relative(repo, abs));
+  if (!real && MIGRATION_RE.test(rel)) return { isMigration: true, applied: true, unresolved: true, rel, repo };
   if (!MIGRATION_RE.test(rel)) return { isMigration: false, applied: false, rel, repo };
   for (const ref of ['origin/main', 'main']) {
     const exists = git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: repo });
@@ -291,7 +400,8 @@ export function migrationStatus(file) {
   return { isMigration: true, applied: null, rel, repo };
 }
 
-export function appliedMigrationReason(rel, ref) {
+export function appliedMigrationReason(rel, ref, unresolved = false) {
+  if (unresolved) return `${rel} is a link whose target can't be resolved, so a write through it lands somewhere unknown and is refused.`;
   return (
     `${rel} already exists on ${ref ?? 'origin/main'}, so it is applied and must never change. ` +
     'Leave it alone and add a new migration (`npx supabase migration new <name>`) with the follow-up change instead.'

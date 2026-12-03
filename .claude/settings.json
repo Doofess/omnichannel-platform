@@ -12,8 +12,7 @@
   },
   "disableClaudeAiConnectors": true,
   "env": {
-    "ENABLE_STOP_REVIEW": "0",
-    "SUPERPOWERS_DISABLE_TELEMETRY": "1"
+    "ENABLE_STOP_REVIEW": "0"
   },
   "hooks": {
     "PreToolUse": [
@@ -32,7 +31,7 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell|Monitor",
         "hooks": [
           {
             "type": "command",
@@ -43,6 +42,26 @@
             "timeout": 10,
             "onFailure": "block"
           },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs"
+            ],
+            "timeout": 10,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "python -I -S ~/.claude/skills/pre-merge-review/gate.py check",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
           {
             "type": "command",
             "command": "node",
@@ -62,26 +81,12 @@
             "if": "Bash(git -C * commit*)",
             "timeout": 60,
             "onFailure": "block"
-          },
-          {
-            "type": "command",
-            "command": "python -I -S ~/.claude/skills/pre-merge-review/gate.py check; exit 0",
-            "timeout": 30
           }
         ]
       },
       {
         "matcher": "PowerShell",
         "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"
-            ],
-            "timeout": 10,
-            "onFailure": "block"
-          },
           {
             "type": "command",
             "command": "node",
@@ -101,11 +106,20 @@
             "if": "PowerShell(git -C * commit*)",
             "timeout": 60,
             "onFailure": "block"
-          },
+          }
+        ]
+      },
+      {
+        "matcher": "Monitor",
+        "hooks": [
           {
             "type": "command",
-            "command": "python -I -S ~/.claude/skills/pre-merge-review/gate.py check; exit 0",
-            "timeout": 30
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+            ],
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       }
@@ -131,6 +145,28 @@
             ],
             "if": "Edit(*.json)",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/after-edit-check.mjs"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/worktree-create.mjs"
+            ],
+            "timeout": 600
           }
         ]
       }
@@ -145,14 +181,13 @@
             "args": [
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.mjs"
             ],
-            "timeout": 5
+            "timeout": 30
           }
         ]
       }
     ]
   },
   "enabledPlugins": {
-    "superpowers@skills-dir": true,
     "omni-security-guidance@skills-dir": true,
     "omni-kotlin-lsp@skills-dir": true,
     "omni-pg-lsp@skills-dir": true,
@@ -175,8 +210,5 @@
     "dataviz": "off",
     "plugin-authoring": "off",
     "run": "off"
-  },
-  "enabledMcpjsonServers": [
-    "context7"
-  ]
+  }
 }

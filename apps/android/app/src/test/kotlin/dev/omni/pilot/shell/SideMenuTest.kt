@@ -174,6 +174,9 @@ class SideMenuTest {
 
     private fun branchReads() = env!!.fake.requestsTo("GET", BranchFixtures.PATH).size
 
+    private fun serviceLink(): String? =
+        rule.onAllNodesWithTag("shell-menu-customer-service").fetchSemanticsNodes().singleOrNull()?.config?.getOrNull(MenuServiceUrl)
+
     @Test fun `each open reads the branch again, so a changed customer-service number reaches the menu`() {
         shell("he", meJson(admission = "admitted"), branch = withService())
         env!!.fake.on("GET", BranchFixtures.PATH, withService(), withService("https://wa.me/972535550000"))
@@ -182,8 +185,10 @@ class SideMenuTest {
         rule.systemBack()
         rule.waitUntil(5_000) { !exists("shell-menu") }
         openMenu()
-        rule.waitUntil(5_000) { branchReads() == 2 }
-        rule.waitForIdle()
+        // The second read is recorded before its answer is published, and the row keeps the first link until then: wait for the
+        // link the tap will open, not for the request.
+        rule.waitUntil(5_000) { serviceLink() == "https://wa.me/972535550000" }
+        assertEquals(2, branchReads())
         rule.onNodeWithTag("shell-menu-customer-service").performClick()
         assertEquals(listOf("https://wa.me/972535550000"), opened)
     }

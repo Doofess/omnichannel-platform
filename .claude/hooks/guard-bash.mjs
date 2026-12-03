@@ -127,7 +127,7 @@ function renameHit(words, dir, check) {
 function migrationReason(segments, cwd) {
   const check = (token, dir) => {
     const m = migrationStatus(absPath(token, dir));
-    if (m.isMigration && m.applied) return appliedMigrationReason(m.rel, m.ref);
+    if (m.isMigration && m.applied) return appliedMigrationReason(m.rel, m.ref, m.unresolved);
     if (m.isMigration && m.applied === null) warn(`cannot tell whether ${m.rel} is applied (no origin/main or main); allowing.`);
     return null;
   };

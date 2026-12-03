@@ -501,6 +501,62 @@ class MediaPrepTest {
         sweepMediaTemp(File(cache, "nothing-here"))
     }
 
+    // The sweep runs on its own thread at app start while a pick or a capture may be adding or deleting files in the same
+    // folders: a file that goes between the listing and the delete is simply gone, never an error.
+    @Test
+    fun `sweepMediaTemp never throws when a file goes while it sweeps`() {
+        val dir = File(tmp.newFolder("cache"), "media-prep").apply { mkdirs() }
+        val file = File(dir, "x.jpg")
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val churn = Thread { while (!stop.get()) { file.writeText("x"); file.delete() } }.apply { isDaemon = true; start() }
+        var thrown: Throwable? = null
+        val until = System.nanoTime() + 1_500_000_000L
+        try {
+            while (thrown == null && System.nanoTime() < until) {
+                try {
+                    sweepMediaTemp(dir.parentFile!!)
+                } catch (t: Throwable) {
+                    thrown = t
+                }
+            }
+        } finally {
+            stop.set(true)
+            churn.join(5_000)
+        }
+        assertNull("the sweep threw $thrown", thrown)
+    }
+
+    // A capture subfolder another thread removes between the sweep's look at it and its walk: Kotlin's deleteRecursively
+    // asserts the root is still a directory when the walk starts. The double says "directory" for its first `trueFor` asks
+    // and "gone" after, so whichever ask the walk makes first falls on the change, whatever the stdlib's number of asks.
+    @Test
+    fun `removeMediaTemp never throws when a folder goes while it is removed`() {
+        for (trueFor in 0..6) {
+            val real = File(tmp.newFolder("cache$trueFor"), "gone-dir")
+            val asks = java.util.concurrent.atomic.AtomicInteger(0)
+            val vanishing = object : File(real.path) {
+                override fun isDirectory(): Boolean = asks.incrementAndGet() <= trueFor
+            }
+            try {
+                removeMediaTemp(vanishing)
+            } catch (t: Throwable) {
+                throw AssertionError("a folder that went after $trueFor asks threw $t", t)
+            }
+        }
+    }
+
+    @Test
+    fun `removeMediaTemp removes a folder with nested folders and files`() {
+        val root = File(tmp.newFolder("cache"), "captures/shot").apply { mkdirs() }
+        File(root, "a.jpg").writeText("x")
+        File(root, "inner/deeper").mkdirs()
+        File(root, "inner/deeper/b.jpg").writeText("x")
+
+        removeMediaTemp(root)
+
+        assertFalse(root.exists())
+    }
+
     @Test fun `stageBytes writes a copy of the bytes into the folder and leaves the caller to delete it`() = runBlocking {
         val bytes = encode(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888), Bitmap.CompressFormat.JPEG)
         val staged = prep().stageBytes(bytes)

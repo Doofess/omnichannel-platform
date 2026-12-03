@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+import { JDK, SYSTEM_IMAGE } from '../../../scripts/android/sdk.mjs';
 import { cleanup, git, hook, makeRepo, run, tmpDir, write } from './_helpers.mjs';
 
 after(cleanup);
@@ -21,16 +22,11 @@ function localAppData({ installed = true } = {}) {
   return dir;
 }
 
-/** A repo on branch `work` that ignores .superpowers/ like the real one. */
+/** A repo on branch `work` that ignores .superpowers/ and .claude/worktrees/ like the real one. */
 function repo() {
-  return makeRepo({ 'a.txt': 'a\n', '.gitignore': '.superpowers/\n' }, { branch: 'work' });
+  return makeRepo({ 'a.txt': 'a\n', '.gitignore': '.superpowers/\n.claude/worktrees/\n' }, { branch: 'work' });
 }
 
-function ledger(dir, name, body) {
-  write(dir, path.join('.superpowers', 'sdd', name, 'progress.md'), body);
-}
-
-/** Run the hook in `cwd`; returns the stdout string (empty when the hook prints nothing). */
 /** A home folder; `gate` puts claude-setup's pre-merge gate where the hook looks for it. */
 function homeDir({ gate = true } = {}) {
   const dir = tmpDir('ss-home-');
@@ -39,7 +35,11 @@ function homeDir({ gate = true } = {}) {
 }
 
 function ctxOf(cwd, { env = {}, lad = localAppData(), home = homeDir() } = {}) {
-  const r = run(SCRIPT, { cwd, hook_event_name: 'SessionStart' }, { env: { LOCALAPPDATA: lad, USERPROFILE: home, HOME: home, ...env } });
+  const r = run(
+    SCRIPT,
+    { cwd, hook_event_name: 'SessionStart' },
+    { env: { LOCALAPPDATA: lad, USERPROFILE: home, HOME: home, CLAUDE_CONFIG_DIR: '', ...env } },
+  );
   assert.equal(r.status, 0, r.stderr);
   if (!r.stdout.trim()) return '';
   assert.equal(r.json.hookSpecificOutput.hookEventName, 'SessionStart');
@@ -51,102 +51,21 @@ function claudeSettings(dir, local) {
   if (local !== undefined) write(dir, '.claude/settings.local.json', local);
 }
 
-const HEAD = '# SDD ledger — plan: docs/superpowers/plans/p.md\n';
-
-describe('session-start: branch and ledgers', () => {
-  it('prints the branch, the uncommitted count and the ledger tail', () => {
+describe('session-start: branch line', () => {
+  it('prints the branch and the uncommitted count', () => {
     const dir = repo();
     write(dir, 'b.txt', 'b\n');
-    ledger(
-      dir,
-      'plan-x',
-      '# SDD ledger — plan: docs/superpowers/plans/2026-10-23-plan-x.md\nTask 1: complete (abc)\nnotes\nTask 2: complete (def123)\nruling: something\n',
-    );
-    const ctx = ctxOf(dir);
-    assert.match(ctx, /^Branch work, 1 uncommitted files\./);
-    assert.match(ctx, /Ledger \.superpowers\/sdd\/plan-x\/progress\.md: plan 2026-10-23-plan-x\.md;/);
-    assert.match(ctx, /last: Task 2: complete \(def123\)/);
-    assert.match(ctx, /next: Task 3\./);
-    assert.doesNotMatch(ctx, /ruling: something/);
+    assert.equal(ctxOf(dir), 'Branch work, 1 uncommitted files.');
   });
 
-  it('names the first task without a complete line as next', () => {
-    const dir = repo();
-    ledger(dir, 'gap', `${HEAD}Task 1: complete (a)\nTask 3: complete (c)\nTask 4: complete (d)\n`);
-    ledger(dir, 'shuffled', `${HEAD}Task 1: complete (a)\nTask 3: complete (c)\nTask 4: complete (d)\nTask 2: complete (b)\n`);
-    const ctx = ctxOf(dir);
-    assert.match(ctx, /sdd\/gap\/progress\.md: plan p\.md; done: Tasks 1, 3, 4; last: Task 4: complete \(d\); next: Task 2\./);
-    assert.match(ctx, /sdd\/shuffled\/progress\.md: plan p\.md; done: Tasks 1, 2, 3, 4; last: Task 2: complete \(b\); next: Task 5\./);
-  });
-
-  it('prints only the branch line when there is no .superpowers/ folder (Review Focus 5)', () => {
-    const dir = repo();
-    assert.equal(fs.existsSync(path.join(dir, '.superpowers')), false);
-    assert.equal(ctxOf(dir), 'Branch work, 0 uncommitted files.');
-  });
-
-  it('handles a ledger with no task lines (Review Focus 5)', () => {
-    const dir = repo();
-    ledger(dir, 'fresh', HEAD);
-    const ctx = ctxOf(dir);
-    assert.match(ctx, /^Branch work, 0 uncommitted files\./);
-    assert.match(ctx, /Ledger \.superpowers\/sdd\/fresh\/progress\.md: plan p\.md; last: none; next: Task 1\./);
-  });
-
-  it('handles an empty or headerless ledger (Review Focus 5)', () => {
-    const dir = repo();
-    ledger(dir, 'empty', '');
-    ledger(dir, 'headerless', 'just some notes\n');
-    const ctx = ctxOf(dir);
-    assert.match(ctx, /^Branch work, 0 uncommitted files\./);
-    assert.match(ctx, /sdd\/empty\/progress\.md: plan unknown; last: none; next: Task 1\./);
-    assert.match(ctx, /sdd\/headerless\/progress\.md: plan unknown; last: none; next: Task 1\./);
-  });
-
-  it('skips a progress.md that is a folder and still prints the branch line (Review Focus 5)', () => {
-    const dir = repo();
-    fs.mkdirSync(path.join(dir, '.superpowers', 'sdd', 'broken', 'progress.md'), { recursive: true });
-    ledger(dir, 'ok', `${HEAD}Task 1: complete (a)\n`);
-    const ctx = ctxOf(dir);
-    assert.match(ctx, /^Branch work, 0 uncommitted files\./);
-    assert.match(ctx, /sdd\/ok\/progress\.md/);
-    assert.doesNotMatch(ctx, /broken/);
-  });
-
-  it('a worktree lists only its own ledgers, the main checkout lists them all', () => {
+  it('says nothing about plan ledgers left in the checkout or its worktrees (#258)', () => {
     const dir = repo();
     const wt = path.join(dir, '.claude', 'worktrees', 'wt');
-    const other = path.join(dir, '.claude', 'worktrees', 'other');
     git(dir, 'worktree', 'add', '-q', '-b', 'wt', wt);
-    git(dir, 'worktree', 'add', '-q', '-b', 'other', other);
-    ledger(dir, 'main-plan', '# SDD ledger — plan: plans/main-plan.md\n');
-    ledger(wt, 'wt-plan', '# SDD ledger — plan: plans/wt-plan.md\n');
-    ledger(other, 'other-plan', '# SDD ledger — plan: plans/other-plan.md\n');
-    const fromMain = ctxOf(dir);
-    assert.match(fromMain, /plan main-plan\.md/);
-    assert.match(fromMain, /plan wt-plan\.md/);
-    assert.match(fromMain, /plan other-plan\.md/);
-    const fromWt = ctxOf(wt);
-    assert.match(fromWt, /^Branch wt,/);
-    assert.match(fromWt, /plan wt-plan\.md/);
-    assert.doesNotMatch(fromWt, /main-plan|other-plan/);
-  });
-
-  it('caps the note at 15 lines', () => {
-    const dir = repo();
-    for (let i = 0; i < 20; i += 1) {
-      ledger(dir, `p${String(i).padStart(2, '0')}`, `# SDD ledger — plan: plans/p${i}.md\nTask 1: complete (x)\n`);
-    }
-    assert.equal(ctxOf(dir).split('\n').length, 15);
-  });
-
-  it('caps the note at 15 lines even with both warnings', () => {
-    const dir = repo();
-    claudeSettings(dir);
-    for (let i = 0; i < 20; i += 1) ledger(dir, `p${String(i).padStart(2, '0')}`, `${HEAD}Task 1: complete (x)\n`);
-    const ctx = ctxOf(dir, { lad: localAppData({ installed: false }) });
-    assert.equal(ctx.split('\n').length, 15);
-    assert.match(ctx, /npx -y pnpm@12.4.1 setup:kotlin-lsp/);
+    write(dir, '.superpowers/sdd/plan-x/progress.md', '# SDD ledger — plan: docs/superpowers/plans/x.md\nTask 1: complete (a)\n');
+    write(wt, '.superpowers/sdd/plan-y/progress.md', '# SDD ledger — plan: docs/superpowers/plans/y.md\n');
+    assert.equal(ctxOf(dir), 'Branch work, 0 uncommitted files.');
+    assert.equal(ctxOf(wt), 'Branch wt, 0 uncommitted files.');
   });
 
   it('fails open: no output and exit 0 outside git, on bad JSON and on empty input', () => {
@@ -216,15 +135,235 @@ describe('session-start: kotlin-lsp install warning', () => {
   });
 });
 
-describe('session-start: pre-merge gate warning', () => {
-  it('warns when claude-setup\'s gate.py is missing, since the gate hook then lets every merge through', () => {
-    const ctx = ctxOf(repo(), { home: homeDir({ gate: false }) });
-    assert.match(ctx, /pre-merge gate/);
+/** A checkout whose .claude/settings.json registers the pre-merge gate, run by `interpreter`, as the real one does. */
+function gatedRepo(interpreter) {
+  const dir = repo();
+  const command = `${interpreter} -I -S ~/.claude/skills/pre-merge-review/gate.py check`;
+  const settings = { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command, onFailure: 'block' }] }] } };
+  write(dir, '.claude/settings.json', JSON.stringify(settings));
+  return dir;
+}
+
+// Node answers `--version` like Python does, so it stands in for an interpreter that runs.
+const RUNS = JSON.stringify(process.execPath);
+const ABSENT = 'no-such-python-t258';
+
+describe('session-start: pre-merge gate warnings', () => {
+  it('warns when the gate script is missing, naming the cause and claude-setup\'s installer', () => {
+    const ctx = ctxOf(gatedRepo(RUNS), { home: homeDir({ gate: false }) });
+    assert.match(ctx, /pre-merge-review\/gate\.py is missing/);
+    assert.match(ctx, /refuses every shell command/);
     assert.match(ctx, /install\.ps1/);
+    assert.doesNotMatch(ctx, /install Python/);
   });
 
-  it('is quiet about the gate when gate.py is there', () => {
-    assert.doesNotMatch(ctxOf(repo()), /pre-merge gate/);
+  it('warns when the gate\'s interpreter does not run, naming it and the fix', () => {
+    const ctx = ctxOf(gatedRepo(ABSENT));
+    assert.match(ctx, new RegExp(`Python \\(${ABSENT}\\) does not run`));
+    assert.match(ctx, /refuses every shell command/);
+    assert.match(ctx, /install Python/);
+    assert.doesNotMatch(ctx, /gate\.py is missing/);
+  });
+
+  it('gives both warnings when both are missing', () => {
+    const ctx = ctxOf(gatedRepo(ABSENT), { home: homeDir({ gate: false }) });
+    assert.match(ctx, /gate\.py is missing/);
+    assert.match(ctx, /install Python/);
+  });
+
+  it('is quiet when the gate script and its interpreter are both there', () => {
+    const ctx = ctxOf(gatedRepo(RUNS));
+    assert.doesNotMatch(ctx, /gate|Python/);
+  });
+
+  it('is quiet in a checkout whose settings register no gate, since nothing is refused there', () => {
+    const ctx = ctxOf(repo(), { home: homeDir({ gate: false }) });
+    assert.doesNotMatch(ctx, /gate|Python/);
+  });
+});
+
+const PLUGIN = 'tool@some-market';
+
+/** A checkout whose .claude/settings.json enables `enabled` ({id: bool}). */
+function pluginRepo(enabled = { [PLUGIN]: true }) {
+  const dir = repo();
+  write(dir, '.claude/settings.json', JSON.stringify({ enabledPlugins: enabled }));
+  return dir;
+}
+
+/** A home folder whose plugin registry lists `entries` for PLUGIN; each entry's installPath exists unless it says so. */
+function pluginHome(entries) {
+  const home = homeDir();
+  const plugins = {
+    [PLUGIN]: entries.map(({ gone, ...e }) => {
+      const installPath = path.join(home, '.claude', 'plugins', 'cache', 'some-market', 'tool', '1.0.0');
+      if (!gone) fs.mkdirSync(installPath, { recursive: true });
+      return { installPath, version: '1.0.0', ...e };
+    }),
+  };
+  write(home, '.claude/plugins/installed_plugins.json', JSON.stringify({ version: 2, plugins }));
+  return home;
+}
+
+describe('session-start: enabled marketplace plugin not installed', () => {
+  it('warns when no plugin registry exists, naming the plugin and the installer', () => {
+    const dir = pluginRepo();
+    const ctx = ctxOf(dir);
+    assert.match(ctx, /tool@some-market is enabled in \.claude\/settings\.json but not installed for this clone/);
+    assert.match(ctx, /install\.ps1 -Project /);
+  });
+
+  it('is quiet when it is installed at project scope from the main checkout, there and in a worktree', () => {
+    const dir = pluginRepo();
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'settings');
+    const wt = path.join(dir, '.claude', 'worktrees', 'wt');
+    git(dir, 'worktree', 'add', '-q', '-b', 'wt', wt);
+    const home = pluginHome([{ scope: 'project', projectPath: dir }]);
+    assert.doesNotMatch(ctxOf(dir, { home }), /tool@some-market/);
+    assert.doesNotMatch(ctxOf(wt, { home }), /tool@some-market/);
+  });
+
+  it('is quiet when it was installed from a worktree of this clone', () => {
+    const dir = pluginRepo();
+    const home = pluginHome([{ scope: 'project', projectPath: path.join(dir, '.claude', 'worktrees', 'gone') }]);
+    assert.doesNotMatch(ctxOf(dir, { home }), /tool@some-market/);
+  });
+
+  it('is quiet when it is installed at user scope', () => {
+    assert.doesNotMatch(ctxOf(pluginRepo(), { home: pluginHome([{ scope: 'user' }]) }), /tool@some-market/);
+  });
+
+  it('reads the registry from CLAUDE_CONFIG_DIR when that is set', () => {
+    const config = path.join(pluginHome([{ scope: 'user' }]), '.claude');
+    assert.doesNotMatch(ctxOf(pluginRepo(), { env: { CLAUDE_CONFIG_DIR: config } }), /tool@some-market/);
+  });
+
+  it('warns when it is installed only for another clone', () => {
+    const home = pluginHome([{ scope: 'project', projectPath: tmpDir('ss-other-') }]);
+    assert.match(ctxOf(pluginRepo(), { home }), /tool@some-market is enabled/);
+  });
+
+  it('warns when its installed files are gone', () => {
+    const dir = pluginRepo();
+    const home = pluginHome([{ scope: 'project', projectPath: dir, gone: true }]);
+    assert.match(ctxOf(dir, { home }), /tool@some-market is enabled/);
+  });
+
+  it('checks neither the plugins vendored in .claude/skills nor the ones switched off', () => {
+    const ctx = ctxOf(pluginRepo({ 'vendored@skills-dir': true, 'off@some-market': false }));
+    assert.doesNotMatch(ctx, /vendored|off@some-market/);
+  });
+
+  it('is quiet when the registry cannot be read, since its format is not documented', () => {
+    const home = homeDir();
+    write(home, '.claude/plugins/installed_plugins.json', '{ not json');
+    assert.doesNotMatch(ctxOf(pluginRepo(), { home }), /tool@some-market/);
+  });
+});
+
+/** A checkout with an Android app whose Gradle file pins compileSdk 99 and build tools 99.0.1. */
+function androidRepo() {
+  const dir = repo();
+  write(dir, 'apps/android/app/build.gradle.kts', 'android {\n    compileSdk = 99\n    buildToolsVersion = "99.0.1"\n}\n');
+  return dir;
+}
+
+/** An SDK folder holding the packages named by their sdkmanager paths, each marked installed by its package.xml. */
+function sdkDir(packages, dir = tmpDir('ss-sdk-')) {
+  for (const p of packages) write(dir, `${p.replaceAll(';', '/')}/package.xml`, '<package/>\n');
+  return dir;
+}
+
+// Everything `pnpm setup:android` installs for the Android app above.
+const GATE_PACKAGES = ['platforms;android-99.0', 'build-tools;99.0.1'];
+const ALL_PACKAGES = [...GATE_PACKAGES, 'platform-tools', 'emulator', SYSTEM_IMAGE];
+
+/** A folder of virtual devices; `device` puts the omni_pixel device there as avdmanager leaves it. */
+function avdDir({ device = true } = {}) {
+  const dir = tmpDir('ss-avd-');
+  if (device) {
+    write(dir, 'omni_pixel.ini', 'path=x\n');
+    write(dir, 'omni_pixel.avd/config.ini', 'hw.keyboard=yes\n');
+  }
+  return dir;
+}
+
+// Windows keeps PATH under whatever case it was created with ('Path' as a rule); a second key would be a second PATH.
+const PATH_KEY = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+
+/** A PATH whose first `java` is node, which answers `-version` with an error, so PATH has no Java 17. */
+function noJavaPath() {
+  const dir = tmpDir('ss-java-');
+  const java = path.join(dir, process.platform === 'win32' ? 'java.exe' : 'java');
+  try {
+    fs.linkSync(process.execPath, java);
+  } catch {
+    fs.copyFileSync(process.execPath, java);
+  }
+  return `${dir}${path.delimiter}${process.env[PATH_KEY] ?? ''}`;
+}
+
+/**
+ * The note for the Android checkout on a PC whose SDK holds `packages`, whose device folder has omni_pixel unless
+ * `device` is false, and which has setup:android's Java 17 unless `java` is false (then PATH's java is not 17 either).
+ */
+function androidCtx({ packages = ALL_PACKAGES, device = true, java = true, sdkHome = true } = {}) {
+  const lad = localAppData();
+  if (java) write(lad, `omni/jdk/${JDK.release}/bin/java.exe`, '');
+  const env = { ANDROID_AVD_HOME: avdDir({ device }), ANDROID_USER_HOME: '' };
+  if (sdkHome) env.ANDROID_HOME = sdkDir(packages);
+  else {
+    env.ANDROID_HOME = '';
+    sdkDir(packages, path.join(lad, 'Android', 'Sdk'));
+  }
+  if (!java) env[PATH_KEY] = noJavaPath();
+  return ctxOf(androidRepo(), { lad, env });
+}
+
+/** What the Android warning says is missing, or '' when there is no Android warning. */
+const lacking = (ctx) => /^Android here lacks (.*) \(SDK folder /m.exec(ctx)?.[1] ?? '';
+
+describe('session-start: Android toolchain warning', () => {
+  it('warns when there is no SDK, naming every package setup:android installs and the installer', () => {
+    const ctx = androidCtx({ packages: [] });
+    for (const p of ALL_PACKAGES) assert.ok(lacking(ctx).includes(p), `${p} not named in: ${ctx}`);
+    assert.match(ctx, /npx -y pnpm@12\.4\.1 setup:android/);
+  });
+
+  it('warns about only the pinned package that is missing', () => {
+    assert.equal(lacking(androidCtx({ packages: ALL_PACKAGES.filter((p) => p !== 'build-tools;99.0.1') })), 'build-tools;99.0.1');
+  });
+
+  it('warns when the emulator or its pinned system image is missing', () => {
+    const ctx = androidCtx({ packages: [...GATE_PACKAGES, 'platform-tools'] });
+    assert.equal(lacking(ctx), `emulator and ${SYSTEM_IMAGE}`);
+    assert.match(ctx, /setup:android/);
+  });
+
+  it('warns when the omni_pixel device is missing', () => {
+    const ctx = androidCtx({ device: false });
+    assert.equal(lacking(ctx), 'the omni_pixel device');
+    assert.match(ctx, /setup:android/);
+  });
+
+  it('warns when there is no Java 17, neither on PATH nor where setup:android puts one', () => {
+    const ctx = androidCtx({ java: false });
+    assert.equal(lacking(ctx), 'a Java 17');
+    assert.match(ctx, /setup:android/);
+  });
+
+  it('is quiet when the SDK packages, the device and setup:android\'s Java 17 are all there', () => {
+    assert.doesNotMatch(androidCtx(), /Android|setup:android/);
+  });
+
+  it('looks in %LOCALAPPDATA%\\Android\\Sdk when ANDROID_HOME is not set, as the gate does', () => {
+    assert.doesNotMatch(androidCtx({ sdkHome: false }), /setup:android/);
+    assert.match(androidCtx({ sdkHome: false, packages: [] }), /setup:android/);
+  });
+
+  it('is quiet in a checkout without the Android app', () => {
+    assert.doesNotMatch(ctxOf(repo(), { env: { ANDROID_HOME: tmpDir('ss-nosdk-') } }), /Android|setup:android/);
   });
 });
 

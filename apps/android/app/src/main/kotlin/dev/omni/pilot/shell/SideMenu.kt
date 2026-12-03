@@ -54,7 +54,8 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 
 /**
  * The side menu's sheet (S35, D528), tagged and readable while [open]: the round photo, the name and the acting-role line, then Branch, Settings and, for a member whose branch
- * has an https customer-service WhatsApp link ([onCustomerService] non-null), Customer service with the WhatsApp logo. The sheet is
+ * has an https customer-service WhatsApp link ([customerServiceUrl] non-null), Customer service with the WhatsApp logo, which hands
+ * that link to [onCustomerService]. The sheet is
  * tagged `shell-menu`; the header parts `shell-menu-photo`, `shell-menu-name` and `shell-menu-role`; the items
  * `shell-menu-branch`, `shell-menu-settings` and `shell-menu-customer-service`; the round close button (spoken `shell.menu.close`) `shell-menu-close`.
  */
@@ -66,7 +67,8 @@ fun SideMenuSheet(
     photo: @Composable () -> Unit,
     onBranch: () -> Unit,
     onSettings: () -> Unit,
-    onCustomerService: (() -> Unit)? = null,
+    customerServiceUrl: String? = null,
+    onCustomerService: (String) -> Unit = {},
     onClose: () -> Unit,
 ) {
     val c = LocalOmniColors.current
@@ -95,9 +97,12 @@ fun SideMenuSheet(
         }
         MenuItem(str(K.TABS_BRANCH), "shell-menu-branch", onBranch) { Icon(AppIcons.MapPin, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp)) }
         MenuItem(str(K.TABS_SETTINGS), "shell-menu-settings", onSettings) { Icon(AppIcons.GearSix, contentDescription = null, tint = c.text, modifier = Modifier.size(24.dp)) }
-        if (onCustomerService != null) {
+        if (customerServiceUrl != null) {
             // The official WhatsApp logo, never recoloured (D460).
-            MenuItem(str(K.BRANCH_CUSTOMER_SERVICE), "shell-menu-customer-service", onCustomerService) {
+            MenuItem(
+                str(K.BRANCH_CUSTOMER_SERVICE), "shell-menu-customer-service", { onCustomerService(customerServiceUrl) },
+                Modifier.semantics { this[MenuServiceUrl] = customerServiceUrl },
+            ) {
                 Image(painterResource(R.drawable.brand_whatsapp), contentDescription = null, modifier = Modifier.size(24.dp).testTag("button-logo"))
             }
         }
@@ -105,10 +110,10 @@ fun SideMenuSheet(
 }
 
 @Composable
-private fun MenuItem(text: String, tag: String, onClick: () -> Unit, leading: @Composable () -> Unit) {
+private fun MenuItem(text: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, leading: @Composable () -> Unit) {
     val c = LocalOmniColors.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp).testTag(tag),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -119,6 +124,9 @@ private fun MenuItem(text: String, tag: String, onClick: () -> Unit, leading: @C
 
 /** The photo link the menu's header shows, for tests: empty while it shows the initials. */
 internal val MenuPhotoUrl = SemanticsPropertyKey<String>("MenuPhotoUrl")
+
+/** The link the Customer service row opens, for tests: the same value its tap hands on, so a test can wait for a new one. */
+internal val MenuServiceUrl = SemanticsPropertyKey<String>("MenuServiceUrl")
 
 /**
  * The round 56 dp photo of the menu's header: a member's own photo while the acting role is member (the model Settings keeps,
