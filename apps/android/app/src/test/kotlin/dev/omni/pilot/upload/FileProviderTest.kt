@@ -3,6 +3,7 @@ package dev.omni.pilot.upload
 import android.content.Context
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
+import dev.omni.pilot.testing.FreshFileProviderCache
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,6 +11,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +21,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FileProviderTest {
+    @get:Rule val fresh = FreshFileProviderCache()
+
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val authority = "${ctx.packageName}.captures"
 

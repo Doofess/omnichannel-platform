@@ -359,10 +359,18 @@ class MediaPrep(
  * changed within the last hour (a process killed while the camera app was open must still find its photo).
  */
 fun sweepMediaTemp(cacheDir: File, now: Long = System.currentTimeMillis()) {
-    File(cacheDir, "media-prep").listFiles()?.forEach { it.deleteRecursively() }
+    File(cacheDir, "media-prep").listFiles()?.forEach { remove(it) }
     File(cacheDir, "captures").listFiles()?.forEach {
-        if (now - it.lastModified() > CAPTURE_MAX_AGE_MS) it.deleteRecursively()
+        if (now - it.lastModified() > CAPTURE_MAX_AGE_MS) remove(it)
     }
+}
+
+/**
+ * A pick or a capture may delete a file while the sweep runs. `deleteRecursively` on a plain file checks it is a file and then
+ * asserts so again, and throws when it went in between; a plain delete of a file that is gone just returns false.
+ */
+private fun remove(file: File) {
+    if (file.isDirectory) file.deleteRecursively() else file.delete()
 }
 
 /**

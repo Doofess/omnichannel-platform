@@ -35,6 +35,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -362,7 +363,8 @@ class CardEditModel(
                 false
             } else {
                 _state.update { it.copy(preparing = true, error = null) }
-                pickJob = scope.launch { stageAndCrop(slot, uri, purpose) }
+                // ATOMIC: a close before the job's first line must still reach its cleanup.
+                pickJob = scope.launch(start = CoroutineStart.ATOMIC) { stageAndCrop(slot, uri, purpose) }
                 true
             }
         }
@@ -374,14 +376,18 @@ class CardEditModel(
         var file: File? = null
         var handedOver = false
         try {
-            val copy = prep.stage(uri)
+            // Each step runs to its end even when the job is cancelled meanwhile (a cancelled withContext drops a finished
+            // result on return), so the copy is always in `file` for the finally below to delete.
+            val copy = withContext(NonCancellable) { prep.stage(uri) }
             discardPick(uri)
             when (copy) {
                 is Prep.Failed -> return fail(copy.reason)
                 is Prep.Ok -> file = copy.value
             }
+            currentCoroutineContext().ensureActive()
             val fileUri = Uri.fromFile(file)
-            val image = prep.cropPreview(fileUri) ?: return fail(PrepFailure.Unreadable)
+            val image = withContext(NonCancellable) { prep.cropPreview(fileUri) } ?: return fail(PrepFailure.Unreadable)
+            currentCoroutineContext().ensureActive()
             synchronized(lock) {
                 if (closed) return
                 staged = Staged(slot, file, purpose)
@@ -404,11 +410,15 @@ class CardEditModel(
             val pending = staged ?: return
             staged = null
             _state.update { it.copy(cropping = null, preparing = true) }
-            pickJob = scope.launch {
+            pickJob = scope.launch(start = CoroutineStart.ATOMIC) {
                 try {
-                    when (val result = prep.photo(Uri.fromFile(pending.file), pending.purpose, rect)) {
+                    // NonCancellable: a close mid-step must not drop the finished file before `setNew` can discard it.
+                    when (val result = withContext(NonCancellable) { prep.photo(Uri.fromFile(pending.file), pending.purpose, rect) }) {
                         is Prep.Failed -> fail(result.reason)
-                        is Prep.Ok -> setNew(pending.slot, PictureSlot.New(result.value, prep.thumbnail(result.value, THUMB_PX)))
+                        is Prep.Ok -> {
+                            val thumb = withContext(NonCancellable) { prep.thumbnail(result.value, THUMB_PX) }
+                            setNew(pending.slot, PictureSlot.New(result.value, thumb))
+                        }
                     }
                 } finally {
                     pending.file.delete()
@@ -661,7 +671,7 @@ class CardEditModel(
                 false
             } else {
                 _state.update { it.copy(preparing = true, error = null) }
-                pickJob = scope.launch { prepareCertificate(uri, pdf) }
+                pickJob = scope.launch(start = CoroutineStart.ATOMIC) { prepareCertificate(uri, pdf) }
                 true
             }
         }
