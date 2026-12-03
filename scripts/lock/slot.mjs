@@ -34,7 +34,7 @@ function alive(pid) {
 // The holder a lock file names; null when there is no file. A file that names no holder (empty, half-written, NULs
 // after a crash, JSON without a pid) is judged by its own file time, never the reader's clock: stamping it "now"
 // on every read kept its grace from ever ending, so every caller waited forever (#251).
-function readOwner(file) {
+export function readOwner(file) {
   let text;
   try {
     text = fs.readFileSync(file, 'utf8');
@@ -64,7 +64,7 @@ function isDead(owner) {
   return !alive(owner.pid);
 }
 
-function tryCreate(file, me) {
+export function tryCreate(file, me) {
   try {
     fs.writeFileSync(file, JSON.stringify(me), { flag: 'wx' });
     return true;
@@ -74,26 +74,31 @@ function tryCreate(file, me) {
   }
 }
 
-// Moves a dead holder's file aside under a unique name, so two waiters recovering at once never remove a fresh lock:
-// if what was moved is not the dead holder's file after all, it is put back with an exclusive link.
-function recover(file, dead) {
-  const aside = `${file}.dead-${process.pid}-${randomUUID()}`;
+// Which holder a lock file names: its token, or for a file that names none, its file time. Safe as a file name part.
+const generation = (o) => String(o.empty ? `m${o.mtime}` : (o.token ?? `p${o.pid}`)).replace(/[^\w.-]/g, '_');
+
+// Removes a dead holder's lock in one exclusive step; true when it did. Only the waiter that creates the guard file
+// named for that holder may remove the lock, and only while the lock still names that holder: nothing else removes or
+// replaces a lock file that names a holder, so the slot is never empty between the look and the removal. An earlier
+// move-aside-and-put-back left the slot empty for a moment, and a third waiter got in beside the new holder (review of
+// #240, finding 3). The guard is per holder, so a recoverer killed inside the step leaves a guard that is judged by
+// its own pid and recovered the same way, never broken by age.
+export function recover(file, dead, step = () => {}) {
+  const guard = `${file}.recover-${generation(dead)}`;
+  if (!tryCreate(guard, { pid: process.pid, token: randomUUID() })) {
+    const other = readOwner(guard);
+    if (other && isDead(other)) recover(guard, other); // its recoverer died inside the step
+    return false;
+  }
   try {
-    fs.renameSync(file, aside);
-  } catch {
-    return;
+    const now = readOwner(file);
+    step(); // test seam: a test races a third waiter here, between the last look and the removal
+    if (!now || generation(now) !== generation(dead) || !isDead(now)) return false;
+    fs.rmSync(file, { force: true });
+    return true;
+  } finally {
+    fs.rmSync(guard, { force: true });
   }
-  const moved = readOwner(aside);
-  // Any readable holder other than the dead one goes back, also when the dead file named none: a second waiter that
-  // judged the same unreadable file dead would otherwise move the first waiter's fresh lock aside and delete it.
-  if (moved && !moved.empty && moved.token !== dead.token) {
-    try {
-      fs.linkSync(aside, file);
-    } catch {
-      /* someone took the slot meanwhile; the moved holder will find its file gone on release */
-    }
-  }
-  fs.rmSync(aside, { force: true });
 }
 
 const describe = (o) =>
@@ -117,12 +122,13 @@ async function acquire(slot, command) {
     const owner = readOwner(file);
     if (!owner) continue;
     if (isDead(owner)) {
-      console.error(`lock: slot '${slot}' was held by ${describe(owner)}, which is gone; recovering it`);
-      recover(file, owner);
-      continue;
-    }
-    // SIM 0008: a waiting caller says what it waits for, so a background run reads as waiting, not hanging.
-    if (!said || Date.now() - said >= REPEAT_MS) {
+      if (recover(file, owner)) {
+        console.error(`lock: slot '${slot}' was held by ${describe(owner)}, which is gone; recovered it`);
+        continue;
+      }
+      // Another waiter is recovering it: poll, so this loop never spins while that waiter holds the guard.
+    } else if (!said || Date.now() - said >= REPEAT_MS) {
+      // SIM 0008: a waiting caller says what it waits for, so a background run reads as waiting, not hanging.
       console.error(`lock: waiting for slot '${slot}' (${lockDir()}), held by ${describe(owner)}`);
       said = Date.now();
     }
@@ -164,4 +170,4 @@ async function main() {
   child.on('close', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
 }
 
-await main();
+if (import.meta.main) await main();

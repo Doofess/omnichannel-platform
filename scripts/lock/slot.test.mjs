@@ -1,13 +1,16 @@
-// Tests for the machine-wide slot lock (scripts/lock/slot.mjs), through its command line only.
+// Tests for the machine-wide slot lock (scripts/lock/slot.mjs), through its command line, and through `recover`'s
+// test seam for an interleaving no timing loop can force.
 // Each test points the helper at its own lock folder (OMNI_LOCK_DIR) and runs harmless node commands,
 // never the real Supabase stack or the Android gate.
 import { spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { readOwner, recover, tryCreate } from './slot.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SLOT = path.join(HERE, 'slot.mjs');
@@ -141,6 +144,43 @@ test('a fresh unreadable lock file is waited on for its grace, then recovered', 
   assert.equal(r.status, 0, `${r.error?.code ?? ''} ${r.stderr}`);
   assert.match(r.stderr, /waiting for slot 'supabase'.*unreadable lock file/i);
   assert.ok(Date.now() - began >= 4000, 'recovered a fresh lock file before its grace ended');
+});
+
+// A pid that no longer runs: a process that has already exited.
+const deadPid = () => spawnSync(process.execPath, ['-e', '']).pid;
+const holder = (pid) => ({ pid, token: randomUUID(), command: 'test', cwd: '.', since: new Date().toISOString() });
+
+// Review of #240, finding 3: waiters A and B both judge a dead holder gone; B recovers it and takes the slot, then A's
+// recovery runs. A third waiter C polls at A's every step (the seam), and must never get the slot while B holds it.
+test("a late recovery of a dead holder never lets a third waiter in beside the new holder", () => {
+  const locks = path.join(tmp(), 'locks');
+  fs.mkdirSync(locks);
+  const file = path.join(locks, 'supabase.lock');
+  const dead = holder(deadPid());
+  fs.writeFileSync(file, JSON.stringify(dead));
+  recover(file, dead);
+  const b = holder(process.pid);
+  assert.ok(tryCreate(file, b), 'B takes the recovered slot');
+  const c = holder(process.pid);
+  let cGot = false;
+  recover(file, dead, () => (cGot ||= tryCreate(file, c)));
+  assert.equal(cGot, false, 'C took the slot while B held it');
+  assert.equal(readOwner(file)?.token, b.token, "B's lock is gone");
+});
+
+// A recoverer killed inside its step leaves its guard behind; the next waiter must not wait on it forever.
+test("a dead recoverer's guard is recovered too, and the slot with it", () => {
+  const dir = tmp();
+  const locks = path.join(dir, 'locks');
+  fs.mkdirSync(locks);
+  const dead = holder(deadPid());
+  fs.writeFileSync(path.join(locks, 'supabase.lock'), JSON.stringify(dead));
+  fs.writeFileSync(path.join(locks, `supabase.lock.recover-${dead.token}`), JSON.stringify(holder(deadPid())));
+  const r = run(locks, 'supabase', cmd(fixture(dir), path.join(dir, 'a')), {}, { timeout: 15000 });
+  assert.equal(r.status, 0, `${r.error?.code ?? ''} ${r.stderr}`);
+  assert.match(r.stderr, /recovered/i);
+  assert.ok(fs.existsSync(path.join(dir, 'a.end')));
+  assert.deepEqual(fs.readdirSync(locks), [], 'left a lock or guard file behind');
 });
 
 test('a command already inside the slot runs the slot again without waiting for itself', () => {
