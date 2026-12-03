@@ -50,10 +50,9 @@ export function expiryMarker(dir) {
 }
 
 // An expired build prints "This build of kotlin-server has expired." on stderr and exits 7 (271.2085.0, 2026-12-03).
-// Only the server's own phrase counts: a working server may log that a token or session has expired, and the marker
-// would then never clear.
+// Only the server's own phrase counts: a working server may log that a token or session has expired, and IntelliJ
+// launchers exit 7 for other start-up errors too, so neither alone leaves a marker.
 const EXPIRED_TEXT = /build of kotlin-server has expired/i;
-const EXPIRED_EXIT = 7;
 
 /**
  * Runs the server with stdin and stdout inherited, so the LSP stream never passes through this process. Its stderr is
@@ -92,7 +91,6 @@ export function runServer(command, args, dir) {
   };
   child.on('exit', (exitCode, signal) => {
     code = exitCode ?? (signal ? 1 : 0);
-    if (exitCode === EXPIRED_EXIT) expired = true;
     // 'close' waits for stderr to drain; a grandchild still holding the pipe must not keep the launcher alive.
     setTimeout(finish, 2000).unref();
   });

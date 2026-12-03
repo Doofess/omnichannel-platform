@@ -36,10 +36,10 @@ describe('runServer: expiry marker', () => {
     assert.ok(fs.existsSync(expiryMarker(r.dir)), 'marker missing');
   });
 
-  it('leaves the marker on exit 7 alone', () => {
+  it('leaves no marker on exit 7 without the phrase (IntelliJ launchers use 7 for other start-up errors)', () => {
     const r = launch(`process.exit(7);\n`);
     assert.equal(r.status, 7);
-    assert.ok(fs.existsSync(expiryMarker(r.dir)), 'marker missing');
+    assert.ok(!fs.existsSync(expiryMarker(r.dir)), 'unexpected marker');
   });
 
   it('leaves the marker when the expiry text arrives split across writes, whatever the exit code', () => {
