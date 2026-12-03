@@ -63,12 +63,24 @@ export function runServer(command, args, dir) {
   const child = spawn(command, args, { stdio: ['inherit', 'inherit', 'pipe'], windowsHide: true });
   let expired = false;
   let tail = '';
+  let stderrOpen = true;
+  // A parent that closes our stderr must not crash the launcher (EPIPE) and take the LSP session down with it; the
+  // server's log is then dropped, and its stderr is still read, so the server never blocks on a full pipe.
+  process.stderr.on('error', () => {
+    stderrOpen = false;
+    child.stderr.resume();
+  });
   child.stderr.on('data', (chunk) => {
-    process.stderr.write(chunk);
     // The text may arrive split across chunks, so the end of the previous one is kept.
     const text = tail + chunk.toString('latin1');
     if (EXPIRED_TEXT.test(text)) expired = true;
     tail = text.slice(-64); // longer than the phrase, so a split one is still seen whole
+    if (!stderrOpen || process.stderr.destroyed) return;
+    // Backpressure: hold the server's stderr until the parent has taken what is queued.
+    if (!process.stderr.write(chunk)) {
+      child.stderr.pause();
+      process.stderr.once('drain', () => child.stderr.resume());
+    }
   });
   child.on('error', (e) => {
     process.stderr.write(`kotlin-lsp failed to start: ${e.message}\n`);

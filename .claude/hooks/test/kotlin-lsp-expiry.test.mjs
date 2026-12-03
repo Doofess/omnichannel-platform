@@ -1,7 +1,8 @@
 // The Kotlin launcher's expiry marker (#276): runServer passes the server's stdio through and leaves a marker in the
 // install folder when the server reports that its build has expired. Fake servers are Node scripts.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -13,6 +14,10 @@ after(cleanup);
 const moduleUrl = pathToFileURL(path.resolve(HOOKS, '..', 'skills', 'kotlin-lsp', 'kotlin-lsp.mjs')).href;
 const { expiryMarker } = await import(moduleUrl);
 
+/** Node code that calls runServer as launch.mjs does, on the fake server script `server`, with install folder `dir`. */
+const driverFor = (server, dir) => `import { runServer } from ${JSON.stringify(moduleUrl)};
+runServer(${JSON.stringify(process.execPath)}, [${JSON.stringify(server)}, '--stdio'], ${JSON.stringify(dir)});`;
+
 /**
  * Runs runServer (as launch.mjs does) on the fake server `source`, with `input` on stdin; returns raw stdout bytes.
  * `marked` puts a marker in the install folder first, as an earlier expired run would have.
@@ -21,10 +26,9 @@ function launch(source, input = Buffer.alloc(0), { marked = false } = {}) {
   const dir = tmpDir('klsp-expiry-');
   const server = write(dir, 'fake-server.mjs', source);
   if (marked) fs.writeFileSync(expiryMarker(dir), 'expired\n');
-  const driver = `import { runServer } from ${JSON.stringify(moduleUrl)};
-runServer(${JSON.stringify(process.execPath)}, [${JSON.stringify(server)}, '--stdio'], ${JSON.stringify(dir)});`;
-  const r = spawnSync(process.execPath, ['--input-type=module', '-e', driver], {
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', driverFor(server, dir)], {
     input,
+    maxBuffer: 64 * 1024 * 1024,
     timeout: 15000,
     windowsHide: true,
   });
@@ -101,5 +105,47 @@ describe('runServer: stdio pass-through', () => {
     assert.ok(Buffer.compare(r.stdout, input) === 0, `stdout differs: ${r.stdout.length} bytes, sent ${input.length}`);
     assert.match(r.stderr, /server log line/);
     assert.ok(!fs.existsSync(expiryMarker(r.dir)), 'unexpected marker');
+  });
+
+  it('passes a large stderr through whole, in order', () => {
+    const r = launch(
+      `const line = (i) => 'log ' + String(i).padStart(7, '0') + ' ' + 'x'.repeat(100) + '\\n';
+let i = 0;
+const more = () => { while (i < 40000) { if (!process.stderr.write(line(i++))) return process.stderr.once('drain', more); }
+  process.stdout.write('done', () => process.exit(0)); };
+more();\n`,
+    );
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout.toString(), 'done');
+    const lines = r.stderr.split('\n').filter(Boolean);
+    assert.equal(lines.length, 40000);
+    assert.equal(lines.at(-1).slice(0, 11), 'log 0039999');
+  });
+
+  it('keeps running and passes stdout through when its own stderr is closed', async () => {
+    // The fake server logs 4 MB, far past a pipe's buffer, so the launcher's copies hit the closed pipe.
+    const dir = tmpDir('klsp-expiry-');
+    const server = write(
+      dir,
+      'fake-server.mjs',
+      `const chunk = 'x'.repeat(65536) + '\\n';
+let i = 0;
+const more = () => { while (i < 64) { if (!process.stderr.write(chunk)) { i++; return process.stderr.once('drain', more); } i++; }
+  process.stdout.write('done', () => process.exit(0)); };
+more();\n`,
+    );
+    const child = spawn(process.execPath, ['--input-type=module', '-e', driverFor(server, dir)], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    child.stderr.destroy();
+    child.stdin.end();
+    let out = '';
+    child.stdout.on('data', (c) => (out += c));
+    const timer = setTimeout(() => child.kill(), 15000);
+    const [code] = await once(child, 'close');
+    clearTimeout(timer);
+    assert.equal(out, 'done');
+    assert.equal(code, 0);
   });
 });
