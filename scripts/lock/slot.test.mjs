@@ -193,6 +193,43 @@ test('a command already inside the slot runs the slot again without waiting for 
   assert.ok(fs.existsSync(path.join(dir, 'b.end')));
 });
 
+// Review of #240, finding 6: extra words (`pnpm test:db -- -t ...`, the gate's own "$@") reach the command intact, run
+// as a program file (node, or the gate's bash.exe, by a path with a space) and as a shim found on PATH (vitest, pnpm),
+// which on Windows is a .cmd that cmd.exe parses a second time.
+const WORDS = [
+  '-t', 'say "hi" & more', 'a"&echo INJECTED', '%SLOT_T%', '$SLOT_T', '`echo x`', "it's", 'a\\b', 'trail\\', 'C:\\with space\\',
+  '^caret', '(paren)', '!bang!', 'semi;colon', 'pipe|x', '<in>', '*?', 'comma,x', '', 'plain', '--flag=value',
+];
+
+function argvTargets() {
+  const dir = path.join(tmp(), 'with space');
+  fs.mkdirSync(dir);
+  const argv = path.join(dir, 'argv.mjs');
+  fs.writeFileSync(argv, `import fs from 'node:fs';\nfs.writeFileSync(process.argv[2], JSON.stringify(process.argv.slice(3)));\n`);
+  if (process.platform === 'win32') {
+    // Shaped like pnpm's node_modules/.bin shim: %* forwarded inside an IF block.
+    fs.writeFileSync(path.join(dir, 'argvshim.cmd'), `@SETLOCAL\r\n@IF EXIST "%~dp0\\nothing.exe" (\r\n  "%~dp0\\nothing.exe" %*\r\n) ELSE (\r\n  "${process.execPath}" "%~dp0\\argv.mjs" %*\r\n)\r\n`);
+  } else {
+    fs.writeFileSync(path.join(dir, 'argvshim'), `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/argv.mjs" "$@"\n`, { mode: 0o755 });
+  }
+  return { dir, argv };
+}
+
+for (const target of ['a program file', 'a shim on PATH']) {
+  test(`extra words reach ${target} intact`, () => {
+    const { dir, argv } = argvTargets();
+    const out = path.join(dir, 'out.json');
+    const program = target === 'a program file' ? [process.execPath, argv] : ['argvshim'];
+    const e = env(path.join(dir, 'locks'), { SLOT_T: 'EXPANDED' });
+    const key = Object.keys(e).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+    e[key] = `${dir}${path.delimiter}${e[key]}`;
+    const r = spawnSync(process.execPath, [SLOT, 'supabase', ...program, out, ...WORDS], { env: e, encoding: 'utf8', timeout: 15000 });
+    assert.equal(r.status, 0, `${r.error?.code ?? ''} ${r.stdout} ${r.stderr}`);
+    assert.doesNotMatch(r.stdout, /INJECTED|EXPANDED/, 'a word ran as a command or was expanded');
+    assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')), WORDS);
+  });
+}
+
 test('an unknown slot is refused', () => {
   const dir = tmp();
   const r = run(path.join(dir, 'locks'), 'gradle', cmd(fixture(dir), path.join(dir, 'a')));

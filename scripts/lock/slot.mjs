@@ -141,21 +141,56 @@ function release({ file, token }) {
   if (owner && owner.token === token) fs.rmSync(file, { force: true });
 }
 
-// Windows keeps backslashes literal (paths), so only quotes are escaped there; sh also needs \, $ and ` escaped.
-const SPECIAL = process.platform === 'win32' ? /(")/g : /(["\\$`])/g;
-const quote = (a) => (/^[\w@%+=:,./\\-]+$/.test(a) ? a : `"${a.replace(SPECIAL, '\\$1')}"`);
+// Words joined into one line the shell gives back word for word (review of #240, finding 6). On POSIX each word is
+// single-quoted unless it holds only characters sh leaves alone.
+const shQuote = (a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replaceAll("'", `'\\''`)}'`);
+
+// On Windows the words go through cmd.exe, since vitest, supabase and pnpm are .cmd shims that only a shell runs
+// (spawning one directly fails with EINVAL). Ported from cross-spawn 7.0.6 (lib/util/escape.js, MIT; after
+// https://qntm.org/cmd), Node built-ins only: each argument is quoted for the program's own parser, then every cmd
+// metacharacter, quotes included, is caret-escaped so cmd never sees an operator, a quote or a %VAR%. A batch file
+// parses its %* once more, so its arguments are escaped twice.
+const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
+function cmdArgument(a, batch) {
+  let s = a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, '$1$1');
+  s = `"${s}"`.replace(CMD_META, '^$1');
+  return batch ? s.replace(CMD_META, '^$1') : s;
+}
+
+// The file cmd.exe runs for a program word: the word itself when it names a file, else the first PATHEXT match in
+// the current folder and then on PATH, as cmd searches.
+function cmdProgram(word) {
+  const exts = (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
+  const dirs = /[\\/]/.test(word) ? [''] : [process.cwd(), ...(process.env.PATH || '').split(';').filter(Boolean)];
+  for (const d of dirs) {
+    for (const name of [...(path.extname(word) ? [word] : []), ...exts.map((e) => word + e)]) {
+      const f = path.join(d, name);
+      if (fs.statSync(f, { throwIfNoEntry: false })?.isFile()) return f;
+    }
+  }
+  return word;
+}
+
+function commandLine([program, ...args]) {
+  if (process.platform !== 'win32') return [program, ...args].map(shQuote).join(' ');
+  const batch = /\.(cmd|bat)$/i.test(cmdProgram(program));
+  // A program path is quoted, since the program splits its own path at a bare space. A bare name is not: cmd gives a
+  // batch file it found on PATH by a quoted name the wrong %~dp0, and pnpm's shims find their script by it.
+  const word = /[\\/]/.test(program) ? cmdArgument(path.normalize(program), false) : program.replace(CMD_META, '^$1');
+  return [word, ...args.map((a) => cmdArgument(a, batch))].join(' ');
+}
 
 async function main() {
   const [slot, ...rest] = process.argv.slice(2);
-  // One argument is a whole command line, taken as is; several are words, re-quoted where the shell would split them.
-  const command = rest.length === 1 ? rest[0] : rest.map(quote).join(' ');
+  // One argument is a whole command line, taken as is; several are words, escaped so the shell passes each one intact.
+  const command = rest.length === 1 ? rest[0] : rest.length ? commandLine(rest) : '';
   if (!SLOTS.includes(slot) || !command) {
     console.error(`usage: node scripts/lock/slot.mjs <${SLOTS.join('|')}> <command...>`);
     process.exit(2);
   }
   // Reentrant: a command already running inside this slot (the gate re-running itself through the helper) goes straight on.
   const held = (process.env.OMNI_LOCK_HELD || '').split(',').filter(Boolean);
-  const lock = held.includes(slot) ? null : await acquire(slot, command);
+  const lock = held.includes(slot) ? null : await acquire(slot, rest.join(' ')); // the words as typed, for "held by"
   if (lock) process.on('exit', () => release(lock));
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.on(sig, () => {}); // the child gets the signal too; this process exits, and releases, when the child does
