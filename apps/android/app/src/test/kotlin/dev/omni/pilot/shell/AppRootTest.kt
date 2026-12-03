@@ -393,6 +393,8 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("tab-home") }
         rule.openMenuTab("branch")
         openCard()
+        // The card's frame shows while the card still loads; its edit button comes with it.
+        rule.waitUntil(5_000) { rule.onAllTags("card-edit") }
         tap("card-edit")
         rule.waitUntil(5_000) { rule.onAllTags("cert-add") }
         tap("cert-add")
