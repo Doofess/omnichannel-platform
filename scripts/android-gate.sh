@@ -58,6 +58,9 @@ fi
 echo "logs: $L"
 # The machine's zone, cores and the JVM's locale and encoding, so a failure only one machine shows can be compared (#260).
 echo "android: env utc-offset=$(date +%z) cpus=$(nproc 2>/dev/null) $(java -XshowSettings:properties -version 2>&1 | grep -E '^ *(user\.(language|country)|file\.encoding) =' | tr -d ' ' | tr '\n' ' ')"
+# An earlier run's results go first, so a build that fails before its tests run prints none of them as this run's
+# (review of #240, finding 7). Not filtered by file age: Gradle keeps a test task's results when it is up to date.
+rm -rf apps/android/app/build/test-results/testDebugUnitTest
 if (cd apps/android && ./gradlew --no-daemon -q testDebugUnitTest lintDebug assembleDebug) >"$L/gate-android.log" 2>&1; then
   echo "android: tests ok"
 else
