@@ -17,8 +17,8 @@ Upstream commit: `0fbfda5a91f4adc311daca25acc99132f40f0b6e (2026-11-25)`
 
 ## Bumping the Kotlin server version
 
-1. Change `KOTLIN_LSP_VERSION` in `kotlin-lsp.mjs`, and the version named in `plugin.json`'s `description`.
-2. Run `npx -y pnpm@12.4.1 setup:kotlin-lsp` (installs the new folder beside the old one; delete old folders by hand) and `node --test .claude/hooks/test/kotlin-lsp.test.mjs`; update the version the test expects.
+1. Grep the repo for the old version and change every live mention; history docs under `docs/` stay as written. The code reads only `KOTLIN_LSP_VERSION` in `kotlin-lsp.mjs`.
+2. Run `npx -y pnpm@12.4.1 setup:kotlin-lsp` (installs the new folder beside the old one; delete old folders by hand) and `node --test .claude/hooks/test/kotlin-lsp.test.mjs`.
 3. Bump `version` in `plugin.json` so Claude Code reloads the plugin.
 
 ## Taking a newer upstream manifest
