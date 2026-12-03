@@ -56,8 +56,9 @@ async function kotlinWarning() {
       return `kotlin-lsp ${KOTLIN_LSP_VERSION} is not installed, so Kotlin diagnostics are off: run npx -y pnpm@12.4.1 setup:kotlin-lsp.`;
     }
     // Guard: an expired build still has its binary but exits 7 at every start, and the plugin fails without a word (#276).
-    if (existsSync(expiryMarker(dir))) {
-      return `kotlin-lsp ${KOTLIN_LSP_VERSION} has expired, so Kotlin diagnostics are off: bump the pin by the steps in .claude/skills/kotlin-lsp/VENDOR.md.`;
+    const marker = expiryMarker(dir);
+    if (existsSync(marker)) {
+      return `kotlin-lsp ${KOTLIN_LSP_VERSION} has expired, so Kotlin diagnostics are off: bump the pin by the steps in .claude/skills/kotlin-lsp/VENDOR.md. A false alarm clears by deleting ${marker}.`;
     }
     return null;
   } catch {

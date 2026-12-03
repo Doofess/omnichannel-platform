@@ -389,10 +389,13 @@ const kotlinLsp = await import(new URL('../../skills/kotlin-lsp/kotlin-lsp.mjs',
 describe('session-start: kotlin-lsp expired warning', () => {
   it('warns while the pinned install carries the expiry marker, and points at the bump steps', () => {
     const lad = localAppData();
-    fs.writeFileSync(kotlinLsp.expiryMarker(kotlinLsp.installDir({ LOCALAPPDATA: lad })), 'expired\n');
+    const marker = kotlinLsp.expiryMarker(kotlinLsp.installDir({ LOCALAPPDATA: lad }));
+    fs.writeFileSync(marker, 'expired\n');
     const ctx = ctxOf(repo(), { lad });
     assert.match(ctx, /kotlin-lsp \S+ has expired, so Kotlin diagnostics are off/);
     assert.match(ctx, /\.claude\/skills\/kotlin-lsp\/VENDOR\.md/);
+    // Named in full, so a false alarm can be cleared by deleting it.
+    assert.ok(ctx.includes(marker), `marker path missing from: ${ctx}`);
     assert.doesNotMatch(ctx, /is not installed/);
   });
 
