@@ -34,7 +34,7 @@ function alive(pid) {
 // The holder a lock file names; null when there is no file. A file that names no holder (empty, half-written, NULs
 // after a crash, JSON without a pid) is judged by its own file time, never the reader's clock: stamping it "now"
 // on every read kept its grace from ever ending, so every caller waited forever (#251).
-function readOwner(file) {
+export function readOwner(file) {
   let text;
   try {
     text = fs.readFileSync(file, 'utf8');
@@ -64,7 +64,7 @@ function isDead(owner) {
   return !alive(owner.pid);
 }
 
-function tryCreate(file, me) {
+export function tryCreate(file, me) {
   try {
     fs.writeFileSync(file, JSON.stringify(me), { flag: 'wx' });
     return true;
@@ -74,26 +74,31 @@ function tryCreate(file, me) {
   }
 }
 
-// Moves a dead holder's file aside under a unique name, so two waiters recovering at once never remove a fresh lock:
-// if what was moved is not the dead holder's file after all, it is put back with an exclusive link.
-function recover(file, dead) {
-  const aside = `${file}.dead-${process.pid}-${randomUUID()}`;
+// Which holder a lock file names: its token, or for a file that names none, its file time. Safe as a file name part.
+const generation = (o) => String(o.empty ? `m${o.mtime}` : (o.token ?? `p${o.pid}`)).replace(/[^\w.-]/g, '_');
+
+// Removes a dead holder's lock in one exclusive step; true when it did. Only the waiter that creates the guard file
+// named for that holder may remove the lock, and only while the lock still names that holder: nothing else removes or
+// replaces a lock file that names a holder, so the slot is never empty between the look and the removal. An earlier
+// move-aside-and-put-back left the slot empty for a moment, and a third waiter got in beside the new holder (review of
+// #240, finding 3). The guard is per holder, so a recoverer killed inside the step leaves a guard that is judged by
+// its own pid and recovered the same way, never broken by age.
+export function recover(file, dead, step = () => {}) {
+  const guard = `${file}.recover-${generation(dead)}`;
+  if (!tryCreate(guard, { pid: process.pid, token: randomUUID() })) {
+    const other = readOwner(guard);
+    if (other && isDead(other)) recover(guard, other); // its recoverer died inside the step
+    return false;
+  }
   try {
-    fs.renameSync(file, aside);
-  } catch {
-    return;
+    const now = readOwner(file);
+    step(); // test seam: a test races a third waiter here, between the last look and the removal
+    if (!now || generation(now) !== generation(dead) || !isDead(now)) return false;
+    fs.rmSync(file, { force: true });
+    return true;
+  } finally {
+    fs.rmSync(guard, { force: true });
   }
-  const moved = readOwner(aside);
-  // Any readable holder other than the dead one goes back, also when the dead file named none: a second waiter that
-  // judged the same unreadable file dead would otherwise move the first waiter's fresh lock aside and delete it.
-  if (moved && !moved.empty && moved.token !== dead.token) {
-    try {
-      fs.linkSync(aside, file);
-    } catch {
-      /* someone took the slot meanwhile; the moved holder will find its file gone on release */
-    }
-  }
-  fs.rmSync(aside, { force: true });
 }
 
 const describe = (o) =>
@@ -117,12 +122,13 @@ async function acquire(slot, command) {
     const owner = readOwner(file);
     if (!owner) continue;
     if (isDead(owner)) {
-      console.error(`lock: slot '${slot}' was held by ${describe(owner)}, which is gone; recovering it`);
-      recover(file, owner);
-      continue;
-    }
-    // SIM 0008: a waiting caller says what it waits for, so a background run reads as waiting, not hanging.
-    if (!said || Date.now() - said >= REPEAT_MS) {
+      if (recover(file, owner)) {
+        console.error(`lock: slot '${slot}' was held by ${describe(owner)}, which is gone; recovered it`);
+        continue;
+      }
+      // Another waiter is recovering it: poll, so this loop never spins while that waiter holds the guard.
+    } else if (!said || Date.now() - said >= REPEAT_MS) {
+      // SIM 0008: a waiting caller says what it waits for, so a background run reads as waiting, not hanging.
       console.error(`lock: waiting for slot '${slot}' (${lockDir()}), held by ${describe(owner)}`);
       said = Date.now();
     }
@@ -135,21 +141,56 @@ function release({ file, token }) {
   if (owner && owner.token === token) fs.rmSync(file, { force: true });
 }
 
-// Windows keeps backslashes literal (paths), so only quotes are escaped there; sh also needs \, $ and ` escaped.
-const SPECIAL = process.platform === 'win32' ? /(")/g : /(["\\$`])/g;
-const quote = (a) => (/^[\w@%+=:,./\\-]+$/.test(a) ? a : `"${a.replace(SPECIAL, '\\$1')}"`);
+// Words joined into one line the shell gives back word for word (review of #240, finding 6). On POSIX each word is
+// single-quoted unless it holds only characters sh leaves alone.
+const shQuote = (a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replaceAll("'", `'\\''`)}'`);
+
+// On Windows the words go through cmd.exe, since vitest, supabase and pnpm are .cmd shims that only a shell runs
+// (spawning one directly fails with EINVAL). Ported from cross-spawn 7.0.6 (lib/util/escape.js, MIT; after
+// https://qntm.org/cmd), Node built-ins only: each argument is quoted for the program's own parser, then every cmd
+// metacharacter, quotes included, is caret-escaped so cmd never sees an operator, a quote or a %VAR%. A batch file
+// parses its %* once more, so its arguments are escaped twice.
+const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
+function cmdArgument(a, batch) {
+  let s = a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, '$1$1');
+  s = `"${s}"`.replace(CMD_META, '^$1');
+  return batch ? s.replace(CMD_META, '^$1') : s;
+}
+
+// The file cmd.exe runs for a program word: the word itself when it names a file, else the first PATHEXT match in
+// the current folder and then on PATH, as cmd searches.
+function cmdProgram(word) {
+  const exts = (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
+  const dirs = /[\\/]/.test(word) ? [''] : [process.cwd(), ...(process.env.PATH || '').split(';').filter(Boolean)];
+  for (const d of dirs) {
+    for (const name of [...(path.extname(word) ? [word] : []), ...exts.map((e) => word + e)]) {
+      const f = path.join(d, name);
+      if (fs.statSync(f, { throwIfNoEntry: false })?.isFile()) return f;
+    }
+  }
+  return word;
+}
+
+function commandLine([program, ...args]) {
+  if (process.platform !== 'win32') return [program, ...args].map(shQuote).join(' ');
+  const batch = /\.(cmd|bat)$/i.test(cmdProgram(program));
+  // A program path is quoted, since the program splits its own path at a bare space. A bare name is not: cmd gives a
+  // batch file it found on PATH by a quoted name the wrong %~dp0, and pnpm's shims find their script by it.
+  const word = /[\\/]/.test(program) ? cmdArgument(path.normalize(program), false) : program.replace(CMD_META, '^$1');
+  return [word, ...args.map((a) => cmdArgument(a, batch))].join(' ');
+}
 
 async function main() {
   const [slot, ...rest] = process.argv.slice(2);
-  // One argument is a whole command line, taken as is; several are words, re-quoted where the shell would split them.
-  const command = rest.length === 1 ? rest[0] : rest.map(quote).join(' ');
+  // One argument is a whole command line, taken as is; several are words, escaped so the shell passes each one intact.
+  const command = rest.length === 1 ? rest[0] : rest.length ? commandLine(rest) : '';
   if (!SLOTS.includes(slot) || !command) {
     console.error(`usage: node scripts/lock/slot.mjs <${SLOTS.join('|')}> <command...>`);
     process.exit(2);
   }
   // Reentrant: a command already running inside this slot (the gate re-running itself through the helper) goes straight on.
   const held = (process.env.OMNI_LOCK_HELD || '').split(',').filter(Boolean);
-  const lock = held.includes(slot) ? null : await acquire(slot, command);
+  const lock = held.includes(slot) ? null : await acquire(slot, rest.join(' ')); // the words as typed, for "held by"
   if (lock) process.on('exit', () => release(lock));
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.on(sig, () => {}); // the child gets the signal too; this process exits, and releases, when the child does
@@ -164,4 +205,4 @@ async function main() {
   child.on('close', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
 }
 
-await main();
+if (import.meta.main) await main();
