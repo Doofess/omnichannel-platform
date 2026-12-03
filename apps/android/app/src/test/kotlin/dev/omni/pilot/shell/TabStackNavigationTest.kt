@@ -482,6 +482,8 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("appointment-detail") }
         assertTrue("opened the detail, not left on Home", !exists("home"))
         rule.onNodeWithTag("tab-home").assertIsSelected()
+        // The detail's frame shows while the appointment still loads; the member link comes with it.
+        rule.waitUntil(5_000) { exists("appt-member-link") }
         tap("appt-member-link")
         rule.waitUntil(5_000) { exists("member-book") }
         tap("member-book")
