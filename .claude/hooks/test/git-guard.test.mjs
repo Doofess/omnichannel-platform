@@ -128,6 +128,7 @@ describe("git-guard, every session: no discards in the lead's checkout", PARALLE
     'git stash drop',
     'git switch --discard-changes other',
     'git rm -f a.txt',
+    'git rm -rf docs',
     'cd docs && git checkout -- .',
   ]) {
     it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, {}, /lead's checkout/));
@@ -143,6 +144,9 @@ describe("git-guard, every session: no discards in the lead's checkout", PARALLE
     'git checkout -b fresh',
     'git merge --abort',
     'git rm --cached a.txt',
+    // PR #240 round-2 finding 7: with --cached, rm touches only the index, forced or not.
+    'git rm --cached -f a.txt',
+    'git rm -f --cached a.txt',
   ]) {
     it(`allows: ${cmd}`, () => allowedEverywhere(cmd, {}));
   }
@@ -272,6 +276,15 @@ describe('git-guard, read-only roles: git reads only', PARALLEL, () => {
     'git branch --contains HEAD',
     'git tag',
     'git tag -l "v*"',
+    // PR #240 round-2 finding 6: the options that imply --list take an operand, and stay reads.
+    'git tag --contains HEAD',
+    'git tag --contains=HEAD',
+    'git tag --no-contains HEAD',
+    'git tag --points-at HEAD',
+    'git tag --merged integ',
+    'git tag --no-merged integ',
+    'git tag --sort refname',
+    'git tag --sort=-v:refname --merged integ "v*"',
     'git stash list',
     'git config --get user.name',
     'git worktree list',
@@ -290,6 +303,9 @@ describe('git-guard, read-only roles: git reads only', PARALLEL, () => {
     'git stash',
     'git branch new-one',
     'git tag v1',
+    'git tag -d v1 --contains x',
+    'git tag --contains x -fa v1',
+    'git tag --sort=refname v9', // --sort does not imply --list, so git creates v9
     'git config user.name X',
     'git merge integ',
     'git push origin integ',

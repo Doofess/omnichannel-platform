@@ -138,7 +138,9 @@ function discards(call) {
     case 'switch':
       return hasFlag(args, 'f', '--force', '--discard-changes') ? 'git switch --discard-changes or --force' : null;
     case 'rm':
-      return hasFlag(args, 'f', '--force') ? 'git rm --force' : null;
+      // Also: with --cached, rm touches only the index and the working tree keeps the file, so only that form passes forced.
+      if (hasFlag(args, null, '--cached')) return null;
+      return hasFlag(args, 'f', '--force') ? 'git rm --force (`git rm --cached` passes)' : null;
     case 'checkout-index':
       // Also: without --force it keeps a file that already exists, so only the forced form overwrites changes.
       return hasFlag(args, 'f', '--force') ? 'git checkout-index --force (without it, existing files are kept)' : null;
@@ -237,9 +239,13 @@ const TAG_WRITES = ['-d', '--delete', '-a', '--annotate', '-s', '--sign', '-u', 
 
 const writesBranch = (args) => options(args).some((a) => BRANCH_WRITES.includes(a.split('=')[0]) || (/^-[a-zA-Z]{2,}$/.test(a) && /[dDmMcCfut]/.test(a)));
 const listsBranches = (args) => !writesBranch(args) && (operands(args).length === 0 || options(args).some((a) => BRANCH_LISTS.includes(a.split('=')[0])));
+// The options that put `git tag` in list mode, so its operands are patterns or their values; the rest create a tag.
+// --sort is not among them: `git tag --sort=refname v9` creates v9, so --sort counts only as taking a value.
+const TAG_LISTS = ['-l', '--list', '--contains', '--no-contains', '--points-at', '--merged', '--no-merged'];
+const writesTag = (args) => options(args).some((a) => TAG_WRITES.includes(a.split('=')[0]) || (/^-[a-zA-Z]{2,}$/.test(a) && /[dasufmFe]/.test(a)));
 const listsTags = (args) =>
-  !options(args).some((a) => TAG_WRITES.includes(a.split('=')[0])) &&
-  (operands(args).length === 0 || options(args).some((a) => a === '-l' || a === '--list' || /^-n\d*$/.test(a)));
+  !writesTag(args) &&
+  (operands(args, ['--sort']).length === 0 || options(args).some((a) => TAG_LISTS.includes(a.split('=')[0]) || /^-n\d*$/.test(a)));
 
 /** Whether a git call only reads. */
 function onlyReads({ sub, args }) {
