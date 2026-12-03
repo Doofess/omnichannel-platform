@@ -50,7 +50,9 @@ export function expiryMarker(dir) {
 }
 
 // An expired build prints "This build of kotlin-server has expired." on stderr and exits 7 (271.2085.0, 2026-12-03).
-const EXPIRED_TEXT = /has expired/i;
+// Only the server's own phrase counts: a working server may log that a token or session has expired, and the marker
+// would then never clear.
+const EXPIRED_TEXT = /build of kotlin-server has expired/i;
 const EXPIRED_EXIT = 7;
 
 /**
@@ -67,7 +69,7 @@ export function runServer(command, args, dir) {
     // The text may arrive split across chunks, so the end of the previous one is kept.
     const text = tail + chunk.toString('latin1');
     if (EXPIRED_TEXT.test(text)) expired = true;
-    tail = text.slice(-32);
+    tail = text.slice(-64); // longer than the phrase, so a split one is still seen whole
   });
   child.on('error', (e) => {
     process.stderr.write(`kotlin-lsp failed to start: ${e.message}\n`);

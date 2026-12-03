@@ -43,9 +43,18 @@ describe('runServer: expiry marker', () => {
   });
 
   it('leaves the marker when the expiry text arrives split across writes, whatever the exit code', () => {
-    const r = launch(`process.stderr.write('build has ex'); setTimeout(() => { process.stderr.write('pired\\n'); process.exit(1); }, 100);\n`);
+    const r = launch(
+      `process.stderr.write('This build of k'); setTimeout(() => { process.stderr.write('otlin-server has expired.\\n'); process.exit(1); }, 100);\n`,
+    );
     assert.equal(r.status, 1);
     assert.ok(fs.existsSync(expiryMarker(r.dir)), 'marker missing');
+  });
+
+  it('leaves no marker when a working server logs that something else has expired', () => {
+    const r = launch(`process.stderr.write('the session token has expired\\n'); process.exit(0);\n`);
+    assert.equal(r.status, 0);
+    assert.match(r.stderr, /the session token has expired/);
+    assert.ok(!fs.existsSync(expiryMarker(r.dir)), 'unexpected marker');
   });
 
   it('leaves no marker for another failure', () => {
