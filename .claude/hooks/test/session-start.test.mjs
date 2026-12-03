@@ -384,3 +384,28 @@ describe('session-start: import failure', () => {
     assert.equal(r.json.hookSpecificOutput.additionalContext, 'Branch work, 0 uncommitted files.');
   });
 });
+
+// #276: the launcher leaves a marker in the install folder when the pinned build reports that it has expired.
+const kotlinLsp = await import(new URL('../../skills/kotlin-lsp/kotlin-lsp.mjs', import.meta.url).href);
+
+describe('session-start: kotlin-lsp expired warning', () => {
+  it('warns while the pinned install carries the expiry marker, and points at the bump steps', () => {
+    const lad = localAppData();
+    const marker = kotlinLsp.expiryMarker(kotlinLsp.installDir({ LOCALAPPDATA: lad }));
+    fs.writeFileSync(marker, 'expired\n');
+    const ctx = ctxOf(repo(), { lad });
+    assert.match(ctx, /kotlin-lsp \S+ has expired, so Kotlin diagnostics are off/);
+    assert.match(ctx, /\.claude\/skills\/kotlin-lsp\/VENDOR\.md/);
+    // Named in full, so a false alarm can be cleared by deleting it.
+    assert.ok(ctx.includes(marker), `marker path missing from: ${ctx}`);
+    assert.doesNotMatch(ctx, /is not installed/);
+  });
+
+  it('is quiet when only an older install folder carries the marker (the pin was bumped)', () => {
+    const lad = localAppData();
+    const old = kotlinLsp.installDir({ LOCALAPPDATA: lad }, '0.0.1');
+    fs.mkdirSync(old, { recursive: true });
+    fs.writeFileSync(kotlinLsp.expiryMarker(old), 'expired\n');
+    assert.doesNotMatch(ctxOf(repo(), { lad }), /kotlin-lsp/);
+  });
+});

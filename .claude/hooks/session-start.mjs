@@ -50,9 +50,17 @@ async function kotlinWarning() {
   try {
     if (!process.env.LOCALAPPDATA) return null;
     const skillModule = new URL('../skills/kotlin-lsp/kotlin-lsp.mjs', import.meta.url);
-    const { installDir, serverCommand, KOTLIN_LSP_VERSION } = await import(skillModule.href);
-    if (existsSync(serverCommand(installDir()).command)) return null;
-    return `kotlin-lsp ${KOTLIN_LSP_VERSION} is not installed, so Kotlin diagnostics are off: run npx -y pnpm@12.4.1 setup:kotlin-lsp.`;
+    const { expiryMarker, installDir, serverCommand, KOTLIN_LSP_VERSION } = await import(skillModule.href);
+    const dir = installDir();
+    if (!existsSync(serverCommand(dir).command)) {
+      return `kotlin-lsp ${KOTLIN_LSP_VERSION} is not installed, so Kotlin diagnostics are off: run npx -y pnpm@12.4.1 setup:kotlin-lsp.`;
+    }
+    // Guard: an expired build still has its binary but exits 7 at every start, and the plugin fails without a word (#276).
+    const marker = expiryMarker(dir);
+    if (existsSync(marker)) {
+      return `kotlin-lsp ${KOTLIN_LSP_VERSION} has expired, so Kotlin diagnostics are off: bump the pin by the steps in .claude/skills/kotlin-lsp/VENDOR.md. A false alarm clears by deleting ${marker}.`;
+    }
+    return null;
   } catch {
     return null;
   }
