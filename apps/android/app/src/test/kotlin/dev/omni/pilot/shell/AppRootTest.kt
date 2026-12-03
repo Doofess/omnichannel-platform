@@ -343,12 +343,14 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("staff-card") }
     }
 
-    private fun lastCardRole() = env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).last().headers["x-acting-role"]
+    /** The acting role of the newest card read, or null before the first: the card's frame shows before its read is sent. */
+    private fun lastCardRole() = env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).lastOrNull()?.headers?.get("x-acting-role")
 
     @Test fun `a role switch on the Branch tab returns it to its root, releases the old card model and reads the card as the new role`() {
         val s = staffBranchTab()
         rule.openMenuTab("branch")
         openCard()
+        rule.waitUntil(5_000) { lastCardRole() != null }
         assertEquals("trainer", lastCardRole())
         assertEquals(cardModels(s).toString(), 1, cardModels(s, "trainer").size)
         runBlocking { s.prefs.setActingRole("a1", "b1", ActingRole.consultant) }
