@@ -1,7 +1,8 @@
 // PreToolUse (Bash|PowerShell|Monitor): git by role. Usage: node git-guard.mjs [<agent name>]
 // settings.json runs it with no name for every session: nobody force-pushes, writes global git config or discards
 // work in the lead's checkout or the main checkout. Each roster agent's file runs it again with its own name, and that
-// agent's role allows only the git verbs on its list (ROLE_OF, below).
+// agent's role allows only the git verbs on its list (ROLE_OF, below). The agents in GH_READ_ONLY also run only gh
+// reads (gh-reads.mjs).
 //
 // It reads git run directly, by a path, after a `cd` or `-C` (a `cd` inside `( ... )` lasts until its `)`), and git
 // named inside another word of a non-git command (`bash -c "git push"`, `xargs git push`). It catches honest mistakes,
@@ -10,6 +11,7 @@
 // are not read for git calls.
 import fs from 'node:fs';
 import path from 'node:path';
+import { ghWrite } from './gh-reads.mjs';
 import { analyze, git, mainCheckoutOf, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
 
 const isGitWord = (w) => /^(?:.*[\\/])?git(?:\.exe)?$/i.test(w);
@@ -220,6 +222,10 @@ const ROLE_OF = {
   'live-checker': 'reader',
 };
 
+// Guard reason (#279): these roles only read GitHub, so an injected page or a refused push can't turn into a GitHub write.
+const GH_READ_ONLY = new Set(['omni-reviewer', 'test-runner', 'live-checker', 'merger', 'scout']);
+const GH_WHY = 'this role reads GitHub and writes nothing to it';
+
 // The one-line reason beside each role's refusals.
 const WHY = {
   writer: "a writer's work reaches the integration branch only through the merger, from its own ticket branch in its own worktree",
@@ -385,8 +391,12 @@ function roleProblem(role, call, ctx) {
 runPre(
   (input) => {
     const command = input.tool_input?.command;
-    if (typeof command !== 'string' || !/git/i.test(command)) return undefined;
     const name = process.argv[2];
+    if (typeof command === 'string' && GH_READ_ONLY.has(name) && /gh/i.test(command)) {
+      const write = ghWrite(command, input.cwd);
+      if (write) return refusal(name, write, GH_WHY);
+    }
+    if (typeof command !== 'string' || !/git/i.test(command)) return undefined;
     const role = name ? ROLE_OF[name] : undefined;
     const ownDir = input.cwd ? topLevel(input.cwd) : null;
     const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir };
