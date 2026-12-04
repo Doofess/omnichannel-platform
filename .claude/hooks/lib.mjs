@@ -1,4 +1,6 @@
 // Shared helpers for the project's Claude Code hooks. Node built-ins only.
+// The command parsing below reads what the guards' promise covers, not every shell spelling (CLAUDE.md, The guards'
+// promise).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -187,6 +189,36 @@ export function topLevel(dir) {
   const r = git(['rev-parse', '--show-toplevel'], { cwd: d });
   const out = r.ok ? r.stdout.trim() : '';
   return out ? path.resolve(out) : null;
+}
+
+// ---------- gitleaks ----------
+
+// One source for where gitleaks is looked for: pre-commit.mjs scans with it, session-start.mjs warns when it is absent.
+export const GITLEAKS_INSTALL = 'winget install Gitleaks.Gitleaks -e --accept-source-agreements --accept-package-agreements';
+
+/** The gitleaks binary on PATH, else (Windows) in WinGet's folder under LOCALAPPDATA; null when neither has it. */
+export function findGitleaks() {
+  const win = process.platform === 'win32';
+  const exe = win ? 'gitleaks.exe' : 'gitleaks';
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (dir && fs.existsSync(path.join(dir, exe))) return path.join(dir, exe);
+  }
+  if (win && process.env.LOCALAPPDATA && !process.env.CLAUDE_HOOK_NO_GITLEAKS_FALLBACK) {
+    // winget adds the install to PATH for new processes only; a running Claude Code session may predate it.
+    const winget = path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet');
+    const link = path.join(winget, 'Links', exe);
+    if (fs.existsSync(link)) return link;
+    try {
+      const pkgs = path.join(winget, 'Packages');
+      for (const d of fs.readdirSync(pkgs)) {
+        const p = path.join(pkgs, d, exe);
+        if (d.startsWith('Gitleaks.Gitleaks') && fs.existsSync(p)) return p;
+      }
+    } catch {
+      /* not installed */
+    }
+  }
+  return null;
 }
 
 /** The branch worktree-create.mjs makes for the worktree named `name`: the branch that worktree starts on. */

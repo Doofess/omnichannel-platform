@@ -3,15 +3,15 @@
 // files, and gitleaks must find no secret in them. Judges the repo the command targets
 // (leading `cd <dir> &&` or `git -C <dir>`), and the union of the index and what `-a`,
 // `<paths>` or an earlier `git add` in the same command would add to it.
+// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { analyze, git, samePath, topLevel, runPre, toPosix } from './lib.mjs';
+import { analyze, findGitleaks, git, GITLEAKS_INSTALL, samePath, topLevel, runPre, toPosix } from './lib.mjs';
 
 const MANIFEST = 'FILE_MANIFEST.json';
-const GITLEAKS_INSTALL = 'winget install Gitleaks.Gitleaks -e --accept-source-agreements --accept-package-agreements';
 
 // ---------- parsing `git commit` ----------
 
@@ -117,30 +117,6 @@ function manifestProblems(repo, env, files) {
 }
 
 // ---------- gitleaks ----------
-
-function findGitleaks() {
-  const win = process.platform === 'win32';
-  const exe = win ? 'gitleaks.exe' : 'gitleaks';
-  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
-    if (dir && fs.existsSync(path.join(dir, exe))) return path.join(dir, exe);
-  }
-  if (win && process.env.LOCALAPPDATA && !process.env.CLAUDE_HOOK_NO_GITLEAKS_FALLBACK) {
-    // winget adds the install to PATH for new processes only; a running Claude Code session may predate it.
-    const winget = path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet');
-    const link = path.join(winget, 'Links', exe);
-    if (fs.existsSync(link)) return link;
-    try {
-      const pkgs = path.join(winget, 'Packages');
-      for (const d of fs.readdirSync(pkgs)) {
-        const p = path.join(pkgs, d, exe);
-        if (d.startsWith('Gitleaks.Gitleaks') && fs.existsSync(p)) return p;
-      }
-    } catch {
-      /* not installed */
-    }
-  }
-  return null;
-}
 
 function secretProblem(repo, env) {
   if (process.env.CLAUDE_HOOK_SKIP_GITLEAKS === '1') return null; // used by the hook tests only
