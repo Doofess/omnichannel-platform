@@ -1,7 +1,8 @@
 // PreToolUse (Bash|PowerShell|Monitor): git by role. Usage: node git-guard.mjs [<agent name>]
 // settings.json runs it with no name for every session: nobody force-pushes, writes global git config or discards
 // work in the lead's checkout or the main checkout. Each roster agent's file runs it again with its own name, and that
-// agent's role allows only the git verbs on its list (ROLE_OF, below).
+// agent's role allows only the git verbs on its list (ROLE_OF, below); a writer's commit records only files in its area
+// (agent-areas.mjs), whatever tool wrote them.
 //
 // It reads git run directly, by a path, after a `cd` or `-C` (a `cd` inside `( ... )` lasts until its `)`), and git
 // named inside another word of a non-git command (`bash -c "git push"`, `xargs git push`). It catches honest mistakes,
@@ -10,7 +11,8 @@
 // are not read for git calls.
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyze, git, mainCheckoutOf, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
+import { inArea, ownerOf } from './agent-areas.mjs';
+import { CD_COMMANDS, analyze, git, mainCheckoutOf, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
 
 const isGitWord = (w) => /^(?:.*[\\/])?git(?:\.exe)?$/i.test(w);
 // Guard reason (owner, 2026-12-01): the unwrapping of bash -c, pwsh -c, cmd /c, eval and xargs stays, because wrapping
@@ -20,23 +22,31 @@ const HOLDS_GIT = /(?:^|[\s;&|(`])(?:[^\s;&|(]*[\\/])?git(?:\.exe)?["']?\s+[\w-]
 const quote = (w) => `"${w.replaceAll('"', '\\"')}"`;
 const MAX_DEPTH = 3; // nested wrappers (`bash -c "pwsh -c ..."`) read this deep
 
-/** Every git call in `command`: { dir, sub, args }. */
-function gitCalls(command, cwd, depth = 0) {
+/**
+ * Every git call in `command`: { dir, sub, args, preceded }. `preceded`: a step other than a `cd` runs before it in the
+ * command (or before the wrapper holding it), so the files and index it acts on may differ from what the guard sees.
+ */
+function gitCalls(command, cwd, depth = 0, preceded = false) {
   const calls = [];
+  let before = preceded;
   for (const seg of analyze(command, cwd)) {
     if (seg.git) {
+      seg.git.preceded = before;
       calls.push(seg.git);
+      before = true;
       continue;
     }
-    if (depth >= MAX_DEPTH) continue;
-    const k = seg.words.findIndex((w, i) => i > 0 && isGitWord(w));
-    const inner = [];
-    if (k > 0) inner.push(...gitCalls(seg.words.slice(k).map(quote).join(' '), seg.dir, depth + 1));
-    for (const w of seg.words.slice(1)) if (HOLDS_GIT.test(w)) inner.push(...gitCalls(w, seg.dir, depth + 1));
-    // A GIT_DIR=-style prefix of the wrapper, or an `env GIT_DIR=x git ...` assignment before git, reaches the git inside.
-    const carried = [...seg.relocatedBy, ...relocatingVars(seg.words.slice(1, k > 0 ? k : undefined))];
-    for (const c of inner) c.relocatedBy = [...new Set([...carried, ...c.relocatedBy])];
-    calls.push(...inner);
+    if (depth < MAX_DEPTH) {
+      const k = seg.words.findIndex((w, i) => i > 0 && isGitWord(w));
+      const inner = [];
+      if (k > 0) inner.push(...gitCalls(seg.words.slice(k).map(quote).join(' '), seg.dir, depth + 1, before));
+      for (const w of seg.words.slice(1)) if (HOLDS_GIT.test(w)) inner.push(...gitCalls(w, seg.dir, depth + 1, before));
+      // A GIT_DIR=-style prefix of the wrapper, or an `env GIT_DIR=x git ...` assignment before git, reaches the git inside.
+      const carried = [...seg.relocatedBy, ...relocatingVars(seg.words.slice(1, k > 0 ? k : undefined))];
+      for (const c of inner) c.relocatedBy = [...new Set([...carried, ...c.relocatedBy])];
+      calls.push(...inner);
+    }
+    if (!CD_COMMANDS.has(seg.name)) before = true;
   }
   return calls;
 }
@@ -329,6 +339,122 @@ function fetchProblem(args) {
   return plain ? null : 'git fetch with a refspec or an option off its list; `git fetch [<remote>]` passes, since a refspec can rewrite a local branch';
 }
 
+/** The repo-relative paths `git diff --name-only <args>` lists in `dir`, or null when git fails. */
+function changedPaths(dir, args) {
+  // --no-relative: a `diff.relative` config would list only the folder git runs in; --no-renames lists a move's old path too.
+  const r = git(['diff', '--name-only', '-z', '--no-renames', '--no-relative', ...args], { cwd: dir });
+  return r.ok ? r.stdout.split('\0').filter(Boolean) : null;
+}
+
+// `git commit`'s options that take the next word as their value, unless given with `=` (long) or attached (short).
+const COMMIT_VALUED_LONG = new Set(['--message', '--file', '--reuse-message', '--reedit-message', '--fixup', '--squash', '--author', '--date', '--template', '--cleanup', '--trailer']);
+const COMMIT_VALUED_SHORT = 'mFCct';
+// Short options whose value, if any, is the rest of their cluster (`-uno`, `-S<key>`).
+const COMMIT_ATTACHED_SHORT = 'uS';
+const COMMIT_FLAGS_SHORT = 'qvsnez';
+// Long options that change nothing about which files are recorded.
+const COMMIT_FLAGS_LONG = new Set(
+  ('--quiet --verbose --signoff --no-signoff --no-verify --verify --dry-run --short --branch --porcelain --long --null ' +
+    '--amend --no-edit --edit --allow-empty --allow-empty-message --reset-author --status --no-status --no-post-rewrite ' +
+    '--untracked-files --gpg-sign --no-gpg-sign --only').split(' '),
+);
+
+/**
+ * What `git commit <args>` takes from the work tree: `wide` (every tracked change: -a, --interactive, --patch,
+ * --pathspec-from-file, or an option this parser doesn't know), its pathspecs, and whether -i keeps the rest of the index.
+ */
+function commitScope(args) {
+  const scope = { wide: false, include: false, specs: [] };
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (a === '--') {
+      scope.specs.push(...args.slice(i + 1));
+      break;
+    }
+    if (a.startsWith('--')) {
+      const name = a.split('=')[0];
+      if (name === '--all' || name === '--interactive' || name === '--patch' || name === '--pathspec-from-file') scope.wide = true;
+      else if (name === '--include') scope.include = true;
+      else if (COMMIT_VALUED_LONG.has(name)) i += a.includes('=') ? 0 : 1;
+      // An abbreviated or unknown option could be -a's or take a value: judge every tracked change (fail closed).
+      else if (!COMMIT_FLAGS_LONG.has(name)) scope.wide = true;
+    } else if (a.startsWith('-') && a.length > 1) {
+      for (let k = 1; k < a.length; k += 1) {
+        const c = a[k];
+        if (COMMIT_VALUED_SHORT.includes(c)) {
+          if (k === a.length - 1) i += 1;
+          break;
+        }
+        if (COMMIT_ATTACHED_SHORT.includes(c)) break;
+        if (c === 'a' || c === 'p') scope.wide = true;
+        else if (c === 'i') scope.include = true;
+        else if (c !== 'o' && !COMMIT_FLAGS_SHORT.includes(c)) scope.wide = true; // unknown: fail closed, as above
+      }
+    } else {
+      scope.specs.push(a);
+    }
+  }
+  return scope;
+}
+
+/** The paths a commit of `scope` would record that differ from `base`, or null when git can't tell. */
+function changedFrom(dir, base, { wide, include, specs }) {
+  const spec = specs.length ? ['--', ...specs] : [];
+  // A pathspec commit without -i records only those paths; otherwise the whole index goes in.
+  const lists = [changedPaths(dir, ['--cached', base, ...(specs.length && !include && !wide ? spec : [])])];
+  // -a and pathspecs also take tracked files from the work tree.
+  if (wide) lists.push(changedPaths(dir, [base]));
+  else if (specs.length) lists.push(changedPaths(dir, [base, ...spec]));
+  return lists.includes(null) ? null : new Set(lists.flat());
+}
+
+/** The commits a merge in progress in `dir` brings in (MERGE_HEAD's lines), or null when git can't tell. */
+function mergeHeads(dir) {
+  const at = ask(dir, 'rev-parse', '--path-format=absolute', '--git-path', 'MERGE_HEAD');
+  if (at === null) return null;
+  try {
+    return fs.readFileSync(at, 'utf8').split(/\s+/).filter(Boolean);
+  } catch (err) {
+    return err.code === 'ENOENT' ? [] : null;
+  }
+}
+
+/**
+ * The paths this commit would record that the writer changed: each differs from HEAD and, while a merge is in
+ * progress, from every commit it brings in (a file taken whole from the merged branch is that branch's work). Null
+ * when git can't tell.
+ */
+function recordedPaths(call) {
+  // The --continue forms record the index, as a plain commit does.
+  const scope = call.sub === 'commit' ? commitScope(call.args) : { wide: false, include: false, specs: [] };
+  const heads = mergeHeads(call.dir);
+  if (heads === null) return null;
+  const lists = ['HEAD', ...heads].map((base) => changedFrom(call.dir, base, scope));
+  if (lists.includes(null)) return null;
+  return [...lists[0]].filter((rel) => lists.every((l) => l.has(rel)));
+}
+
+const MAX_NAMED = 10; // files named in one refusal; the rest are counted
+
+// Guard reason (owner, 2026-12-04, #280): a writer's work reaches the integration branch only by commit, so a file
+// outside its area (agent-areas.mjs) that any tool wrote, a shell included, is refused here, where every route meets.
+function areaProblem(call, ctx) {
+  // Guard reason (#280): the guard reads the index before the command runs, so an add, a copy or a write earlier in the
+  // same command would change what the commit records unseen.
+  if (call.preceded) return `git ${call.sub} after another step in the same command; run it in a call of its own, after the add, so the files it records can be checked`;
+  const paths = recordedPaths(call);
+  // Fail closed: without the list, an out-of-area file could pass unseen.
+  if (paths === null) return `git ${call.sub}, whose files git could not list here, so their areas cannot be checked`;
+  const outside = paths.filter((rel) => !inArea(ctx.name, rel));
+  if (!outside.length) return null;
+  const named = outside.slice(0, MAX_NAMED).map((rel) => `${rel} (${ownerOf(rel)}'s)`);
+  const more = outside.length > MAX_NAMED ? `, and ${outside.length - MAX_NAMED} more` : '';
+  return (
+    `a commit that would record files outside the ${ctx.name} area: ${named.join(', ')}${more}. ` +
+    'Leave them out of the commit (`git restore --staged <file>` unstages one) and report each for the lead to route to its owner'
+  );
+}
+
 // The verbs a writer runs on its own ticket branch, in its own worktree.
 const WRITER_VERBS = new Set(['add', 'stage', 'commit', 'switch', 'checkout', 'branch', 'merge', 'restore', 'reset', 'rm', 'mv', 'cherry-pick', 'revert', 'rebase', 'apply', 'update-index']);
 
@@ -344,8 +470,12 @@ function writerProblem(call, ctx) {
   if (!top || top !== ctx.own || ctx.lead.has(top)) return `git ${call.sub} outside your own worktree (work and commit only in the worktree you were started in)`;
   const branch = branchAt(call.dir);
   if (branch === null || MAIN.has(branch)) return `git ${call.sub} on ${branch ?? 'a branch git cannot name'}; a writer commits only on its ticket branch, never main`;
-  return null;
+  return records(call) ? areaProblem(call, ctx) : null;
 }
+
+// The writer verbs that commit the index: commit, and the --continue that ends a stopped merge, cherry-pick, revert or rebase.
+const CONTINUES = new Set(['merge', 'cherry-pick', 'revert', 'rebase']);
+const records = (call) => call.sub === 'commit' || (CONTINUES.has(call.sub) && call.args.includes('--continue'));
 
 const PUSH_FLAGS = new Set(['-u', '--set-upstream', '-q', '--quiet', '-v', '--verbose', '--progress', '--no-progress']);
 // The verbs the merger runs on the integration branch.
@@ -389,7 +519,7 @@ runPre(
     const name = process.argv[2];
     const role = name ? ROLE_OF[name] : undefined;
     const ownDir = input.cwd ? topLevel(input.cwd) : null;
-    const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir };
+    const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir, name };
     for (const call of gitCalls(command, input.cwd)) {
       if (name && !role) return refusal(name, `this agent has no git role in git-guard.mjs (ROLE_OF), so git is refused rather than run unchecked`);
       const problem = role ? roleProblem(role, call, ctx) : everySession(call, ctx);

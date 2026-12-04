@@ -278,7 +278,7 @@ export function parseCommand(command) {
 
 const baseName = (w) => path.basename(String(w).replaceAll('\\', '/')).toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
 
-const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl']);
+export const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl']);
 
 // The variables that make git act on a repo or work tree other than the folder it runs in.
 const RELOCATING_VARS = /^(?:GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR)$/i;
