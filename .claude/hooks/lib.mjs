@@ -457,6 +457,10 @@ const PS_FILE = /^[-/](?:f|fi|fil|file)$/i;
 const PS_VALUED = /^[-/](?:ex\w*|ep|w|wi\w*|wd|wo\w*|config\w*|of|ou\w*|if|inp\w*|settingsfile|psconsolefile|v|ver\w*)$/i;
 const START_VALUED = /^-(?:verb|windowstyle|wo\w*|wd|redirectstandard\w*|rs[eio]|cred\w*|environment)$/i;
 
+// Guard reason (#282): the parser drops quotes, so when several words are rejoined into a script a word holding a space
+// is quoted again, or `cmd /c rd /s /q "C:\Users\Home Office\x"` would be judged as two paths. One word is the script.
+const rejoin = (list) => (list.length === 1 ? list[0] : list.map((w) => (/\s/.test(w) && !/"/.test(w) ? `"${w}"` : w)).join(' '));
+
 /** The script one segment hands to a wrapper shell, or null. */
 function wrappedScript({ name, words }) {
   const args = words.slice(1);
@@ -468,18 +472,18 @@ function wrappedScript({ name, words }) {
   if (PWSH.has(name)) {
     for (let k = 0; k < args.length; k += 1) {
       const a = args[k];
-      if (PS_COMMAND.test(a)) return args.slice(k + 1).join(' '); // the rest of the line is the command
+      if (PS_COMMAND.test(a)) return rejoin(args.slice(k + 1)); // the rest of the line is the command
       if (PS_ENCODED.test(a)) return args[k + 1] ? Buffer.from(args[k + 1], 'base64').toString('utf16le') : null;
       if (PS_FILE.test(a)) return null; // a script file: its text is not on the line
       if (PS_VALUED.test(a)) k += 1;
-      else if (!/^[-/]/.test(a)) return name === 'powershell' ? args.slice(k).join(' ') : null; // Windows PowerShell's default is -Command, pwsh's is -File
+      else if (!/^[-/]/.test(a)) return name === 'powershell' ? rejoin(args.slice(k)) : null; // Windows PowerShell's default is -Command, pwsh's is -File
     }
     return null;
   }
   if (name === 'cmd') {
     // `cmd /c <line>`, `cmd //c` from Git Bash, `/k` keeps the window but runs the line all the same.
     const k = args.findIndex((a) => /^[/-]{1,2}[ck]$/i.test(a));
-    return k >= 0 ? args.slice(k + 1).join(' ') : null;
+    return k >= 0 ? rejoin(args.slice(k + 1)) : null;
   }
   if (START.has(name)) {
     // Start-Process <file> [<argument list>]: the list is a PowerShell array (`'/IM','node.exe'`) or one string.
@@ -497,12 +501,12 @@ function wrappedScript({ name, words }) {
     }
     return file ? [file, ...list.flatMap((l) => l.split(','))].join(' ') : null;
   }
-  if (name === 'eval') return args.join(' ');
+  if (['eval', 'iex', 'invoke-expression'].includes(name)) return rejoin(args); // PowerShell's iex is its eval
   return null;
 }
 
 // Guard reason: wrapping a refused command in another shell is the obvious next try after a refusal, so a guard judges
-// the wrapped script as well (`bash -c`, `pwsh -c|-Command`, `cmd /c`, `Start-Process`, `eval`, nested up to 3 deep).
+// the wrapped script as well (`bash -c`, `pwsh -c|-Command`, `cmd /c`, `Start-Process`, `eval`, `iex`, nested up to 3 deep).
 const WRAP_DEPTH = 3;
 
 /**
@@ -580,7 +584,8 @@ const ENV_SAMPLES = [
   '.env.production.local', '.env.staging.local', '.env.development.local', '.env.test.local',
 ];
 
-function expandBraces(p) {
+/** Bash's brace expansion of one word: `a/{b,c}` is `a/b` and `a/c`. */
+export function expandBraces(p) {
   const m = /\{([^{}]*)\}/.exec(p);
   if (!m) return [p];
   return m[1].split(',').flatMap((alt) => expandBraces(p.slice(0, m.index) + alt + p.slice(m.index + m[0].length)));
