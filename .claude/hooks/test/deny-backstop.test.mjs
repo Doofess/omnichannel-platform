@@ -7,8 +7,9 @@
 // a compound command, Bash rules match case-sensitively and PowerShell rules case-insensitively. A rule matches the text
 // Claude writes, not the program (`git -C . push` slips past `Bash(git push *)`): spellings past a rule fall under the
 // guards' promise, and the hooks stay the first line. A scratch probe on 2.1.337 (2026-12-04, bypassPermissions, these
-// rules) saw the engine refuse `git push -f origin main` (Bash), `git push origin HEAD:main` (PowerShell) and
-// `cd . && git push origin :main` (Bash), and run `git push --force origin t301` and a force-with-lease to s291-context.
+// rules, gh stubbed) saw the engine refuse ten forms (a force, delete, `HEAD:main` and `:main` push to main, a ruleset
+// GraphQL mutation, a default_branch write, a release delete-asset; alone and chained) and run the four PowerShell chains
+// in NEEDED that the first rules refused, and a default_branch read.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +18,16 @@ import { HOOKS } from './_helpers.mjs';
 
 const ROOT = path.resolve(HOOKS, '..', '..');
 const TOOLS = ['Bash', 'PowerShell'];
+
+/** A push flag's rules before and after `origin main`; the `*` after the flag takes its longer spellings and values. */
+const pushForms = (flag) => [
+  `git push* ${flag}* origin main`,
+  `git push* ${flag}* origin main *`,
+  `git push* origin main ${flag}*`,
+  `git push* origin main * ${flag}*`,
+];
+/** A push flag's rules between `origin` and `main`, as the exact word. */
+const between = (flag) => [`git push* origin ${flag} main`, `git push* origin ${flag} main *`];
 
 // The agreed entries (#301), each with its reason, the rule patterns written once for both tools, and commands the
 // patterns must refuse. Probe strings live here, in a file, never on a shell line (hooks/test/README.md).
@@ -53,14 +64,27 @@ const AGREED = [
   },
   {
     action: 'gh api on rulesets',
-    // gh's `ruleset` command only reads (list, view, check), so a ruleset write goes through gh api, by any method flag or
-    // an implied POST from -f/-F; the rule takes every gh api call naming rulesets, and reads keep `gh ruleset list|view`.
-    reason: "the rulesets are what keep main protected; only the owner changes them",
-    rules: ['gh api*rulesets*'],
+    // gh's `ruleset` command only reads (list, view, check), so a ruleset write goes through gh api, by any method flag, an
+    // implied POST from -f/-F, or a GraphQL mutation (`updateRepositoryRuleset`, singular); the rule takes every gh api
+    // call naming a ruleset, and reads keep `gh ruleset list|view`.
+    reason: 'the rulesets are what keep main protected; only the owner changes them',
+    rules: ['gh api*uleset*'],
     refuses: [
       'gh api -X PUT repos/Doofess/omnichannel-platform/rulesets/1 --input r.json',
       'gh api repos/{owner}/{repo}/rulesets -f name=x',
       'gh api --method DELETE repos/{owner}/{repo}/rulesets/1',
+      "gh api graphql -f query='mutation { deleteRepositoryRuleset(input: {repositoryRulesetId: \"x\"}) { clientMutationId } }'",
+      "gh api graphql -f query='mutation { updateRepositoryRuleset(input: {repositoryRulesetId: \"x\", enforcement: DISABLED}) { clientMutationId } }'",
+    ],
+  },
+  {
+    action: 'gh api setting default_branch',
+    // A write sets the field (`-f default_branch=t1`); a read names it without `=` (`--jq .default_branch`), so reads pass.
+    reason: 'moving the default branch moves the ruleset that targets it off main',
+    rules: ['gh api*default_branch=*'],
+    refuses: [
+      'gh api -X PATCH repos/{owner}/{repo} -f default_branch=t1',
+      'gh api --method PATCH repos/o/r --raw-field default_branch=s291-context',
     ],
   },
   {
@@ -75,11 +99,14 @@ const AGREED = [
     ],
   },
   {
-    action: 'gh release delete',
+    action: 'gh release delete and delete-asset',
     // docs/pilot/DESKTOP_RELEASE.md (Rollback, step 4) names this command; under the rule the owner runs that step.
-    reason: 'deletes a published desktop release, which cannot be brought back and which installed apps update from',
-    rules: ['gh release delete *'],
-    refuses: ['gh release delete v1.0.0 --repo Doofess/gymbro-desktop-releases --cleanup-tag --yes'],
+    reason: 'deletes a published desktop release or one of its files, which installed apps update from and which cannot be brought back',
+    rules: ['gh release delete *', 'gh release delete-asset *'],
+    refuses: [
+      'gh release delete v1.0.0 --repo Doofess/gymbro-desktop-releases --cleanup-tag --yes',
+      'gh release delete-asset v1.0.0 latest.yml --repo Doofess/gymbro-desktop-releases --yes',
+    ],
   },
   {
     action: 'gh issue delete',
@@ -87,14 +114,22 @@ const AGREED = [
     rules: ['gh issue delete *'],
     refuses: ['gh issue delete 301 --yes'],
   },
-  // Pushes to main. ` main` with its leading space is the branch as a word, so `t305-domain` or `main-screen` never match.
-  // `*` sits right after `git push`, with no space, so a flag straight after `push` still meets the flag's own leading
-  // space. Each flag gets four forms: before the branch with main last or followed by more, and after it.
+  // Pushes to main. Each rule names the remote and the branch together, `origin main`, because PowerShell matches the whole
+  // line as well as each statement: a bare ` main` let a later statement (`; git switch main`) complete a rule (r301).
+  // `*` sits right after `git push`, with no space, so a flag straight after `push` still meets its own leading space.
+  // Each flag gets six forms: before `origin main` and after it, with main last or followed by more, and between the two
+  // as an exact word, since a `*` there could reach a later statement's `main`.
   {
     action: 'a force push to main (--force, --force-with-lease, --force-if-includes)',
     reason: 'rewrites the protected history every branch starts from; main changes only by a merged pull request',
-    rules: ['git push* --force* main', 'git push* --force* main *', 'git push* main --force*', 'git push* main * --force*'],
+    rules: [
+      ...pushForms('--force'),
+      ...between('--force'),
+      ...between('--force-with-lease'),
+    ],
     refuses: [
+      'git push origin --force-with-lease main',
+      'git status; git push --force origin main',
       'git push --force origin main',
       'git push --force-with-lease origin main',
       'git push --force-with-lease=main:abc123 origin main',
@@ -106,32 +141,38 @@ const AGREED = [
   {
     action: 'a force push to main (-f)',
     reason: 'the short spelling of the same force push',
-    rules: ['git push* -f* main', 'git push* -f* main *', 'git push* main -f*', 'git push* main * -f*'],
-    refuses: ['git push -f origin main', 'git push origin -f main', 'git push origin main -f', 'git push -fu origin main'],
+    rules: [...pushForms('-f'), ...between('-f')],
+    refuses: [
+      'git push -f origin main',
+      'git push origin -f main',
+      'git push origin main -f',
+      'git push -fu origin main',
+      'git status; git push -f origin main',
+    ],
   },
   {
     action: 'a delete push of main (--delete)',
     reason: 'deletes main on GitHub',
-    rules: ['git push* --delete* main', 'git push* --delete* main *', 'git push* main --delete*', 'git push* main * --delete*'],
+    rules: [...pushForms('--delete'), ...between('--delete')],
     refuses: ['git push --delete origin main', 'git push origin --delete main', 'git push origin main --delete'],
   },
   {
     action: 'a delete push of main (-d)',
     reason: 'the short spelling of the same delete',
-    rules: ['git push* -d* main', 'git push* -d* main *', 'git push* main -d*', 'git push* main * -d*'],
+    rules: [...pushForms('-d'), ...between('-d')],
     refuses: ['git push -d origin main', 'git push origin -d main'],
   },
   {
     action: 'a :main refspec',
     // `:main` alone deletes main; `<src>:main` overwrites it from another ref, which no session here does.
     reason: 'deletes main, or writes it from another ref, outside a merged pull request',
-    rules: ['git push*:main', 'git push*:main *'],
+    rules: ['git push* origin *:main', 'git push* origin *:main *'],
     refuses: ['git push origin :main', 'git push origin HEAD:main', 'git push origin +HEAD:main', 'git push origin t1:main --force'],
   },
   {
     action: 'a +main refspec',
-    reason: "a leading + forces that one ref, the same as --force",
-    rules: ['git push* +main', 'git push* +main *'],
+    reason: 'a leading + forces that one ref, the same as --force',
+    rules: ['git push* origin +main', 'git push* origin +main *'],
     refuses: ['git push origin +main', 'git push origin +main -u'],
   },
 ];
@@ -151,6 +192,9 @@ const NEEDED = [
   'gh secret list',
   'gh release view v1.0.0 --repo Doofess/gymbro-desktop-releases',
   'gh repo view --json name',
+  'gh api repos/{owner}/{repo} --jq .default_branch',
+  "gh api repos/{owner}/{repo} --jq '.default_branch == \"main\"'",
+  'gh release download v1.0.0 --repo Doofess/gymbro-desktop-releases --pattern latest.yml',
   'git push origin t301',
   'git push -u origin t301',
   'git push origin s291-context',
@@ -162,6 +206,15 @@ const NEEDED = [
   'git push --force origin main-screen',
   'git push origin --delete t301',
   'git push --follow-tags --dry-run origin t301',
+  // Chains the engine refused in PowerShell under the first rules (omni-reviewer, r301): a later statement's `main`, or
+  // `-F` read case-insensitively as `-f`, completed a rule across the whole line.
+  'git push -u origin s291-context; gh pr create --base main --head s291-context --title x -F pr.md',
+  'git push --force-with-lease origin t301; git log --oneline -3 main',
+  'git push origin --delete t301; git checkout main',
+  'git push origin --delete t301 && git switch main',
+  'git push --force origin t301; git log --oneline -3 origin/main',
+  'git log -1 main; git push --force-with-lease origin t301',
+  'git push origin t301; git fetch origin main',
 ];
 
 const settings = () => JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8'));
@@ -184,9 +237,33 @@ function matches(tool, pattern, command) {
   return new RegExp(`^${body}$`, tool === 'PowerShell' ? 'is' : 's').test(command);
 }
 
-const deniedBy = (tool, command) => patternsOf(tool).filter((p) => matches(tool, p, command));
+/**
+ * The texts a deny rule is matched against, as the engine showed them (omni-reviewer's probes r301, 2.1.337, 2026-12-04):
+ * Bash each part between `&&`, `||`, `;`, `|`, `|&`, `&` and newlines; PowerShell each statement between `;`, `|`, `&&`,
+ * `||` and newlines, and the whole line as well. The split here ignores quoting, which the probe strings don't need.
+ */
+function textsOf(tool, command) {
+  const parts = command.split(tool === 'Bash' ? /&&|\|\||\|&|;|\||&|\n/ : /&&|\|\||;|\||\n/).map((s) => s.trim()).filter(Boolean);
+  return tool === 'PowerShell' ? [...new Set([command.trim(), ...parts])] : parts;
+}
+
+/** The patterns that refuse a command in one tool: those matching any text the engine matches it against. */
+const deniedBy = (tool, command, patterns = patternsOf(tool)) =>
+  patterns.filter((p) => textsOf(tool, command).some((t) => matches(tool, p, t)));
 
 describe('the rule matcher this test reads with', () => {
+  // What the engine did with compound commands in omni-reviewer's probes (r301, 2.1.337), under the earlier rules.
+  it('reads compound commands as the engine did', () => {
+    const chain = 'git push -u origin s291-context; gh pr create --base main --head s291-context --title x -F pr.md';
+    assert.deepEqual(deniedBy('PowerShell', chain, ['git push* main * -f*']), ['git push* main * -f*'], 'PowerShell: the whole line');
+    assert.deepEqual(deniedBy('Bash', chain, ['git push* main * -f*']), [], 'Bash: each part only');
+    assert.equal(deniedBy('PowerShell', 'git push -f origin main; git status', ['git push* -f* main']).length, 1);
+    assert.equal(deniedBy('Bash', 'git push -f origin main; git status', ['git push* -f* main']).length, 1);
+    assert.equal(deniedBy('Bash', 'git push origin --delete t301; git checkout main', ['git push* --delete* main']).length, 0);
+    assert.equal(deniedBy('PowerShell', "Write-Output 'git push -f origin main'", ['git push* -f* main']).length, 0);
+  });
+
+
   // Worked examples from the permissions docs, so the model of the syntax is checked against its source.
   it('matches as the docs show', () => {
     assert.ok(matches('Bash', 'ls *', 'ls'));
