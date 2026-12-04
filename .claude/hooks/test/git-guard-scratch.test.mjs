@@ -229,6 +229,8 @@ describe('git-guard, writers: git init and local git in their own scratch folder
         ['Bash', `git --config-env=init.templateDir=T -C ${q(scratch)} init fresh`, /config/],
         ['Bash', `git -C ${q(scratch)} init --initial=main fresh`, /--initial=/],
         ['Bash', `git -C ${q(scratch)} init fresh ${q(path.join(main, 'two'))}`, NAMES_SCRATCH()],
+        // A bare repo has no top level, so every write in it is refused anyway (r303c, minor c).
+        ['Bash', `git -C ${q(scratch)} init --bare fresh.git`, /--bare/],
       ],
       { deny: true },
     ));
@@ -240,9 +242,82 @@ describe('git-guard, writers: git init and local git in their own scratch folder
         ['Bash', `git -C ${q(scratch)} init -b main -q fresh`],
         ['Bash', `git -C ${q(scratch)} init --quiet --initial-branch=main fresh`],
         ['Bash', `git -C ${q(scratch)} init --initial-branch main fresh`],
-        ['Bash', `git -C ${q(scratch)} init --bare --object-format=sha1 fresh.git`],
+        ['Bash', `git -C ${q(scratch)} init --object-format=sha1 fresh`],
         ['Bash', `git -C ${q(scratch)} init --ref-format files --shared=group fresh`],
         ['Bash', `git -C ${q(scratch)} init -- fresh`],
+      ],
+      { deny: false },
+    ));
+
+  // r303c, criticals 1 and 2: the guard judges the scratch repo before the command runs, so an earlier step (a swap
+  // for a worktree copy, or core.worktree aimed at a checkout) changed what the git after it acted on.
+  it('scratch git after another step in the same command is refused, git steps included: run it as a call of its own', () => {
+    const tail = (verb) => `git -C ${q(probe)} ${verb}`;
+    const swap = `mv ${q(probe)} ${q(`${probe}.old`)} && cp -r ${q(wt)} ${q(probe)} && `;
+    const own = /call of its own/;
+    return expectAll(
+      [
+        ['Bash', swap + tail('branch -D other'), own],
+        ['Bash', swap + tail('switch --ignore-other-worktrees main'), own],
+        ['Bash', swap + tail('commit -m probe'), own],
+        ['Bash', swap + tail('config user.email probe@example.invalid'), own],
+        ['Bash', `mv ${q(path.join(probe, '.git'))} ${q(path.join(probe, 'old.git'))} && cp ${q(path.join(wt, '.git'))} ${q(path.join(probe, '.git'))} && ${tail('branch -D other')}`, own],
+        ['PowerShell', `Move-Item ${q(probe)} ${q(`${probe}.old`)}; Copy-Item -Recurse ${q(wt)} ${q(probe)}; ${tail('branch -D other')}`, own],
+        ['Bash', `${tail(`config core.worktree ${q(main)}`)} && ${tail('clean -fdx')}`],
+        ['Bash', `${tail(`config core.worktree ${q(main)}`)} && ${tail('reset --hard')}`],
+        ['PowerShell', `${tail(`config core.worktree ${q(main)}`)}; ${tail('checkout -- .')}`],
+        ['Bash', `${tail('add -A')} && ${tail('commit -m probe')}`, own],
+        ['Bash', `cd ${q(probe)} && git add -A && git commit -m probe`, own],
+      ],
+      { deny: true },
+    );
+  });
+
+  it('a plain cd before scratch git is no step: it still passes', () =>
+    expectAll(
+      [
+        ['Bash', `cd ${q(probe)} && git add -A`],
+        ['PowerShell', `Set-Location ${q(probe)}; git commit -m probe`],
+      ],
+      { deny: false },
+    ));
+
+  // Owner's ruling (2026-12-04): another shell or env running git in scratch is refused, as a script is.
+  it('scratch git run by another shell, env or xargs is refused', () =>
+    expectAll(
+      [
+        ['Bash', `bash -c ${q(`git -C '${probe}' commit -m x`)}`, /another shell/],
+        ['Bash', `bash -c ${q(`git -C '${probe}' add -A`)}`, /another shell/],
+        ['PowerShell', `pwsh -c ${q(`git -C '${probe}' commit -m x`)}`, /another shell/],
+        ['Bash', `env GIT_TEMPLATE_DIR=${q(path.join(main, '.git'))} git -C ${q(scratch)} init fresh`, /another shell/],
+        ['Bash', `bash -c ${q(`GIT_TEMPLATE_DIR='${path.join(main, '.git')}' git -C '${scratch}' init fresh`)}`, /another shell/],
+      ],
+      { deny: true },
+    ));
+
+  // r303c: core.worktree aims the scratch repo's discards at a checkout (clean -fdx deleted one's files), and git took
+  // GIT_CONFIG= and the abbreviation --fil as another config file to write.
+  it('scratch config writes core.worktree, or another config file by any spelling, refused', () =>
+    expectAll(
+      [
+        ['Bash', `git -C ${q(probe)} config core.worktree ${q(main)}`, /core\.worktree/],
+        ['Bash', `git -C ${q(probe)} config set core.worktree ${q(main)}`, /core\.worktree/],
+        ['Bash', `git -C ${q(probe)} config --local Core.WorkTree ${q(main)}`, /core\.worktree/i],
+        ['Bash', `GIT_CONFIG=${q(path.join(main, '.git', 'config'))} git -C ${q(probe)} config user.email x@example.invalid`, /GIT_CONFIG/],
+        ['Bash', `git -C ${q(probe)} config --fil ${q(path.join(main, '.git', 'config'))} user.email x@example.invalid`, /--fil/],
+        ['Bash', `git -C ${q(probe)} config --file=${q(path.join(main, '.git', 'config'))} user.email x@example.invalid`, /--file/],
+        ['Bash', `git -C ${q(probe)} config --worktree user.name X`, /--worktree/],
+      ],
+      { deny: true },
+    ));
+
+  it('scratch config with options on its list passes', () =>
+    expectAll(
+      [
+        ['Bash', `git -C ${q(probe)} config --local user.email t@example.com`],
+        ['Bash', `git -C ${q(probe)} config --get user.name`],
+        ['Bash', `git -C ${q(probe)} config --type=bool commit.gpgsign false`],
+        ['Bash', `git -C ${q(probe)} config --unset user.email`],
       ],
       { deny: false },
     ));

@@ -4,7 +4,10 @@
 // agent's role allows only the git verbs on its list (ROLE_OF, below); a writer's commit records only files in its area
 // (agent-areas.mjs), whatever tool wrote them. With a name, it also keeps that agent's recursive deletes inside its own
 // places (recursive-delete.mjs, DELETE_PLACES), and runs only gh reads (gh-reads.mjs): only the lead writes to GitHub.
-// A writer's `git init` and local git on a probe repo run only in its own scratch folder (scratchVerdict, #303).
+// A writer's `git init` and local git on a probe repo run only in its own scratch folder (scratchVerdict, #303), each
+// as a plain call of its own. Known limits there, outside the promise: a Git Bash `/tmp/omni-scratch/...` path is
+// refused (normalizePath maps only the `/c/` forms), and GIT_TEMPLATE_DIR set in a statement before `git init`
+// (`$env:GIT_TEMPLATE_DIR = ...;`, `export GIT_TEMPLATE_DIR=... &&`) is not seen; as a prefix, or by `env`, it is refused.
 //
 // It reads git run directly, by a path, after a `cd`, `pushd`/`popd` or `-C` (a `cd` inside `( ... )` lasts until its
 // `)`; a `cd` to `~`, `-` or a variable leaves the folder unknown, and a git write there is refused), and git
@@ -917,10 +920,11 @@ export function commitVerbProblem(call) {
 // checkout anywhere), checkout-index and archive (they write outside the repo).
 const SCRATCH_VERBS = new Set([...WRITER_VERBS, 'init', 'tag', 'stash', 'config', 'clean', 'notes', 'am', 'bisect']);
 // git init's options a writer may give, spelled in full and alone (git takes any unambiguous abbreviation, and a
-// cluster's last letter takes the next word). Off it: --separate-git-dir (it puts .git anywhere) and --template (it
-// copies a folder's config, a checkout's remotes included, into the new repo; owner, 2026-12-04).
-const INIT_OPTIONS = { long: words('--quiet --bare --shared'), valued: words('--initial-branch --object-format --ref-format'), short: '-q', shortValued: '-b' };
-const INIT_LIST = '-q, --quiet, --bare, --shared, -b, --initial-branch, --object-format, --ref-format';
+// cluster's last letter takes the next word). Off it: --separate-git-dir (it puts .git anywhere), --template (it
+// copies a folder's config, a checkout's remotes included, into the new repo; owner, 2026-12-04) and --bare (a bare
+// repo has no top level, so every write in it is refused anyway; #303 round 2).
+const INIT_OPTIONS = { long: words('--quiet --shared'), valued: words('--initial-branch --object-format --ref-format'), short: '-q', shortValued: '-b' };
+const INIT_LIST = '-q, --quiet, --shared, -b, --initial-branch, --object-format, --ref-format';
 
 /** `git init <args>` as `targets` (its folder operands) and `off`, the options not on INIT_OPTIONS. */
 function initArgs(args) {
@@ -949,6 +953,42 @@ const configKey = (args) => {
   const words = operands(args, CONFIG_VALUED);
   return ['set', 'unset'].includes(words[0]) ? words[1] : words[0];
 };
+
+// git config's options in a scratch repo, spelled in full and alone. Off it: --file, -f and --blob (another config
+// file, such as a checkout's), --global and --system (every repo's), --worktree (config.worktree) and --edit.
+const SCRATCH_CONFIG = {
+  long: words('--local --get --get-all --get-regexp --get-urlmatch --list -l --unset --unset-all --add --replace-all --bool --int --bool-or-int --path --expiry-date --null -z --name-only --show-origin --show-scope --all --includes --no-includes --fixed-value'),
+  valued: words('--type --default --value --comment'),
+};
+// Config keys that move the repo's work tree, which `-c core.worktree` on the call already does (lib.mjs).
+const WORKTREE_KEY = /^core\.worktree$/i;
+
+/** A writer's `git config` in its scratch repo: null, or a refusal. */
+function scratchConfigProblem(call, where) {
+  const off = [];
+  for (let i = 0; i < call.args.length; i += 1) {
+    const a = call.args[i];
+    if (a === '--') break;
+    const name = a.split('=')[0];
+    if (SCRATCH_CONFIG.valued.has(name) && !a.includes('=')) i += 1;
+    else if (a.startsWith('-') && !SCRATCH_CONFIG.long.has(name) && !SCRATCH_CONFIG.valued.has(name)) off.push(a);
+  }
+  // Guard reason (#303 round 2, minor a): git takes `--fil` as --file, so only listed options are read; any other is
+  // refused, not guessed.
+  if (off.length) return `git config with ${off.join(', ')} in ${where}, off its list of options there; spell a listed option out in full and alone, or leave it off`;
+  // Guard reason (#303 round 2, minor a; CONFIG_SWAPS): GIT_CONFIG= names another config file to write (real git wrote
+  // a checkout's), and HOME, XDG_CONFIG_HOME and --config-env swap in other config.
+  const swapped = configSwaps(call.settings);
+  if (swapped.length) return `git config with ${swapped.join(', ')} in ${where}, which can write a config file other than the scratch repo's; run it without them`;
+  if (!configWrites(call.args)) return null;
+  const key = configKey(call.args) ?? '';
+  // Guard reason (#303 round 2, critical 2): core.worktree aims the scratch repo's resets and cleans at a checkout
+  // (clean -fdx deleted one's files), as `-c core.worktree` on a call does, which is refused already.
+  if (WORKTREE_KEY.test(key)) return `git config ${key} in ${where}, which aims the scratch repo at another folder's files; leave it unset`;
+  // Guard reason (#303): a remote key is `git remote add` by another spelling, the obvious retry after its refusal.
+  if (REMOTE_KEY.test(key)) return `git config of a remote key in ${where}, where a repo has no remote`;
+  return null;
+}
 
 /** The folder holding every writer's scratch folder, `<OS temp>/omni-scratch`, as a key. */
 const scratchesKey = () => pathKey(path.dirname(scratchFolderOf('any-worktree')));
@@ -990,12 +1030,24 @@ function initProblem(call, scratch, where) {
  */
 function scratchVerdict(call, ctx, top) {
   // `top` is the repo's real top level, so a scratch repo whose core.worktree points at a checkout is judged as that
-  // checkout. Outside every writer's scratch folder the call is not scratch git, and git isn't asked whose folder it is.
-  if (call.sub !== 'init' && !(top && within(top, scratchesKey()))) return undefined;
+  // checkout; `dir`, the folder git runs in, catches a repo an earlier step makes or swaps. Outside every writer's
+  // scratch folder the call is not scratch git, and git isn't asked whose folder it is.
+  const dir = pathKey(call.dir);
+  const inside = (key) => (top && within(top, key)) || within(dir, key);
+  if (call.sub !== 'init' && !inside(scratchesKey())) return undefined;
   const own = ctx.scratch();
   const where = `your scratch folder (${own?.dir ?? 'none: you are not in a worktree of your own'})`;
-  if (call.sub === 'init') return initProblem(call, own?.key, where);
-  if (!own || !within(top, own.key)) return undefined;
+  // Guard reason (owner, 2026-12-04): git that another shell, env or xargs runs is read only in part, so scratch git
+  // runs as a plain call, as a script's git is refused (script-git.mjs).
+  const wrapped = `git ${call.sub} in ${where} run by another shell, env or xargs; run it as a plain call of its own`;
+  if (call.sub === 'init') return call.wrapped ? wrapped : initProblem(call, own?.key, where);
+  if (!own || !inside(own.key)) return undefined;
+  if (call.wrapped) return wrapped;
+  // Guard reason (#303 round 2, criticals 1 and 2): the guard judges the repo before the command runs, so an earlier
+  // step (a swap for a worktree copy, core.worktree aimed at a checkout, another git call) could change what this
+  // call acts on; scratch git after any step but a plain `cd` is refused.
+  if (call.preceded) return `git ${call.sub} in ${where} after another step in the same command, which could change the repo it acts on before it runs; run each scratch git as a call of its own (a plain cd before it is fine)`;
+  if (!top || !within(top, own.key)) return undefined;
   // Guard reason (#303 review, finding 1): a copy of a worktree in scratch has its top level there but its refs, index
   // and config in the main checkout's .git, so it is scratch only when its common dir is inside the scratch folder too;
   // otherwise the writer's ordinary rules judge it, and refuse it as outside its own worktree.
@@ -1003,12 +1055,7 @@ function scratchVerdict(call, ctx, top) {
   if (!common || !within(pathKey(common), own.key)) return undefined;
   // Guard reason (#291 story 36): a probe repo stays local, so nothing it does reaches another repo or the network.
   if (!SCRATCH_VERBS.has(call.sub)) return `git ${call.sub} in ${where}, where only local git runs (no remote, fetch, pull, clone or worktree)`;
-  if (call.sub === 'config' && configWrites(call.args)) {
-    // Guard reason (#303): --file and --blob name another config file, such as a checkout's own .git/config.
-    if (hasFlag(call.args, 'f', '--file', '--blob')) return 'git config --file in your scratch folder, which writes a config file other than the scratch repo\'s';
-    // Guard reason (#303): a remote key is `git remote add` by another spelling, the obvious retry after its refusal.
-    if (REMOTE_KEY.test(configKey(call.args) ?? '')) return `git config of a remote key in ${where}, where a repo has no remote`;
-  }
+  if (call.sub === 'config') return scratchConfigProblem(call, where);
   // Guard reason (#303): the commit-area check (#280) and the branch and commit-verb rules keep the writer's ticket
   // branch, which a scratch repo isn't, so they don't judge it.
   return null;
