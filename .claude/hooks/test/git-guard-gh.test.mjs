@@ -94,6 +94,15 @@ const WRITES = [
   'git status && gh pr close 5',
 ];
 
+// For a git write these roles' git lists may refuse in the temp repo: the gh rule (its reason names GH_WHY) lets it by.
+function notGhRefused(command, role, tools = ['Bash']) {
+  for (const tool of tools) {
+    const r = guard(command, { role, tool });
+    assert.doesNotMatch(reasonOf(r), /reads GitHub and writes nothing/, `${role} ${tool}: ${command}`);
+    assert.equal(r.status, 0, `${role} ${tool}: ${command} exit (${r.stderr})`);
+  }
+}
+
 describe('git-guard, gh: the read list passes and every other gh call is refused', () => {
   for (const role of GH_READERS) {
     for (const cmd of READS) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
@@ -277,7 +286,8 @@ const RUN_AS_TEXT = [
   ['Bash', `node -e "require('child_process').execSync('gh pr close 5')"`],
 ];
 const TEXT_READS = [
-  ['Bash', 'echo "gh pr view 5" | bash'],
+  // A piped script, not `echo ... | bash`: #280 refuses that for the scout whatever it runs.
+  ['Bash', 'bash -c "gh pr view 5"'],
   ['Bash', 'pnpm exec gh pr view 5'],
   ['Bash', 'node --test .claude/hooks/test/git-guard-gh.test.mjs'],
   ['Bash', 'GIT_PAGER=cat git log -1'],
@@ -321,6 +331,114 @@ describe('git-guard, gh: reads refused before now pass, and the writes beside th
   for (const role of GH_READERS) {
     for (const cmd of NOW_READS) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
     for (const [cmd, why] of STILL_WRITES) it(`${role} is refused: ${cmd}`, () => refused(cmd, role, why));
+  }
+});
+
+// Review round 2, item 1: an option whose value is `)` or `}` is a value, not the end of the call.
+const BRACKET_VALUES = [
+  ['Bash', "gh api -q ')' repos/o/r/issues/5/comments -f body=x"],
+  ['Bash', "gh api -p '}' -X POST repos/o/r/issues/5/comments"],
+  ['PowerShell', "gh api --jq ')' --method DELETE repos/o/r/git/refs/heads/t1"],
+  ['PowerShell', 'if ($?) { gh api repos/o/r } else { gh api -X DELETE repos/o/r/git/refs/heads/t1 }'],
+];
+
+describe('git-guard, gh: a `)` or `}` option value hides nothing after it', () => {
+  for (const role of GH_READERS) {
+    for (const [tool, cmd] of BRACKET_VALUES) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /gh api/, [tool]));
+    it(`${role} may run (PowerShell): & { gh api -X GET repos/o/r }`, () => allowed('& { gh api -X GET repos/o/r }', role, ['PowerShell']));
+  }
+});
+
+// Review round 2, items 2 and 3: a prefix command in front of a wrapper shell or interpreter, an interpreter handed gh
+// as an argument list, and the command-runners PREFIXES lacked.
+const PREFIXED_WRITES = [
+  'timeout 30 bash -c "gh pr close 5"',
+  'env bash -c "gh pr close 5"',
+  'nohup sh -c "gh issue comment 5 --body x"',
+  'echo 5 | xargs -I{} bash -c "gh pr close {}"',
+  `env node -e "require('child_process').execSync('gh pr close 5')"`,
+  `npx tsx -e "require('child_process').execSync('gh pr close 5')"`,
+  'pnpm exec bash -c "gh pr close 5"',
+  'setsid -f bash -c "gh pr close 5"',
+  'echo "gh pr close 5" | timeout 5 bash',
+  'echo $(command gh pr close 5)',
+  'cat <(gh pr close 5)',
+  'coproc gh pr close 5',
+  'stdbuf -o0 gh pr close 5',
+  'setsid gh pr close 5',
+  `node -e "require('child_process').spawnSync('gh',['pr','close','5'])"`,
+  `node -e "require('child_process').execFile('gh', ['issue', 'comment', '5', '--body', 'x'])"`,
+  `python -c "import subprocess; subprocess.run(['gh','pr','close','5'])"`,
+  `python -c 'import subprocess; subprocess.run(["gh", "pr", "close", "5"])'`,
+  `node -e "require('child_process').spawnSync('gh', args)"`,
+];
+const PREFIXED_READS = [
+  'timeout 30 bash -c "gh pr view 5"',
+  `node -e "require('child_process').spawnSync('gh',['pr','view','5','--json','title,state'])"`,
+  `python -c "import subprocess; subprocess.run(['gh','api','repos/o/r/issues/5'])"`,
+  'timeout 600 node --test .claude/hooks/test/git-guard-gh.test.mjs',
+];
+
+describe('git-guard, gh: a gh write behind a prefix command, or handed to an interpreter as a list, is refused', () => {
+  for (const role of GH_READERS) {
+    for (const cmd of PREFIXED_WRITES) it(`${role} is refused: ${cmd}`, () => refused(cmd, role, /gh (?:pr|issue)|cannot read/));
+    for (const cmd of PREFIXED_READS) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
+  }
+});
+
+// Review round 2, item 4: a pager or browser variable counts only where gh runs with it, and gh text in a search
+// beside a shell call is a pattern; the same variables naming another program, or gh, stay refused.
+const SCOPED_READS = [
+  ['Bash', 'GIT_PAGER=cat git log -3 && gh run list --limit 3'],
+  ['Bash', 'git -c core.pager=cat log -1 && gh pr view 42'],
+  ['Bash', 'GH_PAGER=cat gh pr diff 42'],
+  ['Bash', 'PAGER=cat gh pr view 42 --comments'],
+  ['Bash', 'GH_PAGER= gh pr view 42'],
+  ['Bash', 'PAGER="less -R" gh pr diff 42'],
+  ['PowerShell', "$env:GH_PAGER='cat'; gh pr diff 42"],
+  ['Bash', 'GH_PAGER=x git log -1 && gh pr view 42'],
+  ['Bash', 'bash scripts/gate.sh 2>&1 | tail -40 && git log -1 --grep "gh pr close"'],
+  ['Bash', 'node --test .claude/hooks/test && rg -n "gh issue comment" docs/agents'],
+  ['Bash', "rg -n '`gh pr close`' docs/agents"],
+  ['Bash', "rg -n '`gh api' docs/agents"],
+];
+// In single quotes and a quoted heredoc a backtick is text, so the gh rule lets these by (the git lists judge them).
+const QUOTED_MESSAGES = [
+  "git commit -m 'docs(research): why `gh pr close` is refused'",
+  "git commit -F - <<'MSG'\ndocs(research): why `gh pr close` is refused\nMSG",
+];
+const SCOPED_WRITES = [
+  ['Bash', 'GH_PAGER=./x.sh gh pr view 42', /pager/i],
+  ['Bash', 'PAGER=/tmp/less gh pr view 42', /pager/i],
+  ['Bash', 'GH_PAGER=x bash -c "gh pr view 42"', /pager/i],
+  ['Bash', 'env GH_BROWSER=x gh pr view 42', /browser/i],
+  ['Bash', 'PAGER=x; gh pr view 42', /pager/i],
+  ['PowerShell', 'Set-Item env:GH_PAGER x; gh pr view 42', /pager/i],
+  ['Bash', 'GIT_EXTERNAL_DIFF="gh pr close 5 #" git diff HEAD', /git .*gh/i],
+  ['Bash', 'git -c diff.external="gh pr close 5 #" diff HEAD', /git .*gh/i],
+  ['Bash', 'git -c alias.v="!gh pr close 5" v', /git .*gh/i],
+  ['Bash', 'echo "gh pr close 5" | bash', /gh pr close/],
+  ['Bash', '{ echo "gh pr close 5"; } | bash', /gh pr close/],
+  ['Bash', 'while read l; do echo "gh pr close $l"; done < ids.txt | bash', /gh pr close/],
+  ['Bash', 'git commit -m "docs(research): why `gh pr close` is refused"', /gh pr close/],
+  ['Bash', 'git commit -F - <<MSG\nwhy `gh pr close 5` runs\nMSG', /gh pr close/],
+];
+
+describe('git-guard, gh: pager and browser variables count where gh runs, and gh text in a search is a pattern', () => {
+  for (const role of GH_READERS) {
+    for (const [tool, cmd] of SCOPED_READS) it(`${role} may run (${tool}): ${cmd}`, () => allowed(cmd, role, [tool]));
+    for (const cmd of QUOTED_MESSAGES) it(`${role} is not refused gh text in: ${cmd}`, () => notGhRefused(cmd, role));
+    for (const [tool, cmd, why] of SCOPED_WRITES) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, why, [tool]));
+  }
+});
+
+// Review round 2, item 5: "OAuth token" in a message or a search is not the gh token.
+describe('git-guard, gh: only gh auth token and a word-bounded "auth token" read as the token', () => {
+  for (const role of GH_READERS) {
+    const merge = 'git merge --no-ff t301 -m "Merge t301: #301, the WhatsApp OAuth token refresh"';
+    it(`${role} is not refused the token rule on: ${merge}`, () => notGhRefused(merge, role));
+    it(`${role} may run: rg -n "OAuth token" supabase/config.toml`, () => allowed('rg -n "OAuth token" supabase/config.toml', role));
+    it(`${role} is refused: timeout 5 gh auth token`, () => refused('timeout 5 gh auth token', role, /token/));
   }
 });
 

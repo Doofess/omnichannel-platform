@@ -1,6 +1,15 @@
 // gh by role (#283): which gh calls in a command line write to GitHub. git-guard.mjs uses it for the roles that read
 // GitHub and never write to it. An allowlist of reads: whatever is not on it is refused, as git-guard's verb lists are.
-import { analyze, shellScripts } from './lib.mjs';
+//
+// Known limits: it catches honest mistakes and the obvious retries, not an agent set on getting round it (agent-wiki
+// SIM 0005). These still reach gh unjudged:
+// - PowerShell gh after `+=`, `??=`, `return`, or as a `foreach (... in gh ...)` collection;
+// - gh nested deeper than three wrappers, prefix commands or substitutions;
+// - a program git reads from its config files (`diff.external`, `core.fsmonitor`, an alias) rather than the command;
+// - a renamed or copied gh (`cp gh hub.exe && ./hub.exe pr close 5`);
+// - a script file written and then run (`bash x.sh`, `node x.js`, `source x`), or a shell reading a file on stdin;
+// - the token read from gh's own files (`cat "$APPDATA/GitHub CLI/hosts.yml"`) rather than asked of gh.
+import { analyze, parseCommand, shellScripts } from './lib.mjs';
 
 // The gh reads, by command group: each group's subcommands that only read. The subcommand must follow its group
 // directly: an option between them (`gh pr -R view close`) could take the next word as its value, so that is refused.
@@ -21,8 +30,12 @@ const READS = {
 const ALL_READ = new Set(['search', 'status', 'help', 'version', '--version', '--help', '-h']);
 
 const isGhWord = (w) => /^(?:.*[\\/])?gh(?:\.exe)?$/i.test(w);
-// Commands that run the command after them (`xargs gh ...`, `env X=1 gh ...`, `winpty gh ...`).
-const PREFIXES = new Set(['xargs', 'env', 'timeout', 'nohup', 'time', 'command', 'exec', 'npx', 'call', 'winpty', 'sudo', 'nice', 'wsl']);
+const baseName = (w) => String(w).replaceAll('\\', '/').split('/').pop().toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '');
+// Commands that run the command after them (`xargs gh ...`, `env X=1 gh ...`, `winpty gh ...`, `pnpm exec gh ...`).
+const PREFIXES = new Set([
+  'xargs', 'env', 'timeout', 'nohup', 'time', 'command', 'exec', 'npx', 'call', 'winpty', 'sudo', 'nice', 'wsl',
+  'coproc', 'stdbuf', 'setsid', 'ionice', 'taskset', 'pnpm', 'npm', 'yarn', 'bunx',
+]);
 // Words after which the next word runs as a command: a script block, a PowerShell assignment, the call operator,
 // `find -exec`, `pnpm exec` and `pnpm dlx`.
 const RUNS_NEXT = new Set(['{', '=', '&', '.', '-exec', '-execdir', '-ok', '-okdir', 'exec', 'dlx']);
@@ -39,13 +52,9 @@ function joinEscapedSpaces(words) {
   return out;
 }
 
-/** gh's words up to the end of the block or expression that holds the call: `{ gh pr view 5 }`, `(gh pr view 5)`. */
-function tidy(args) {
-  const end = args.findIndex((w) => w === '}' || w === ')');
-  const kept = end < 0 ? args.slice() : args.slice(0, end);
-  if (kept.length) kept[kept.length - 1] = kept[kept.length - 1].replace(/[)}]+$/, '');
-  return kept.filter((w) => w !== '');
-}
+// Guard reason (#283 review 2): only a `)` or `}` stuck to a word's end closes the block or expression round the call
+// (`(gh pr view 5)`); a standalone one may be an option's value (`--jq ')' --method DELETE`), so nothing is cut.
+const tidy = (args) => args.map((w) => w.replace(/^(.*[^)}])[)}]+$/s, '$1'));
 
 // Guard reason: a gh call wrapped in another shell, run by a prefix command, assigned, cast or run in a script block is
 // still a gh call, and wrapping is the obvious retry after a refusal; elsewhere a gh word is text (`echo gh`, `ls ~/.config/gh`).
@@ -53,9 +62,9 @@ function tidy(args) {
 function callsIn(seg) {
   const words = joinEscapedSpaces(seg.words);
   if (!words.length) return [];
-  if (isGhWord(words[0])) return [tidy(words.slice(1))];
-  if (seg.git) return [];
-  const calls = [];
+  const calls = isGhWord(words[0]) ? [tidy(words.slice(1))] : [];
+  if (seg.git) return calls;
+  // A block later in the same segment (`if ($?) { gh pr view 5 } else { gh pr close 5 }`) runs its own gh.
   words.forEach((w, i) => {
     const runs = i > 0 && isGhWord(w) && (PREFIXES.has(seg.name) || RUNS_NEXT.has(words[i - 1].toLowerCase()));
     if (runs || GLUED_GH.test(w)) calls.push(tidy(words.slice(i + 1)));
@@ -65,26 +74,204 @@ function callsIn(seg) {
 
 // Programs that run text handed to them on stdin, in a heredoc or in code (`echo "gh ..." | bash`, `'gh ...' | iex`,
 // `node -e "execSync('gh ...')"`), where the gh call is not a word of the command line.
-const RUNS_TEXT = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'pwsh', 'powershell', 'pwsh-preview', 'cmd', 'wsl', 'invoke-expression', 'iex', 'node', 'bun', 'deno', 'python', 'python3', 'py', 'perl', 'ruby', 'php']);
+const RUNS_TEXT = new Set([
+  'bash', 'sh', 'zsh', 'dash', 'ksh', 'pwsh', 'powershell', 'pwsh-preview', 'cmd', 'wsl', 'invoke-expression', 'iex',
+  'node', 'bun', 'deno', 'tsx', 'ts-node', 'python', 'python3', 'py', 'pythonw', 'perl', 'ruby', 'php',
+]);
+// What a prefix command may run that hands gh on as text: the shells, the interpreters and lib.mjs's wrappers.
+const RUNNERS = new Set([...RUNS_TEXT, 'eval', 'start-process', 'saps', 'start']);
 // `gh <words>` anywhere in a text: gh at a word start (or after a quote, `(`, `{` or `=`), then its words to the text's end.
 const GH_IN_TEXT = /(?:^|[\s;&|(`'"{=])(?:[^\s;&|(`'"{=]*[\\/])?gh(?:\.exe)?[ \t]+([^\n;|&'"`)}]*)/gi;
-// `$(gh <words>)` and `` `gh <words>` ``: gh run by a command substitution, its words up to the substitution's end.
-const GH_SUBSTITUTED = /(?:\$\(|`)\s*(?:[^\s;&|(`'"]*[\\/])?gh(?:\.exe)?[ \t]+([^\n;|&)`]*)/gi;
+// `'gh'` as a string literal in code: the program of `spawnSync('gh', [...])` or the head of `['gh', 'pr', ...]`.
+const GH_LITERAL = /(['"])(?:[^'"\s]*[\\/])?gh(?:\.exe)?\1/gi;
+const UNREADABLE = ['\0unreadable'];
+const UNREADABLE_WHY = 'gh handed to an interpreter with arguments this guard cannot read (a variable or an expression); give the reads as literal strings';
 
-/** Every gh call in `command`, wrapped scripts included (lib.mjs shellScripts): the words after each `gh`. */
-function ghCalls(command, cwd) {
-  const scripts = shellScripts(command, cwd);
-  const segs = scripts.flatMap((s) => analyze(s.command, s.cwd));
-  const calls = segs.flatMap(callsIn);
-  // Guard reason (#283 review): a command substitution runs gh wherever it stands, in an assignment word the parser
-  // sets aside (`out=$(gh pr close 5)`) as much as in an argument.
-  for (const s of scripts) for (const m of s.command.matchAll(GH_SUBSTITUTED)) calls.push(m[1].trim().split(/\s+/).filter(Boolean));
-  // Guard reason (#283 review): a shell or interpreter in the command may run gh text it is fed, so every `gh ...` in
-  // the command's text (heredoc bodies included) is judged then; elsewhere that text is a message or a pattern.
-  if (segs.some((s) => RUNS_TEXT.has(s.name))) {
-    for (const text of [String(command), ...scripts.map((s) => s.command)]) {
-      for (const m of text.matchAll(GH_IN_TEXT)) calls.push(m[1].trim().split(/\s+/).filter(Boolean));
+/** The gh argument list that follows a `'gh'` literal at `at` in `text`: its strings, [] for none, or UNREADABLE. */
+function argList(text, at, len) {
+  const inList = /\[\s*$/.test(text.slice(0, at));
+  let rest = text.slice(at + len);
+  if (!inList) {
+    const m = /^\s*,\s*\[/.exec(rest);
+    if (!m) return /^\s*,/.test(rest) ? UNREADABLE : [];
+    rest = rest.slice(m[0].length - 1);
+  }
+  // From here: [`, 'a', 'b'`]` in a list, or `['a', 'b']` after the program.
+  const end = rest.indexOf(']');
+  if (end < 0) return UNREADABLE;
+  const body = rest.slice(inList ? 0 : 1, end);
+  const items = [...body.matchAll(/(['"])(.*?)\1/g)];
+  if (body.replace(/(['"])(.*?)\1/g, '').replace(/[\s,]/g, '') !== '') return UNREADABLE;
+  return items.map((m) => m[2]);
+}
+
+// Guard reason (#283 review): a shell or interpreter runs gh text it is fed, as `gh ...` text or as an argument list
+// (`spawnSync('gh', ['pr', 'close', '5'])`, `subprocess.run(['gh', ...])`); elsewhere that text is a message or a pattern.
+function textCalls(text) {
+  const calls = [];
+  for (const m of text.matchAll(GH_IN_TEXT)) calls.push(m[1].trim().split(/\s+/).filter(Boolean));
+  for (const m of text.matchAll(GH_LITERAL)) calls.push(argList(text, m.index, m[0].length));
+  return calls;
+}
+
+// Heredocs: `<<EOF` or `<<'EOF'`, the rest of its line, and the body up to the closing delimiter.
+const HEREDOC = /(<<-?\s*(['"]?)([A-Za-z_]\w*)\2)([^\n]*)\n([\s\S]*?)\n[ \t]*\3(?=\n|$)/g;
+
+/** `text` cut at `&&`, `||`, `;` and newlines into pipelines, and each at `|` into stages, outside quotes and blocks. */
+function pipelines(text) {
+  const out = [[]];
+  let buf = '';
+  let quote = null;
+  let depth = 0;
+  const endStage = () => {
+    out[out.length - 1].push(buf);
+    buf = '';
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quote) {
+      if (quote === '"' && c === '\\' && text[i + 1] === '"') {
+        buf += c;
+        i += 1;
+      } else if (c === quote) quote = null;
+      buf += text[i];
+      continue;
     }
+    if (c === "'" || c === '"') quote = c;
+    else if (c === '(' || c === '{') depth += 1;
+    else if ((c === ')' || c === '}') && depth > 0) depth -= 1;
+    else if (depth === 0 && (text.startsWith('&&', i) || text.startsWith('||', i) || c === ';' || c === '\n')) {
+      endStage();
+      out.push([]);
+      if (c !== ';' && c !== '\n') i += 1;
+      continue;
+    } else if (depth === 0 && c === '|') {
+      endStage();
+      continue;
+    } else if (c === '>' && text[i + 1] === '&') {
+      buf += c;
+      i += 1;
+      buf += text[i];
+      continue;
+    }
+    buf += c;
+  }
+  endStage();
+  return out;
+}
+
+/** Whether a segment runs text it is given: a shell or interpreter, or a prefix command in front of one. */
+const runsText = (seg) => RUNS_TEXT.has(seg.name) || (PREFIXES.has(seg.name) && seg.words.slice(1).some((w) => RUNS_TEXT.has(baseName(w))));
+
+// Guard reason (#283 review 2): a shell or interpreter that is piped into or given a heredoc or file on stdin may run
+// any `gh ...` text in the command (`{ echo "gh pr close 5"; } | bash`), so all of it is read; one that is not runs
+// only its own words (`node -e "<code>"`, `bash scripts/gate.sh`), and a gh pattern beside it is text.
+/** The texts a shell or interpreter in `command` may run as code. */
+function textsRun(command, cwd) {
+  const texts = [];
+  for (const stages of pipelines(command.replace(HEREDOC, '$1$4'))) {
+    stages.forEach((stage, n) => {
+      for (const seg of analyze(stage, cwd)) {
+        if (!runsText(seg)) continue;
+        if (n > 0 || seg.redirects.some((r) => r.op === '<')) texts.push(command);
+        else texts.push(seg.words.slice(1).join(' '));
+      }
+    });
+  }
+  return texts;
+}
+
+/** The end of the `(...)` or backtick span opened just before `from`: the index of its closer, or the text's end. */
+function closer(text, from, tick) {
+  if (tick) {
+    const k = text.indexOf('`', from);
+    return k < 0 ? text.length : k;
+  }
+  let depth = 1;
+  let quote = null;
+  for (let i = from; i < text.length; i += 1) {
+    const c = text[i];
+    if (quote) {
+      if (c === quote) quote = null;
+    } else if (c === "'" || c === '"') quote = c;
+    else if (c === '(') depth += 1;
+    else if (c === ')' && (depth -= 1) === 0) return i;
+  }
+  return text.length;
+}
+
+/** The bodies of the command substitutions in `text` that a shell runs: `$(...)`, backticks, `<(...)` and `>(...)`. */
+function substitutions(text, quoted = true) {
+  const out = [];
+  let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quote === "'") {
+      if (c === "'") quote = null;
+      continue;
+    }
+    if (c === '\\' && quoted && /[`$"\\]/.test(text[i + 1] ?? '')) {
+      i += 1;
+      continue;
+    }
+    if (quoted && c === '"') quote = quote ? null : '"';
+    else if (quoted && c === "'" && !quote) quote = "'";
+    else {
+      const procSub = !quote && (text.startsWith('<(', i) || text.startsWith('>(', i));
+      const open = text.startsWith('$(', i) || procSub ? 2 : c === '`' ? 1 : 0;
+      if (!open) continue;
+      const end = closer(text, i + open, c === '`');
+      out.push(text.slice(i + open, end));
+      i = end;
+    }
+  }
+  return out;
+}
+
+// Guard reason (#283 review): a substitution runs gh wherever it stands, in an argument or an assignment word the parser
+// sets aside (`out=$(gh pr close 5)`), inside double quotes and an unquoted heredoc too; in single quotes and a quoted
+// heredoc (`<<'MSG'`) a backtick is text.
+/** The substitution bodies a shell runs in `text`, heredoc bodies included. */
+function substituted(text) {
+  const bodies = [];
+  const line = text.replace(HEREDOC, (...m) => {
+    if (!m[2]) bodies.push(...substitutions(m[5], false));
+    return m[1] + m[4];
+  });
+  return [...substitutions(line), ...bodies];
+}
+
+// Guard reason (#283 review 2): a prefix command in front of a shell or interpreter (`timeout 30 bash -c "..."`,
+// `echo 5 | xargs -I{} bash -c "..."`, `env node -e "..."`) runs the script all the same.
+const quoteWord = (w) => (w.includes("'") ? `"${w.replaceAll('"', '\\"')}"` : `'${w}'`);
+const DEPTH = 3;
+
+/** Every script `command` runs: lib.mjs's wrapped scripts, what a prefix command runs, and substitution bodies. */
+function scriptsOf(command, cwd, depth = 0) {
+  const out = [];
+  for (const s of shellScripts(command, cwd)) {
+    out.push(s);
+    if (depth >= DEPTH) continue;
+    const inner = substituted(s.command).map((body) => ({ command: body, cwd: s.cwd }));
+    for (const seg of analyze(s.command, s.cwd)) {
+      if (!PREFIXES.has(seg.name)) continue;
+      const k = seg.words.findIndex((w, i) => i > 0 && RUNNERS.has(baseName(w)));
+      if (k > 0) inner.push({ command: seg.words.slice(k).map(quoteWord).join(' '), cwd: seg.dir });
+      // `env -S '<command>'` splits one word into the command it runs.
+      const split = seg.name === 'env' ? seg.words.findIndex((w) => w === '-S' || w === '--split-string') : -1;
+      if (split > 0 && seg.words[split + 1]) inner.push({ command: seg.words[split + 1], cwd: seg.dir });
+    }
+    for (const i of inner) out.push(...scriptsOf(i.command, i.cwd, depth + 1));
+  }
+  return out;
+}
+
+/** Every gh call in the scripts of a command: the words after each `gh`, or UNREADABLE. */
+function ghCalls(scripts) {
+  const calls = [];
+  for (const s of scripts) {
+    calls.push(...analyze(s.command, s.cwd).flatMap(callsIn));
+    for (const text of textsRun(s.command, s.cwd)) calls.push(...textCalls(text));
   }
   return calls;
 }
@@ -160,20 +347,82 @@ function apiProblem(args) {
 }
 
 // Guard reason (#283 review): the token lets any program (curl, Invoke-RestMethod) write to GitHub past this guard, so
-// text that asks gh for it is refused wherever it stands, `$(gh auth token)` and backticks included.
-const ASKS_TOKEN = /auth\s+token|--show-token/i;
+// text that asks gh for it is refused wherever it stands, `$(gh auth token)` and backticks included. "OAuth token" in a
+// message or a search is another token, so `auth` must start a word.
+const ASKS_TOKEN = /\bauth\s+token\b|--show-token/i;
 const TOKEN = 'a command that reads the gh token (`gh auth token`, `--show-token`, `-t`), which would let another program write to GitHub';
 /** Whether `gh auth status <args>` prints the token: --show-token, or -t in a short cluster (`-t`, `-at`). */
 const showsToken = (args) => args.some((a) => a.startsWith('--show-token') || /^-[a-zA-Z]*t[a-zA-Z]*$/.test(a));
 
-// Guard reason (#283 review): gh runs the browser and pager these variables name, so setting one beside a gh call turns
-// a read into any command (`GH_BROWSER="gh pr close" gh pr view --web`).
-const SETS_VIEWER = /(?:^|[\s;&|(])(?:\$env:)?(?:GH_BROWSER|BROWSER|GH_PAGER|PAGER)\s*=/i;
-const VIEWER = 'gh with GH_BROWSER, BROWSER, GH_PAGER or PAGER set in the same command, which gh would run as a program';
-// Guard reason (#283 review): git runs its pager as a program, so GIT_PAGER or core.pager naming gh runs gh past this guard.
-const SETS_GIT_PAGER = /GIT_PAGER\s*=|core\.pager\s*=/i;
+// Guard reason (#283 review): gh runs the browser and pager these variables name, so one set for a gh call to a program
+// other than a plain pager turns a read into any command (`GH_BROWSER="gh pr close" gh pr view --web`). Review 2: a
+// prefix (`GH_PAGER=x git log`) reaches only its own command, so only one on the command that runs gh counts.
+const VIEWER_VAR = /^(?:GH_BROWSER|BROWSER|GH_PAGER|PAGER)$/i;
+const PLAIN_PAGER = /^\s*(?:(?:cat|less|more)(?:\.exe)?(?:\s+-[\w-]+)*)?\s*$/i;
+const VIEWER = 'gh with GH_BROWSER, BROWSER, GH_PAGER or PAGER set to a program other than cat, less or more, which gh would run';
+// Guard reason (#283 review): git runs these programs, so one naming gh runs gh past this guard.
+const GIT_PROGRAM_VAR = /^(?:GIT_(?:PAGER|EDITOR|SEQUENCE_EDITOR|EXTERNAL_DIFF|SSH|SSH_COMMAND|ASKPASS|PROXY_COMMAND|CONFIG_PARAMETERS|CONFIG_VALUE_\d+)|EDITOR|VISUAL)$/i;
 const GH_WORD = /(?:^|[^\w.-])gh(?:\.exe)?(?![\w.-])/i;
-const GIT_PAGER = 'GIT_PAGER or core.pager set to a command holding gh, which git would run as its pager';
+const GIT_PROGRAM = 'git with a pager, editor, diff or other program set to a command holding gh (GIT_PAGER, GIT_EXTERNAL_DIFF, `-c core.pager=`, `-c diff.external=`), which git would run';
+// The words before a command, after which a segment's first word is its command (`then GH_PAGER=x gh ...`).
+const KEYWORDS = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', 'time', '!', '{', '}', '(', 'try', 'finally', '&']);
+// Commands that set a variable for the rest of the command line.
+const SETTERS = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 'set']);
+const ASSIGN = /^([A-Za-z_]\w*)=(.*)$/s;
+
+/**
+ * The variables and git settings a script sets: { name, value (null when unknown), runsGh }. runsGh is whether gh runs
+ * with it: the gh in its own command for a prefix, any gh in the command line for an export, a bare assignment (the
+ * variable may already be exported) or PowerShell's env: drive.
+ */
+function settings(text, ghRuns) {
+  const out = [];
+  for (const seg of parseCommand(text)) {
+    let w = seg.words;
+    while (w.length && KEYWORDS.has(w[0].toLowerCase())) w = w.slice(1);
+    let k = 0;
+    while (k < w.length && ASSIGN.test(w[k])) k += 1;
+    const local = w.slice(0, k);
+    const rest = w.slice(k);
+    if (rest.length && baseName(rest[0]) === 'env') {
+      for (let j = 1; j < rest.length; j += 1) {
+        if (ASSIGN.test(rest[j])) local.push(rest[j]);
+        else if (/^-[uCS]$/.test(rest[j])) j += 1;
+        else if (!rest[j].startsWith('-')) break;
+      }
+    }
+    const own = rest.length ? GH_WORD.test(rest.join(' ')) : ghRuns;
+    for (const a of local) out.push({ name: ASSIGN.exec(a)[1], value: ASSIGN.exec(a)[2], runsGh: own });
+    if (rest.length && SETTERS.has(rest[0].toLowerCase())) {
+      for (const a of rest.slice(1)) if (ASSIGN.test(a)) out.push({ name: ASSIGN.exec(a)[1], value: ASSIGN.exec(a)[2], runsGh: ghRuns });
+    }
+    rest.forEach((x, j) => {
+      // PowerShell: `$env:X='v'`, `$env:X = 'v'`; `+=`, `Set-Item env:X`, SetEnvironmentVariable('X', ...) set an unknown value.
+      const ps = /^\$\{?env:([A-Za-z_]\w*)\}?(?:=(.*))?$/is.exec(x);
+      if (ps && ps[2] !== undefined) out.push({ name: ps[1], value: ps[2], runsGh: ghRuns });
+      else if (ps && rest[j + 1] === '=') out.push({ name: ps[1], value: rest[j + 2] ?? null, runsGh: ghRuns });
+      else if (ps && /^\S*=$/.test(rest[j + 1] ?? '')) out.push({ name: ps[1], value: null, runsGh: ghRuns });
+      const other = !ps && /(?:^|[^$\w{])env:([A-Za-z_]\w*)|SetEnvironmentVariable\(\s*([A-Za-z_]\w*)/i.exec(x);
+      if (other) out.push({ name: other[1] ?? other[2], value: null, runsGh: ghRuns });
+      // git -c <key>=<value>: a program git runs (core.pager, diff.external, an alias), named in a git setting.
+      if (x === '-c' && baseName(rest[0]) === 'git' && /^[\w.-]+=/.test(rest[j + 1] ?? '')) out.push({ name: '-c', value: rest[j + 1].replace(/^[^=]*=/, ''), runsGh: ghRuns });
+    });
+  }
+  return out;
+}
+
+/** The pager, browser or git program setting in `scripts` that would run gh, described for a refusal, else null. */
+function programProblem(scripts, ghRuns) {
+  for (const s of scripts) {
+    for (const v of settings(s.command, ghRuns)) {
+      const plain = v.value !== null && PLAIN_PAGER.test(v.value);
+      if (VIEWER_VAR.test(v.name) && !plain && v.runsGh) return VIEWER;
+      const gitRuns = v.name === '-c' || GIT_PROGRAM_VAR.test(v.name);
+      if (gitRuns && (v.value === null ? GH_WORD.test(s.command) : GH_WORD.test(v.value))) return GIT_PROGRAM;
+    }
+  }
+  return null;
+}
 // Guard reason (#283 review): --web hands the page to the configured browser, which may be any program, and reads
 // nothing these roles need (`--json` does). `gh run list -w` is its --workflow filter, not --web.
 function opensBrowser([group, sub, ...rest]) {
@@ -185,12 +434,13 @@ const WEB = 'gh with --web or -w, which opens the configured browser; read with 
 
 /** The first gh call in `command` that may write to GitHub, described for a refusal, else null. */
 export function ghWrite(command, cwd) {
-  const scripts = shellScripts(command, cwd);
+  const scripts = scriptsOf(String(command ?? ''), cwd);
   if (scripts.some((s) => ASKS_TOKEN.test(s.command))) return TOKEN;
-  const calls = ghCalls(command, cwd);
-  if (calls.length && scripts.some((s) => SETS_VIEWER.test(s.command))) return VIEWER;
-  if (scripts.some((s) => SETS_GIT_PAGER.test(s.command) && GH_WORD.test(s.command))) return GIT_PAGER;
+  const calls = ghCalls(scripts);
+  const program = programProblem(scripts, calls.length > 0);
+  if (program) return program;
   for (const call of calls) {
+    if (call === UNREADABLE) return UNREADABLE_WHY;
     const args = withoutRepo(call);
     if (asksHelp(args)) continue;
     if (args[0] === 'auth' && showsToken(args.slice(1))) return TOKEN;
