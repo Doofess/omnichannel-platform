@@ -14,19 +14,23 @@ const HOOKS_REPO = makeRepo({ 'README.md': 'x\n' });
 
 /**
  * A temp repo in the middle of a merge that conflicts in `conflicts` (`<name>.mjs` under .claude/hooks, or a repo path),
- * as sim 0029's merge left the lead's checkout. Its .claude/hooks holds a copy of the loader, every real hook when
- * `real`, and `files` ({name: content}). The conflict markers exist only in this temp copy, never in a real hook file:
- * a real one would lock this checkout's shells.
+ * as sim 0029's merge left the lead's checkout. Its .claude/hooks holds a copy of the loader and its way-out module,
+ * every real hook when `real`, and `files` ({name: content}). The conflict markers exist only in this temp copy, never
+ * in a real hook file: a real one would lock this checkout's shells.
  */
 function conflictedCheckout(conflicts, { real = false, files = {} } = {}) {
   const repo = makeRepo({ 'README.md': 'x\n' });
   const hooks = path.join(repo, '.claude', 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
-  const names = real ? fs.readdirSync(HOOKS).filter((n) => n.endsWith('.mjs')) : ['load-guard.mjs'];
+  const names = real ? fs.readdirSync(HOOKS).filter((n) => n.endsWith('.mjs')) : ['load-guard.mjs', 'way-out.mjs'].filter((n) => fs.existsSync(path.join(HOOKS, n)));
   for (const n of names) fs.copyFileSync(path.join(HOOKS, n), path.join(hooks, n));
   for (const [n, content] of Object.entries(files)) fs.writeFileSync(path.join(hooks, n), content);
   const at = (rel) => path.join(repo, rel.endsWith('.mjs') && !rel.includes('/') ? `.claude/hooks/${rel}` : rel);
-  for (const rel of conflicts) if (!fs.existsSync(at(rel))) fs.writeFileSync(at(rel), 'export {};\n');
+  for (const rel of conflicts) {
+    if (fs.existsSync(at(rel))) continue;
+    fs.mkdirSync(path.dirname(at(rel)), { recursive: true });
+    fs.writeFileSync(at(rel), 'export {};\n');
+  }
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'hooks');
   if (!conflicts.length) return { repo, loader: path.join(hooks, 'load-guard.mjs') };
@@ -217,7 +221,7 @@ describe("git-guard, while a merge leaves hooks files in conflict in the call's 
   for (const conflicts of [['guard-bash.mjs'], ['guard-bash.mjs', 'guard-files.mjs']]) {
     describe(`a conflict in ${conflicts.join(' and ')}`, () => {
       const { repo, loader } = conflictedCheckout(conflicts, { real: true });
-      const out = ['git merge --abort', 'git checkout --ours -- .claude/hooks/guard-bash.mjs', 'git checkout --theirs .claude/hooks/guard-bash.mjs'];
+      const out = ['git merge --abort', 'git checkout --ours -- .claude/hooks/guard-bash.mjs'];
 
       for (const command of out) {
         it(`passes the lead's \`${command}\` through git-guard and the broken guard-bash`, () => {
@@ -237,8 +241,9 @@ describe("git-guard, while a merge leaves hooks files in conflict in the call's 
         }
       });
 
-      it("still refuses the lead's other discards there", () => {
-        for (const command of ['git checkout --ours -- .claude/hooks/agent-areas.mjs', 'git reset --hard', 'git checkout -- README.md']) {
+      it("still refuses the lead's other discards there, --theirs of a conflicted hook included", () => {
+        // --theirs takes the merged-in side whole, which can silently drop the other side's guard change (#300 round 2, item 2).
+        for (const command of ['git checkout --ours -- .claude/hooks/agent-areas.mjs', 'git reset --hard', 'git checkout -- README.md', 'git checkout --theirs .claude/hooks/guard-bash.mjs']) {
           const r = run(loader, lead(command, repo), { args: ['git-guard'], cwd: repo, env: env(repo) });
           assert.equal(decisionOf(r), 'deny', command);
         }
@@ -250,6 +255,52 @@ describe("git-guard, while a merge leaves hooks files in conflict in the call's 
     const { repo, loader } = conflictedCheckout(['README.md'], { real: true });
     const r = run(loader, lead('git merge --abort', repo), { args: ['git-guard'], cwd: repo, env: env(repo) });
     assert.equal(decisionOf(r), 'deny');
+  });
+
+  // Only a top-level hook module can break a guard; a conflicted test or README there locks nothing (#300 round 2, item 3).
+  it("still refuses the lead's merge --abort when only a file below .claude/hooks, not a hook module, is in conflict", () => {
+    for (const rel of ['.claude/hooks/test/x.test.mjs', '.claude/hooks/notes.md']) {
+      const { repo, loader } = conflictedCheckout([rel], { real: true });
+      const r = run(loader, lead('git merge --abort', repo), { args: ['git-guard'], cwd: repo, env: env(repo) });
+      assert.equal(decisionOf(r), 'deny', rel);
+    }
+  });
+});
+
+// The loader must load whatever a merge broke, so it imports nothing but node's built-ins; the way out it lets through
+// lives in way-out.mjs, which it imports only when a guard failed, falling back to an exact match (#300 round 2, item 1).
+describe('the loader stays loadable', () => {
+  /** The specifiers of a module's static `import ... from '...'` and `import '...'` statements. */
+  const staticImports = (file) => [...fs.readFileSync(path.join(HOOKS, file), 'utf8').matchAll(/^\s*import\s+(?:[^'"()]*?\s+from\s+)?['"]([^'"]+)['"]/gm)].map((m) => m[1]);
+
+  it('imports only node: modules statically, and so does its way-out module', () => {
+    for (const file of ['load-guard.mjs', 'way-out.mjs']) {
+      const imports = staticImports(file);
+      assert.ok(imports.length > 0, `${file}: no imports found`);
+      assert.deepEqual(imports.filter((s) => !s.startsWith('node:')), [], file);
+    }
+  });
+
+  it('is imported by no hook module, so an edit to the way out never touches it', () => {
+    const importers = fs.readdirSync(HOOKS).filter((n) => n.endsWith('.mjs') && staticImports(n).some((s) => /(?:^|\/)load-guard\.mjs$/.test(s)));
+    assert.deepEqual(importers, []);
+  });
+
+  describe('with its way-out module in conflict', () => {
+    const { repo, loader } = conflictedCheckout(['way-out.mjs'], { real: true });
+    const call = (command, tool = 'Bash') => run(loader, { tool_name: tool, tool_input: { command }, cwd: repo }, { args: ['git-guard'], cwd: repo, env: { CLAUDE_PROJECT_DIR: repo } });
+
+    it('passes exactly `git merge --abort` and `git status`, on each shell tool', () => {
+      for (const tool of ['Bash', 'PowerShell', 'Monitor']) {
+        for (const command of ['git merge --abort', 'git status']) assert.equal(decisionOf(call(command, tool)), null, `${tool}: ${command}: ${reasonOf(call(command, tool))}`);
+      }
+    });
+
+    it('refuses everything else, the checkout way out and the other reads included', () => {
+      for (const command of ['git checkout --ours -- .claude/hooks/way-out.mjs', 'git diff', 'git log', 'git status && git push', 'git merge --abort --no-verify', 'git push']) {
+        assert.equal(decisionOf(call(command)), 'deny', command);
+      }
+    });
   });
 });
 
@@ -280,6 +331,14 @@ describe('the loader, when its guard fails to load', () => {
     assert.ok(reasonOf(r).includes('git-guard.mjs'), reasonOf(r));
     assert.ok(reasonOf(r).includes('git merge --abort'), reasonOf(r));
     assert.ok(reasonOf(r).includes('git checkout --ours'), reasonOf(r));
+    assert.ok(!reasonOf(r).includes('--theirs'), reasonOf(r));
+  });
+
+  // The abort passes in any checkout (owner, 2026-12-04, #274's reason), so the refusal says which one broke (item 4).
+  it('names the checkout whose guard is broken', () => {
+    const fold = (p) => (isWin ? p.toLowerCase() : p).replaceAll('\\', '/');
+    const reason = fold(reasonOf(load(bash('git push', repo))));
+    assert.ok(reason.includes(fold(fs.realpathSync.native(repo))), reason);
   });
 
   const WAY_OUT = [
@@ -288,7 +347,6 @@ describe('the loader, when its guard fails to load', () => {
     'git log --oneline -5',
     'git merge --abort',
     'git checkout --ours -- .claude/hooks/git-guard.mjs',
-    'git checkout --theirs .claude/hooks/git-guard.mjs',
   ];
   for (const command of WAY_OUT) {
     it(`passes \`${command}\``, () => {
@@ -327,6 +385,8 @@ describe('the loader, when its guard fails to load', () => {
     'git checkout --ours',
     'git checkout main',
     'git checkout --ours --theirs .claude/hooks/git-guard.mjs',
+    // --theirs takes the merged-in side whole, which can silently drop the other side's guard change.
+    'git checkout --theirs .claude/hooks/git-guard.mjs',
     'git checkout --ours -- .claude/hooks/*',
     'git checkout --ours -- .claude\\hooks\\..\\..\\apps\\x.ts',
     'git -c core.pager=sh log',

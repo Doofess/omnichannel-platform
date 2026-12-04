@@ -131,6 +131,58 @@ describe('git-guard, gh: the lead keeps its gh', () => {
   }
 });
 
+// The owner's ruling (2026-12-04): every subagent is GitHub read-only, built-in ones included; only the lead, whose
+// payload has no agent_type, writes. settings.json's unnamed run knows a subagent only by that field.
+describe('git-guard, gh: the every-session run keeps every subagent GitHub read-only', () => {
+  /** The unnamed run's result for `command`, with the payload's agent_type `type` (none: the lead). */
+  const unnamed = (command, type, tool = 'Bash') => {
+    const input = { tool_name: tool, tool_input: { command }, cwd: repo };
+    if (type) Object.assign(input, { agent_id: 'a1', agent_type: type });
+    return run(SCRIPT, input, { env: { CLAUDE_PROJECT_DIR: repo } });
+  };
+  for (const type of ['general-purpose', 'Explore', 'Plan', 'setup-writer', 'omni-reviewer']) {
+    it(`${type} is refused gh pr close and may run gh pr view, on every shell tool`, () => {
+      for (const tool of SHELLS) {
+        const closed = unnamed('gh pr close 5', type, tool);
+        assert.equal(decisionOf(closed), 'deny', `${type} ${tool}: ${closed.stderr}`);
+        assert.match(reasonOf(closed), LEAD_FILES, `${type} ${tool}`);
+        assert.equal(decisionOf(unnamed('gh pr view 5 --json title,state', type, tool)), null, `${type} ${tool}`);
+      }
+    });
+  }
+  it('lets the lead, with no agent_type, write', () => {
+    for (const tool of SHELLS) assert.equal(decisionOf(unnamed('gh pr close 5', undefined, tool)), null, tool);
+  });
+  it("leaves gh --body-file out of a built-in subagent's git refusal, and keeps git commit -F", () => {
+    const r = unnamed('git push --force origin x', 'general-purpose');
+    assert.equal(decisionOf(r), 'deny');
+    assert.doesNotMatch(reasonOf(r), /--body-file/);
+    assert.match(reasonOf(r), /git commit -F/);
+  });
+});
+
+// #299 review: PowerShell's backtick is its escape character, never a substitution, so a commit message quoting a gh
+// command in backticks is text there; Bash runs the same backticks, and PowerShell runs `$(...)`.
+describe('git-guard, gh: backticks are substitution in Bash, an escape in PowerShell', () => {
+  const as = (command, tool) => run(SCRIPT, { tool_name: tool, tool_input: { command }, cwd: repo, agent_id: 'a1', agent_type: 'general-purpose' }, { env: { CLAUDE_PROJECT_DIR: repo } });
+  const MESSAGE = 'git commit -m "docs: `gh pr close` is the lead\'s to run"';
+  it('passes a PowerShell commit message with a backticked gh write', () => {
+    const r = as(MESSAGE, 'PowerShell');
+    assert.equal(decisionOf(r), null, reasonOf(r));
+  });
+  it('passes PowerShell text whose backtick escapes a $( and the gh write after it', () => {
+    for (const command of ['Write-Output "`$(gh pr close 5)"', 'Write-Output "x `gh pr close 5"']) assert.equal(decisionOf(as(command, 'PowerShell')), null, command);
+  });
+  it('refuses the same message in Bash and Monitor, where the backticks run gh', () => {
+    for (const tool of ['Bash', 'Monitor']) assert.equal(decisionOf(as(MESSAGE, tool)), 'deny', tool);
+  });
+  it("refuses PowerShell's $( ) substitution, a backslash before it included (no escape there)", () => {
+    for (const command of ['git commit -m "x $(gh pr close 5)"', 'git commit -m "x \\$(gh pr close 5)"', 'Write-Output "$(gh pr close 5)"', 'Write-Output @"\n$(gh pr close 5)\n"@']) {
+      assert.equal(decisionOf(as(command, 'PowerShell')), 'deny', command);
+    }
+  });
+});
+
 const READS = [
   'gh issue view 283 --json number,title,author,body,labels,comments',
   'gh issue list --label ready-for-agent --json number',

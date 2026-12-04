@@ -11,6 +11,8 @@
 //   (`['sudo', 'gh', ...]`);
 // - a script file written and then run (`bash x.sh`, `node x.js`, `source x`), or a shell reading a file on stdin;
 // - the token read from gh's own files (`cat "$APPDATA/GitHub CLI/hosts.yml"`) rather than asked of gh.
+// The other way, it refuses more than runs: a script wrapped in `pwsh -c` is read by Bash's rules (the wrapper's shell
+// isn't tracked), so a backtick there counts as a substitution.
 import { analyze, commandName, parseCommand, replaceHeredocs, shellScripts } from './lib.mjs';
 
 // The gh reads, by command group: each group's subcommands that only read. The subcommand must follow its group
@@ -323,11 +325,46 @@ function substitutions(text, quoted = true) {
   return out;
 }
 
+/**
+ * The bodies of the `$(...)` subexpressions PowerShell runs in `text`. Guard reason (#299 review): PowerShell's backtick
+ * escapes the next character and never substitutes (a commit message's `` `gh pr close` `` is text), and a backslash
+ * escapes nothing (`\$(gh ...)` runs gh); single quotes and an `@'...'@` here-string are text.
+ */
+function psSubstitutions(text) {
+  const out = [];
+  let quote = null; // "'", '"', "@'" or '@"'
+  const lineStart = (i) => i === 0 || text[i - 1] === '\n';
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quote === "'") {
+      if (c === "'") quote = null;
+      continue;
+    }
+    if (quote === "@'") {
+      if (c === "'" && text[i + 1] === '@' && lineStart(i)) [quote, i] = [null, i + 1];
+      continue;
+    }
+    if (c === '`') i += 1;
+    else if (quote === '@"') {
+      if (c === '"' && text[i + 1] === '@' && lineStart(i)) [quote, i] = [null, i + 1];
+    } else if (c === '"') quote = quote ? null : '"';
+    else if (c === "'" && !quote) quote = "'";
+    else if (c === '@' && !quote && (text[i + 1] === "'" || text[i + 1] === '"') && /^[ \t]*\r?\n/.test(text.slice(i + 2))) [quote, i] = [`@${text[i + 1]}`, i + 1];
+    if (quote !== "'" && quote !== "@'" && c === '$' && text[i + 1] === '(') {
+      const end = closer(text, i + 2, false);
+      out.push(text.slice(i + 2, end));
+      i = end;
+    }
+  }
+  return out;
+}
+
 // Guard reason (#283 review): a substitution runs gh wherever it stands, in an argument or an assignment word the parser
 // sets aside (`out=$(gh pr close 5)`), inside double quotes and an unquoted heredoc too; in single quotes and a quoted
 // heredoc (`<<'MSG'`) a backtick is text.
-/** The substitution bodies a shell runs in `text`, heredoc bodies included. */
-function substituted(text) {
+/** The substitution bodies a shell runs in `text`, heredoc bodies included; PowerShell's rules when `ps`. */
+function substituted(text, ps = false) {
+  if (ps) return psSubstitutions(text);
   const bodies = [];
   const line = replaceHeredocs(text, ({ quoted, body }) => {
     if (!quoted) bodies.push(...substitutions(body, false));
@@ -341,13 +378,18 @@ function substituted(text) {
 const quoteWord = (w) => (w.includes("'") ? `"${w.replaceAll('"', '\\"')}"` : `'${w}'`);
 const DEPTH = 3;
 
-/** Every script `command` runs: lib.mjs's wrapped scripts, what a prefix command runs, and substitution bodies. */
-function scriptsOf(command, cwd, depth = 0) {
+/**
+ * Every script `command` runs: lib.mjs's wrapped scripts, what a prefix command runs, and substitution bodies. `ps`:
+ * `command` itself is PowerShell (and so are its `$(...)` bodies); a wrapped script's shell is not known, so it is
+ * read by Bash's rules, which find more substitutions than PowerShell's.
+ */
+function scriptsOf(command, cwd, depth = 0, ps = false) {
   const out = [];
-  for (const s of shellScripts(command, cwd)) {
+  for (const [n, s] of shellScripts(command, cwd).entries()) {
     out.push(s);
     if (depth >= DEPTH) continue;
-    const inner = substituted(s.command).map((body) => ({ command: body, cwd: s.cwd }));
+    const psScript = ps && n === 0;
+    const inner = substituted(s.command, psScript).map((body) => ({ command: body, cwd: s.cwd, ps: psScript }));
     for (const seg of analyze(s.command, s.cwd)) {
       if (!PREFIXES.has(seg.name)) continue;
       const k = prefixCommands(seg.words).find((i) => RUNNERS.has(commandName(seg.words[i])));
@@ -356,7 +398,7 @@ function scriptsOf(command, cwd, depth = 0) {
       const split = seg.name === 'env' ? seg.words.findIndex((w) => w === '-S' || w === '--split-string') : -1;
       if (split > 0 && seg.words[split + 1]) inner.push({ command: seg.words[split + 1], cwd: seg.dir });
     }
-    for (const i of inner) out.push(...scriptsOf(i.command, i.cwd, depth + 1));
+    for (const i of inner) out.push(...scriptsOf(i.command, i.cwd, depth + 1, i.ps === true));
   }
   return out;
 }
@@ -533,9 +575,13 @@ function opensBrowser([group, sub, ...rest]) {
 }
 const WEB = 'gh with --web or -w, which opens the configured browser; read with `--json` instead';
 
-/** The first gh call in `command` that may write to GitHub, described for a refusal, else null. */
-export function ghWrite(command, cwd) {
-  const scripts = scriptsOf(String(command ?? ''), cwd);
+/**
+ * The first gh call in `command` that may write to GitHub, described for a refusal, else null. `tool`: the hook
+ * payload's tool_name; only 'PowerShell' reads the command by PowerShell's rules, and anything else (Bash, Monitor, none)
+ * by Bash's, which find more substitutions.
+ */
+export function ghWrite(command, cwd, tool = 'Bash') {
+  const scripts = scriptsOf(String(command ?? ''), cwd, 0, tool === 'PowerShell');
   const calls = ghCalls(scripts);
   const program = programProblem(scripts, calls.length > 0);
   if (program) return program;

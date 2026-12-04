@@ -3,17 +3,38 @@
 // and it imports `<guard>.mjs` beside it as if node had run that file directly: the guard's verdict passes unchanged.
 // Why it exists: a guard file that fails to load (a merge left conflict markers in it) crashed node, and with
 // `onFailure: block` that refused every shell call, `git merge --abort` included. This file stays small and imports
-// only node's built-ins, never the hooks' own modules, so the file a merge breaks is never this one; keep it out of
-// ordinary guard edits. git-guard.mjs imports its wayOut and hooksInConflict, so a guard that still loads lets the
-// same way out through while the merge is unresolved.
-import { spawnSync } from 'node:child_process';
+// only node's built-ins, never the hooks' own modules, so the file a merge breaks is never this one, and no hook module
+// imports it; keep it out of ordinary guard edits. The way out it lets through lives in way-out.mjs (which git-guard.mjs
+// shares), imported only once a guard failed; if that import fails too, only an exact match passes (EXACT, below).
+// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// The checkout whose guards are broken: this file's, two folders up from .claude/hooks.
+const CHECKOUT = path.resolve(HERE, '..', '..');
 const SHELLS = new Set(['Bash', 'PowerShell', 'Monitor']);
-const WAY_OUT = '`git merge --abort`, or `git checkout --ours -- .claude/hooks/<file>` (or `--theirs`)';
+const WAY_OUT = '`git merge --abort`, or `git checkout --ours -- .claude/hooks/<file>`';
+// Guard reason (#300 round 2, item 1): with way-out.mjs itself broken, the loader judges no paths or shell spellings
+// (that code is what failed), so only these two exact command lines pass: the read and the abort that end the merge.
+const EXACT = new Set(['git merge --abort', 'git status']);
+
+/** way-out.mjs's wayOut, or null when that module fails to load as well (a throw while judging is not caught here). */
+async function loadWayOut() {
+  try {
+    const { wayOut } = await import(pathToFileURL(path.join(HERE, 'way-out.mjs')).href);
+    return typeof wayOut === 'function' ? wayOut : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The fallback way out: a shell call whose whole command line is one of EXACT. */
+function exactWayOut(input) {
+  const command = input.tool_input.command;
+  return SHELLS.has(input.tool_name) && typeof input.cwd === 'string' && typeof command === 'string' && EXACT.has(command.trim());
+}
 
 /** Print a PreToolUse deny decision, written synchronously so it is out before the process ends. */
 function deny(reason) {
@@ -28,80 +49,6 @@ function payload() {
   } catch {
     return null;
   }
-}
-
-// Any of these makes a command line more than one plain git call: chaining, pipes, redirects, expansions, globs, a
-// comment, a PowerShell array (`a,b` is two arguments) or splat (`@a` adds a variable's) and, in Bash, `\` escapes.
-// A `~` is expanded only at a word's start (below); inside a word it is an 8.3 name's (`HOMEOF~1`).
-const UNSAFE = /[;&|<>$`(){}[\]*?#,!@\r\n]/;
-
-/** The words of a plain command line, quotes removed; null when it is anything but plain words. */
-function words(command, tool) {
-  if (UNSAFE.test(command) || (tool !== 'PowerShell' && command.includes('\\'))) return null;
-  const out = [];
-  const re = /\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+))(?=\s|$)/y;
-  let m;
-  let at = 0;
-  while (at < command.trimEnd().length && (m = re.exec(command))) {
-    out.push(m[1] ?? m[2] ?? m[3]);
-    at = re.lastIndex;
-  }
-  return at >= command.trimEnd().length && !out.some((w) => w.startsWith('~')) ? out : null;
-}
-
-/**
- * A path as one key: real, long-named and, on Windows, case-folded, so an 8.3 or junction spelling matches git's own
- * (lib.mjs's pathKey, sim 0023). A path that doesn't exist keys by its parent's real path.
- */
-function realKey(p) {
-  let real;
-  try {
-    real = fs.realpathSync.native(p);
-  } catch {
-    try {
-      real = path.join(fs.realpathSync.native(path.dirname(p)), path.basename(p));
-    } catch {
-      real = path.resolve(p);
-    }
-  }
-  return process.platform === 'win32' ? real.toLowerCase() : real;
-}
-
-const gitOut = (cwd, args) => {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true });
-  return r.status === 0 ? r.stdout : null;
-};
-
-/** The files under .claude/hooks that a merge left in conflict (`git ls-files -u`) in the checkout holding `dir`, as keys. */
-export function hooksInConflict(dir) {
-  const top = typeof dir === 'string' ? gitOut(dir, ['rev-parse', '--show-toplevel'])?.trim() : null;
-  if (!top) return [];
-  const listed = gitOut(top, ['ls-files', '-u', '-z', '--', '.claude/hooks']) ?? '';
-  const rels = new Set(listed.split('\0').filter(Boolean).map((entry) => entry.slice(entry.indexOf('\t') + 1)));
-  return [...rels].map((rel) => realKey(path.join(top, rel)));
-}
-
-/**
- * Is this call the way out of a guard broken by a merge: 'read' (git status, diff or log), 'abort' (git merge --abort)
- * or 'checkout' (git checkout --ours|--theirs of files the merge left in conflict in this file's checkout); else null.
- */
-export function wayOut(input) {
-  const command = input?.tool_input?.command;
-  if (!SHELLS.has(input.tool_name) || typeof command !== 'string' || typeof input.cwd !== 'string') return null;
-  const w = words(command, input.tool_name);
-  if (!w || !/^git(?:\.exe)?$/.test(w[0] ?? '')) return null;
-  const [sub, ...args] = w[1] === '--no-pager' ? w.slice(2) : w.slice(1);
-  // `--output` writes a file, the one thing these read-only verbs can be made to do; git takes any unique prefix of it.
-  if (['status', 'diff', 'log'].includes(sub)) return args.some((a) => a.startsWith('--ou')) ? null : 'read';
-  if (sub === 'merge') return args.length === 1 && args[0] === '--abort' ? 'abort' : null;
-  if (sub !== 'checkout') return null;
-  const sides = args.filter((a) => a === '--ours' || a === '--theirs');
-  const paths = args.filter((a) => a !== '--ours' && a !== '--theirs' && a !== '--');
-  if (sides.length !== 1 || paths.length === 0 || paths.some((p) => p.startsWith('-') || p.startsWith(':'))) return null;
-  // Guard reason (#300 review, item 3): --ours on a file the merge did not leave in conflict drops its edits, so only
-  // the conflicted hooks files of the checkout whose guards are broken (this file's) may be checked out.
-  const conflicts = hooksInConflict(HERE);
-  return paths.every((p) => conflicts.includes(realKey(path.resolve(input.cwd, p)))) ? 'checkout' : null;
 }
 
 /** The hook modules beside this file that hold merge conflict markers (Node's import error names no file). */
@@ -159,14 +106,18 @@ async function main() {
     const { failed, err } = await runGuard(name, rest);
     if (!failed) return;
     const input = payload();
+    const wayOut = await loadWayOut();
     // Guard reason (#300): a broken guard refuses every call but the way out of a merge that broke it, so a conflict in
     // a guard file can be undone without a shell the broken guard would refuse.
-    if (input && wayOut(input)) return;
+    if (input && (wayOut ? wayOut(input) : exactWayOut(input))) return;
     const marked = conflicted();
     const where = marked.length ? `; merge conflict markers in .claude/hooks/${marked.join(', .claude/hooks/')}` : '';
+    const passes = wayOut
+      ? `read-only git (status, diff, log) and the way out: ${WAY_OUT} on a file the merge left in conflict`
+      : 'exactly `git status` and `git merge --abort` (way-out.mjs, which judges the rest of the way out, failed to load too)';
     deny(
-      `${name}.mjs failed to load (${err?.message ?? String(err)}${where}), so every call is refused but read-only git (status, diff, log) ` +
-        `and the way out: ${WAY_OUT} on a file the merge left in conflict, each as a plain command of its own. If no merge broke it, fix the file or report it.`,
+      `${name}.mjs failed to load in the checkout ${CHECKOUT} (${err?.message ?? String(err)}${where}), so every call is refused but ${passes}, ` +
+        `each as a plain command of its own, run in that checkout. If no merge broke it, fix the file or report it.`,
     );
   } catch (err) {
     // Guard reason (#300): a loader that crashes has judged nothing, so it refuses the call rather than let it through.
@@ -174,6 +125,5 @@ async function main() {
   }
 }
 
-// Runs only as node's entry: git-guard.mjs imports this file for wayOut. No top-level await, so that import finds this
-// module evaluated rather than waiting on the guard import that is waiting on it.
-if (import.meta.main ?? realKey(process.argv[1] ?? '') === realKey(fileURLToPath(import.meta.url))) main();
+// No hook module imports this file (the test "the loader stays loadable" holds it), so it always runs as node's entry.
+main();
