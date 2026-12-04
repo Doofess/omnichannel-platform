@@ -1,7 +1,8 @@
 // PreToolUse (Bash|PowerShell|Monitor): git by role. Usage: node git-guard.mjs [<agent name>]
 // settings.json runs it with no name for every session: nobody force-pushes, writes global git config or discards
 // work in the lead's checkout or the main checkout. Each roster agent's file runs it again with its own name, and that
-// agent's role allows only the git verbs on its list (ROLE_OF, below).
+// agent's role allows only the git verbs on its list (ROLE_OF, below). With a name, it also keeps a writer's recursive
+// deletes inside its own worktree and the OS temp folder (recursive-delete.mjs).
 //
 // It reads git run directly, by a path, after a `cd` or `-C` (a `cd` inside `( ... )` lasts until its `)`), and git
 // named inside another word of a non-git command (`bash -c "git push"`, `xargs git push`). It catches honest mistakes,
@@ -11,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyze, git, mainCheckoutOf, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
+import { mayDelete, writerDeleteReason } from './recursive-delete.mjs';
 
 const isGitWord = (w) => /^(?:.*[\\/])?git(?:\.exe)?$/i.test(w);
 // Guard reason (owner, 2026-12-01): the unwrapping of bash -c, pwsh -c, cmd /c, eval and xargs stays, because wrapping
@@ -385,9 +387,16 @@ function roleProblem(role, call, ctx) {
 runPre(
   (input) => {
     const command = input.tool_input?.command;
-    if (typeof command !== 'string' || !/git/i.test(command)) return undefined;
+    if (typeof command !== 'string') return undefined;
     const name = process.argv[2];
     const role = name ? ROLE_OF[name] : undefined;
+    // Guard reason (#282): only this hook learns the agent's name, so a writer's recursive deletes are kept to its own
+    // worktree and the OS temp folder here; a name with no role is held to the same rule (fail closed).
+    if (name && role !== 'merger' && role !== 'reader' && mayDelete(command, input.cwd)) {
+      const del = writerDeleteReason(command, input.cwd);
+      if (del) return del;
+    }
+    if (!/git/i.test(command)) return undefined;
     const ownDir = input.cwd ? topLevel(input.cwd) : null;
     const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir };
     for (const call of gitCalls(command, input.cwd)) {

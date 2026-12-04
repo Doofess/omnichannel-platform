@@ -359,6 +359,33 @@ export function analyze(command, cwd) {
   return out;
 }
 
+// A word after which a new command starts inside one segment: a script block, a loop, an assignment.
+const STARTS_AFTER = new Set(['{', 'in', '=', 'do', 'then', 'else']);
+
+/** Each command inside a segment's words, as `{ name, args }`: the segment's own and those after `{`, `in`, `=`, `do` or `(`. */
+export function commandsIn(words) {
+  const cmds = [];
+  let cur = null;
+  words.forEach((w, i) => {
+    // cmd's `for ... in ('tasklist ^| findstr node')`: that bracketed script is read as commands of its own. Only after
+    // `in`, so a commit message that starts with `(` stays text.
+    if (/^\(/.test(w) && /\s/.test(w) && String(words[i - 1]).toLowerCase() === 'in') {
+      for (const seg of parseCommand(w)) if (!seg.group) cmds.push(...commandsIn(seg.words));
+      cur = null;
+      return;
+    }
+    if (w === '}') {
+      cur = null;
+      return;
+    }
+    if (i === 0 || /^\(/.test(w) || STARTS_AFTER.has(String(words[i - 1]).toLowerCase())) {
+      cur = { name: w.replace(/^\(+/, '').toLowerCase().replace(/\.exe$/, ''), args: [] };
+      cmds.push(cur);
+    } else if (cur) cur.args.push(w);
+  });
+  return cmds;
+}
+
 /**
  * Absolute git top-level a command targets: honours a leading `cd <dir> &&`,
  * `cd "<dir>" &&` and `git -C <dir>`; otherwise the top-level of `cwd`.
