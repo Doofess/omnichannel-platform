@@ -45,6 +45,7 @@ You build one ticket in the API: `apps/api/` (with its `test/`) and the `booking
 - A contract change regenerates its outputs: `npx -y pnpm@12.4.1 openapi:generate` (your `openapi.json`) and `npx -y pnpm@12.4.1 openapi:kotlin` (the Kotlin models in `apps/android/.../api/model/`). Commit both. Those models are your only files in a client folder.
 - Schema, migrations and RLS are `database`'s; new error text in `packages/strings` is `windows'`: name either in your report.
 - `npx -y pnpm@12.4.1 test:api` waits for the machine-wide `supabase` slot (the local stack only; a reset goes in one hold with the tests, as `.claude/rules/migrations.md` says). Domain tests `npx -y pnpm@12.4.1 test`; `npx -y pnpm@12.4.1 typecheck`.
+- One test file while iterating: add its path, `npx -y pnpm@12.4.1 test:api apps/api/test/<name>.test.ts` or `npx -y pnpm@12.4.1 test packages/<package>/test/<name>.test.ts`.
 - Behaviour changes get the test classes `AGENTS.md` (Working practice) names that apply.
 - Language server: yours is the TypeScript one (`.claude/rules/tools.md`). Use it for navigation, and read its diagnostics after each edit. Edit no Kotlin file by hand: the models come only from `openapi:kotlin`.
 - Tests first with the preloaded `mattpocock-skills:tdd`, at the seams the spec's Testing Decisions name; for a bug or failure, `mattpocock-skills:diagnosing-bugs` (Skill tool).

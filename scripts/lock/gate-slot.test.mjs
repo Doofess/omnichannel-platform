@@ -36,8 +36,8 @@ const r = spawnSync(cmd, args, { stdio: 'inherit', env: { ...process.env, OMNI_L
 process.exit(r.status ?? 1);
 `;
 
-/** A copy of the gate in a tree whose slot helper and npx only record how they were called. */
-function gateTree() {
+/** A copy of the gate in a tree whose slot helper and npx only record how they were called; npx exits `npxStatus`. */
+function gateTree(npxStatus = 1) {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'gate-slot-')));
   made.push(dir);
   fs.mkdirSync(path.join(dir, 'scripts', 'lock'), { recursive: true });
@@ -46,19 +46,21 @@ function gateTree() {
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
   const log = path.join(dir, 'npx.log').replaceAll('\\', '/');
-  fs.writeFileSync(path.join(bin, 'npx'), `#!/bin/sh\necho "held=\${OMNI_LOCK_HELD:-} npx $*" >> "${log}"\nexit 1\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'npx'), `#!/bin/sh\necho "held=\${OMNI_LOCK_HELD:-} npx $*" >> "${log}"\nexit ${npxStatus}\n`, { mode: 0o755 });
   return dir;
 }
 
-function runGate(dir, held) {
+function runGate(dir, held, extra = {}) {
   const env = { ...process.env, GATE_LOG_DIR: path.join(dir, 'logs') };
   const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
   env[key] = `${path.join(dir, 'bin')}${path.delimiter}${env[key]}`;
   delete env.OMNI_LOCK_HELD;
   delete env.GATE_ANDROID;
+  delete env.GATE_RESET;
   delete env.SUPABASE_SECRET_KEY;
   delete env.SUPABASE_PUBLISHABLE_KEY;
   if (held) env.OMNI_LOCK_HELD = held;
+  Object.assign(env, extra);
   return spawnSync(BASH, ['scripts/gate.sh'], { cwd: dir, env, encoding: 'utf8', timeout: 60_000, windowsHide: true });
 }
 
@@ -88,6 +90,31 @@ test("the gate holds the 'supabase' slot once, around the key read and the db an
   for (const what of STACK) assert.match(call(calls, what), /^held=supabase /, `${what} ran outside the slot`);
   for (const what of OFF_STACK) assert.match(call(calls, what), /^held= /, `${what} ran inside the slot`);
   assert.equal(r.status, 1, 'the stand-in npx fails every check, so the gate must fail');
+});
+
+// The reset and the suites after it share one hold, so no other worktree's reset swaps the schema in between (migrations.md).
+test("with GATE_RESET=1 the gate resets the stack first inside that one hold, and runs the rest outside it", { skip: !BASH && 'no Git Bash' }, () => {
+  const dir = gateTree(0);
+  const r = runGate(dir, undefined, { GATE_RESET: '1' });
+  assert.equal(slotCalls(dir).length, 1, `${r.stdout}${r.stderr}`);
+  const calls = npxCalls(dir);
+  const reset = call(calls, /supabase db reset/);
+  assert.match(reset, /^held=supabase /, 'the reset ran outside the slot');
+  assert.ok(STACK.every((what) => calls.indexOf(call(calls, what)) > calls.indexOf(reset)), `the reset came after a stack step:\n${calls.join('\n')}`);
+  for (const what of STACK) assert.match(call(calls, what), /^held=supabase /, `${what} ran outside the slot`);
+  for (const what of OFF_STACK) assert.match(call(calls, what), /^held= /, `${what} ran inside the slot`);
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+});
+
+test('a failed reset stops the db and api suites and fails the gate; the rest still runs', { skip: !BASH && 'no Git Bash' }, () => {
+  const dir = gateTree(1);
+  const r = runGate(dir, undefined, { GATE_RESET: '1' });
+  const calls = npxCalls(dir);
+  call(calls, /supabase db reset/);
+  for (const what of STACK) assert.ok(!calls.some((c) => what.test(c)), `${what} ran after a failed reset`);
+  for (const what of OFF_STACK) call(calls, what);
+  assert.match(r.stdout, /db reset FAILED/);
+  assert.equal(r.status, 1);
 });
 
 test('inside the slot already, the gate goes straight on', { skip: !BASH && 'no Git Bash' }, () => {
