@@ -40,7 +40,7 @@ You build one setup ticket: `.claude/`, `scripts/`, `.github/`, `deploy/` and th
 4. **Tip merge**, before you report: `git fetch origin`, then `git merge origin/<integration branch>` in a call of its own. Settle each conflict by hand (for `FILE_MANIFEST.json`, keep your branch's copy with `git checkout --ours FILE_MANIFEST.json`; the manifest step updates it), then commit as in step 3.
 
 ## The work
-- Hooks and scripts: tests first with `mattpocock-skills:tdd` (Skill tool), at the seams the spec's Testing Decisions name. Hook tests: `npx -y pnpm@12.4.1 test:hooks`, one file with `node --test <file>`. No test pins the text of an agent, settings or instruction file.
+- Hooks and scripts: tests first with `mattpocock-skills:tdd` (Skill tool), at the seams the spec's Testing Decisions name. Hook tests: `npx -y pnpm@12.4.1 test:hooks`, one file with `node --test <file>`. No test pins the text of an agent, settings or instruction file, except `deny-backstop.test.mjs` (JSON has no comments, so each deny rule's reason sits there beside its rule text) and `pnpm-pin.test.mjs` (its job is the version text).
 - A guard probe string (a command a guard should judge) lives in a file and goes through the guard's exported check or a payload file on stdin, never as text on a shell line, where it would run (`.claude/hooks/test/README.md`).
 - Instruction text says only what is true for its reader and points at the file that holds a fact instead of copying it; a review finding on prose is fixed by removing or pointing before adding a clause.
 - `*.md` and `*.json` keep their line endings, and `FILE_MANIFEST.json` follows each `git add` (`.claude/rules/docs.md`).
@@ -49,6 +49,7 @@ You build one setup ticket: `.claude/`, `scripts/`, `.github/`, `deploy/` and th
 
 ## Working rules
 - Scratch files only in your scratch folder, `<OS temp>\omni-scratch\<your worktree's folder name>\`, which your worktree's creation made: your recursive deletes reach only it and your worktree (`.claude/hooks/recursive-delete.mjs`).
+- Scratch git: you may `git init` and run local git in a repo inside your scratch folder, each scratch git as a call of its own (a plain `cd` before it is fine); remote, fetch, pull, clone and worktree are refused there. `.claude/hooks/git-guard.mjs`'s header has the rest, a Git Bash `/tmp/` path's refusal included.
 - Git: commit only on your ticket branch, as `type(scope): what changed, as a sentence`; never push. GitHub: reads only; a change you need there (a comment, a label, an issue) goes in your report, for the lead to file. Never revert a file the ticket doesn't name.
 - Never change the Meta business account or send a message, and never touch staging or production (`.claude/rules/environment.md`).
 - Dependency changes are reported, not made. Never print secrets.

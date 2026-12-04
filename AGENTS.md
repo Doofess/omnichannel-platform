@@ -4,7 +4,7 @@ The product and engineering rules every coding agent in this repository follows.
 
 ## Where the rules live
 
-- `docs/pilot/README.md` is the controlling first-pilot scope: the builders (database, api, windows, android) and omni-reviewer read it at session start.
+- `docs/pilot/README.md` is the controlling first-pilot scope: read it at session start unless your work is only setup or docs.
 - `docs/DECISIONS.md` holds the D-rows, the product record. Where a line below cites a D-row, that row holds the rule; read the rows for the area you change.
 - `GLOSSARY.md` holds the domain language: use its terms in code, copy and docs, and its entries name the D-rows behind each term.
 - Before working, read the parts of your area's documents that the ticket touches (by heading), and what the brief points at:
@@ -32,7 +32,7 @@ Only product decisions get a D-row: what the app does and who may do what; `docs
 
 ## Product
 
-`docs/pilot/README.md` and the D-rows hold the product rules; the lines below say where each area's rules live. Read the named documents before working in an area.
+`docs/pilot/README.md` and the D-rows hold the product rules; the lines below say where each product area's rules live, for work in that area.
 
 - Product and rollout: phone appointments with trainers, consultants and other providers, first in one Israeli gym branch, Gold's Gym Landmark TLV (D050, D375; details in `docs/BRANCH_INFORMATION.md`), then one chain, then several organizations; keep organization and branch structure from day one (D001, D012, D033-D035). GymBro is the working name (D372). Release: the whole branch on the public stores plus the staff Windows app (D118-D120); the store, Supabase, messaging and domain accounts belong to the user's business, and the gym is a customer (D120). Read `docs/pilot/LAUNCH_READINESS.md` before release planning and `docs/pilot/END_TO_END_AUDIT.md` before a pilot spec.
 - Devices: every role works in the phone apps with full staff workflow parity (D145, D146); staff also use the Windows app in `apps/desktop` (D248, D250-D252, D379). There is no member web app (D146); future larger channels are not assumed to be web apps (D067).
@@ -71,4 +71,4 @@ Each item keeps its requirements in its own document; none of it enters the pilo
 - Plans are spec issues split into tickets (`docs/agents/issue-tracker.md`). Record assumptions there and resolve consequential missing business rules with the user.
 - Use synthetic fixtures and meaningful concurrent-booking, authorization, tenant isolation, transaction rollback, idempotency and timezone tests. Report actual verification, not assumed results.
 - Pair Android changes with the Windows app (D431): a change to `apps/android` gets its counterpart in `apps/desktop` in the same piece of work wherever the same screen or behaviour exists there, within the Windows app's existing layout; the report names what was not paired and why.
-- Work on short-lived task branches; there is no permanent pilot branch.
+- Work on short-lived task branches; there is no permanent pilot branch. `main` is protected: changes reach it by pull request with the CI `check`.
