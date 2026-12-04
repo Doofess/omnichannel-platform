@@ -20,8 +20,11 @@ let wt;
 let temp;
 let scratch;
 let probe;
+let copy;
 before(() => {
   main = makeRepo({ 'a.txt': 'a\n' });
+  // A branch of the shared repo, which a branch -D in a copied worktree would delete.
+  git(main, 'branch', 'other');
   wt = path.join(main, '.claude', 'worktrees', 'w1');
   git(main, 'worktree', 'add', '-q', '-b', 'worktree-w1', wt);
   temp = tmpDir('temp-');
@@ -42,6 +45,10 @@ before(() => {
   write(probe, 'apps/api/y.ts', 'y\n');
   write(probe, '.claude/z.mjs', 'z\n');
   git(probe, 'add', '-A');
+  // A copy of the writer's worktree in its scratch folder: its top level is in scratch, but its .git file points at the
+  // shared repo's .git/worktrees/w1, so its refs, index and config are the main checkout's (r303b, finding 1).
+  copy = path.join(scratch, 'copy');
+  fs.cpSync(wt, copy, { recursive: true });
 });
 
 /** Run the guard as the roster agent `name` on `command`, sent by `tool` from the writer's worktree. */
@@ -169,6 +176,75 @@ describe('git-guard, writers: git init and local git in their own scratch folder
         ['Bash', `git -C ${q(scratch)} init --separate-git-dir ${q(path.join(wt, 'g'))} fresh`, /separate-git-dir/],
       ],
       { deny: true },
+    ));
+
+  // r303b finding 1: each of these, run, changed the shared repo (a branch deleted, a commit on the ticket branch with
+  // a file outside the area, the shared config rewritten, the real worktree switched to main, the repo reinitialised).
+  it('a copy of the worktree in scratch shares the real repo, so git there is judged as outside the worktree', () =>
+    expectAll(
+      [
+        ['Bash', `git -C ${q(copy)} add -A`],
+        ['Bash', `git -C ${q(copy)} commit -m probe`],
+        ['Bash', `cd ${q(copy)} && git commit -m probe`],
+        ['Bash', `git -C ${q(copy)} switch --ignore-other-worktrees main`],
+        ['Bash', `git -C ${q(copy)} branch -D other`],
+        ['Bash', `git -C ${q(copy)} reset --hard HEAD~1`],
+        ['Bash', `git -C ${q(copy)} config user.email probe@example.invalid`],
+        ['PowerShell', `Set-Location ${q(copy)}; git commit -m probe`],
+        ['Bash', `cd ${q(copy)} && git init`, /shared|scratch folder/],
+        ['Bash', `git init ${q(path.join(copy, 'sub'))}`, /shared|scratch folder/],
+        ['Bash', `git -C ${q(scratch)} init copy`, /shared|scratch folder/],
+      ],
+      { deny: true },
+    ));
+
+  // r303b finding 2: the shell expands these, and the $CLAUDE_PROJECT_DIR one made a repo inside the main checkout.
+  it('init at a target holding a variable or ~ is refused from the scratch folder, as its folder cannot be known', () =>
+    expectAll(
+      [
+        ['Bash', `cd ${q(scratch)} && git init "$TEMP/elsewhere"`, /can't know/],
+        ['Bash', `git -C ${q(scratch)} init "$CLAUDE_PROJECT_DIR/stray"`, /can't know/],
+        ['Bash', `cd ${q(scratch)} && git init ~/stray`, /can't know/],
+        ['PowerShell', `Set-Location ${q(scratch)}; git init $env:CLAUDE_PROJECT_DIR\\stray`, /can't know/],
+        ['PowerShell', `Set-Location ${q(scratch)}; git init "$env:TEMP\\elsewhere"`, /can't know/],
+        ['Bash', `git -C ${q(scratch)} init %TEMP%\\elsewhere`, /can't know/],
+      ],
+      { deny: true },
+    ));
+
+  // r303b minor: git took `--separate=` as --separate-git-dir and read `-qb main <dir>` as -q -b main, so <dir> was the
+  // target. --template is off the list too (owner, 2026-12-04): it would copy the checkout's remote config in.
+  it('init options off its list, abbreviated or clustered are refused, and every operand must be in scratch', () =>
+    expectAll(
+      [
+        ['Bash', `git -C ${q(scratch)} init --separate=${q(path.join(wt, 'gd'))} p3`, /--separate=/],
+        ['Bash', `git -C ${q(scratch)} init -qb main ${q(path.join(main, 'qb'))}`, /-qb/],
+        ['Bash', `git -C ${q(scratch)} init -bmain fresh`, /-bmain/],
+        ['Bash', `git -C ${q(scratch)} init --template=${q(path.join(main, '.git'))} fresh`, /--template/],
+        ['Bash', `git -C ${q(scratch)} init --template ${q(path.join(main, '.git'))} fresh`, /--template/],
+        // --template by its other spellings: git's variable and config key for the template folder.
+        ['Bash', `GIT_TEMPLATE_DIR=${q(path.join(main, '.git'))} git -C ${q(scratch)} init fresh`, /template/],
+        ['Bash', `git -c init.templateDir=${q(path.join(main, '.git'))} -C ${q(scratch)} init fresh`, /template/],
+        ['Bash', `git -c Init.TemplateDir=${q(path.join(main, '.git'))} -C ${q(scratch)} init fresh`, /template/],
+        ['Bash', `git --config-env=init.templateDir=T -C ${q(scratch)} init fresh`, /config/],
+        ['Bash', `git -C ${q(scratch)} init --initial=main fresh`, /--initial=/],
+        ['Bash', `git -C ${q(scratch)} init fresh ${q(path.join(main, 'two'))}`, NAMES_SCRATCH()],
+      ],
+      { deny: true },
+    ));
+
+  it('init options on its list, spelled out in full, pass in scratch', () =>
+    expectAll(
+      [
+        ['Bash', `git -C ${q(scratch)} init -q -b main fresh`],
+        ['Bash', `git -C ${q(scratch)} init -b main -q fresh`],
+        ['Bash', `git -C ${q(scratch)} init --quiet --initial-branch=main fresh`],
+        ['Bash', `git -C ${q(scratch)} init --initial-branch main fresh`],
+        ['Bash', `git -C ${q(scratch)} init --bare --object-format=sha1 fresh.git`],
+        ['Bash', `git -C ${q(scratch)} init --ref-format files --shared=group fresh`],
+        ['Bash', `git -C ${q(scratch)} init -- fresh`],
+      ],
+      { deny: false },
     ));
 
   it('local git in another writer\'s scratch folder or elsewhere in temp stays refused', () =>
