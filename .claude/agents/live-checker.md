@@ -12,7 +12,9 @@ mcpServers:
   - chrome-devtools:
       type: stdio
       command: cmd
-      args: ["/c", "npx", "-y", "chrome-devtools-mcp@1.14.0", "--browser-url=http://127.0.0.1:9223", "--no-usage-statistics", "--no-performance-crux", "--memoryDebugging"]
+      # Why: only the input, navigation, emulation and debugging tools are used below; performance, network and memory are
+      # off (1.14.0's --help), and the heap tools of --memoryDebugging stay off (its default) (#305).
+      args: ["/c", "npx", "-y", "chrome-devtools-mcp@1.14.0", "--browser-url=http://127.0.0.1:9223", "--no-usage-statistics", "--no-performance-crux", "--no-category-performance", "--no-category-network", "--no-category-memory"]
       env:
         CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: "1"
         CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS: "1"
