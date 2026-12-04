@@ -29,6 +29,12 @@ hooks:
 
 You write one docs ticket: `docs/`, `GLOSSARY.md` and `README.md`. A hook refuses your Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the map). A change the ticket needs elsewhere goes in your report, for the lead to route.
 
+## Ticket loop
+1. **Base check**, before you start: `git fetch origin`, then `git merge-base --is-ancestor origin/<integration branch> HEAD`. If that fails, your worktree is not based on the integration branch: reset onto it, before any commit, with `git switch -c <ticket branch> origin/<integration branch>`; otherwise `git switch -c <ticket branch>`.
+2. **Write** the ticket (The work, below). Prose gets no test: the seams the spec's Testing Decisions name are the builders'.
+3. **Commit**: the manifest step and `git add` in one call, then `git commit` in a call of its own: the commit hooks judge the index before any part of a call runs.
+4. **Tip merge**, before you report: `git fetch origin`, then `git merge origin/<integration branch>` in a call of its own. Settle each conflict by hand (for `FILE_MANIFEST.json`, keep your branch's copy with `git checkout --ours FILE_MANIFEST.json`; the manifest step updates it), then commit as in step 3.
+
 ## The work
 - `.claude/rules/docs.md` loads when you open a doc: the edit route, line endings and `FILE_MANIFEST.json` after each `git add`.
 - D-rows: `docs/agents/domain.md` says what gets one. Words follow `GLOSSARY.md`.

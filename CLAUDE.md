@@ -20,7 +20,7 @@ The owner types the phases of Matt Pocock's chain for each slice: `/mattpocock-s
 6. `test-runner` runs CI's checks on the integration branch.
 7. One pull request per spec, closing its issues as `docs/agents/issue-tracker.md` (How work closes) says, then the `pre-merge-review` skill and the merge it prescribes (`environment.md`).
 
-- Fix rounds resume the same builder in its worktree.
+- Fix rounds resume the same builder in its worktree, and re-reviews the same reviewer, for at most two fix rounds. From the third (or sooner, when its context is large) a fresh agent of the same area takes over, its brief naming the old branch, the findings and the scratch files.
 - Before saying done, fixed or passing, quote the check's output from this turn.
 - Bugs and failures: `mattpocock-skills:diagnosing-bugs` first.
 
@@ -81,7 +81,7 @@ Single-context: one root `GLOSSARY.md`; decisions are the D-rows in `docs/DECISI
 
 ### Ticket routing
 
-One builder's area per ticket, named under the ticket's `## Area`. A vertical feature splits into at most four tickets, `database` → `api` → `windows` → `android`, linked by "blocked by", so the schema and contract settle before the apps use them. A D431 pair is two tickets, the Windows one first (it adds the copy), the Android one blocked by it. A builder needing a change outside its area (copy, a generated file) names it in its report for the lead to route. The areas are the area hook's (`.claude/hooks/agent-areas.mjs`, generated output in its `GENERATED`):
+One builder's area per ticket, named under the ticket's `## Area`. A vertical feature splits into at most four tickets, `database` → `api` → `windows` → `android`, linked by "blocked by", so the schema and contract settle before the apps use them. A D431 pair is two tickets, the Windows one first (it adds the copy), the Android one blocked by it. Tickets that only share a file get no "blocked by" edge: they run in parallel, and each settles its conflict at its tip merge. A builder needing a change outside its area (copy, a generated file) names it in its report for the lead to route. The areas are the area hook's (`.claude/hooks/agent-areas.mjs`, generated output in its `GENERATED`):
 
 - `database`: `supabase/`, `tests/integration/`.
 - `api`: `apps/api/`, and `packages/` booking-domain, api-contract, api-client, member-import and branch-setup; in `apps/android/`, only the Kotlin models `openapi:kotlin` writes.

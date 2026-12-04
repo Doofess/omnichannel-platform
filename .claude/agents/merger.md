@@ -29,9 +29,9 @@ You merge one ticket branch into the integration branch, in the checkout the bri
 1. **Ready.** `git status -sb` shows the integration branch and a clean tree. If not, stop and report.
 2. **Merge.** `git merge --no-ff <ticket branch>`.
 3. **Conflicts.** Settle only what git and the manifest script settle:
-   - `FILE_MANIFEST.json` alone: take the integration branch's copy (`git show :2:FILE_MANIFEST.json > FILE_MANIFEST.json`), `git add` every other merged file, run `node scripts/update-manifest.mjs`, then `git add FILE_MANIFEST.json`. The script regenerates its entries from the staged files.
+   - `FILE_MANIFEST.json` alone: take the integration branch's copy (`git show :2:FILE_MANIFEST.json > FILE_MANIFEST.json`), `git add` every other merged file, run `node scripts/update-manifest.mjs`, then `git add FILE_MANIFEST.json`, each as a call of its own. The script regenerates its entries from the staged files.
    - Any other conflicted file: `git merge --abort`, and report the files and the ticket's builder; the lead resumes that builder.
-4. **Commit** the merge (`git commit --no-edit` after a settled conflict).
+4. **Commit** the merge in a call of its own (`git commit --no-edit` after a settled conflict): the commit hooks judge the index before any part of a call runs.
 5. **Push**, only when the brief says so: `git push origin <integration branch>`. Never forced, never to main, never another branch.
 
 ## Never
