@@ -159,8 +159,8 @@ const AGREED = [
   // main's rename and ref writes through the API (owner, 2026-12-04). What GitHub's ruleset "Protect main" (25596203,
   // read with `gh ruleset view` 2026-12-04) already refuses: it targets the default branch, cannot be bypassed, and holds
   // `deletion` (a DELETE of main's ref, `deleteRef` on it), `non_fast_forward` (a forced PATCH or `updateRef`),
-  // `pull_request` and the required checks. It names nothing for a rename, so these rules are main's only refusal of one
-  // in a session; the others back the ruleset up, as the push rules do.
+  // `pull_request` and the required checks. It lists no rule for a rename; the others back the ruleset up, as the push
+  // rules do.
   {
     action: "gh api renaming main",
     reason: 'a renamed main leaves every worktree, the docs and the CI triggers pointing at a branch that is gone',
@@ -413,7 +413,8 @@ const NEEDED = [
 // Known limits. A rule matches the text Claude writes, not what git or gh will do, so some spellings pass and some needed
 // lines are refused; git-guard.mjs stays the first line, and GitHub's ruleset refuses main's force and delete pushes.
 // - PowerShell: the flag that completes a push rule can come from any statement on the line (e.g. `git push -u origin
-//   t301; gh pr create --base main --fill -d; git fetch origin main` is refused).
+//   t301; gh pr create --base main --fill -d; git fetch origin main` is refused), and so can the `--all` that completes
+//   an all-branch rule (`git push -f origin t301; git branch --all`).
 // - PowerShell: its push rules name `origin main` (above), so a push of several refs, another word between `origin` and
 //   `main`, or another remote passes them.
 // - A bare `git push --force` pushes the current branch, which a rule can't see: it stays git-guard's.
@@ -423,6 +424,9 @@ const NEEDED = [
 const KNOWN_LIMITS = [
   { tool: 'PowerShell', refused: true, command: 'git push -u origin t301; gh pr create --base main --fill -d; git fetch origin main' },
   { tool: 'Bash', refused: false, command: 'git push -u origin t301; gh pr create --base main --fill -d; git fetch origin main' },
+  { tool: 'PowerShell', refused: true, command: 'git push -f origin t301; git branch --all' },
+  { tool: 'PowerShell', refused: true, command: 'git push --force-with-lease origin s291-context; git log --all --oneline -5' },
+  { tool: 'Bash', refused: false, command: 'git push --force-with-lease origin s291-context; git log --all --oneline -5' },
   { tool: 'PowerShell', refused: false, command: 'git push origin --delete t301 main' },
   { tool: 'PowerShell', refused: false, command: 'git push --force origin t301 main' },
   { tool: 'PowerShell', refused: false, command: 'git push origin -u --force main' },
