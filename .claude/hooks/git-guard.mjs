@@ -4,6 +4,7 @@
 // agent's role allows only the git verbs on its list (ROLE_OF, below); a writer's commit records only files in its area
 // (agent-areas.mjs), whatever tool wrote them. With a name, it also keeps that agent's recursive deletes inside its own
 // places (recursive-delete.mjs, DELETE_PLACES), and runs only gh reads (gh-reads.mjs): only the lead writes to GitHub.
+// The unnamed run applies that gh rule too whenever the payload names a subagent (agent_type), built-in ones included.
 //
 // It reads git run directly, by a path, after a `cd`, `pushd`/`popd` or `-C` (a `cd` inside `( ... )` lasts until its
 // `)`; a `cd` to `~`, `-` or a variable leaves the folder unknown, and a git write there is refused), and git
@@ -15,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inArea, ownerOf } from './agent-areas.mjs';
-import { hooksInConflict, wayOut } from './load-guard.mjs';
+import { hooksInConflict, wayOut } from './way-out.mjs';
 import { ghWrite } from './gh-reads.mjs';
 import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, analyze, commandName, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
 import { agentDeleteReason, mayDelete } from './recursive-delete.mjs';
@@ -974,15 +975,20 @@ if (import.meta.main !== false || process.argv[1] === fileURLToPath(import.meta.
   (input) => {
     const command = input.tool_input?.command;
     if (typeof command !== 'string') return undefined;
-    // Guard reason (#300 review, item 1): while a merge leaves hooks files in conflict in the call's checkout, another
-    // guard there may load broken and refuse all but load-guard.mjs's way out, so that way out (merge --abort, or
-    // checkout --ours|--theirs of a conflicted hooks file) passes here for every role, or sim 0029's lock returns.
+    // Guard reason (#300 review, item 1): while a merge leaves hook modules in conflict in the call's checkout, another
+    // guard there may load broken and refuse all but the loader's way out (way-out.mjs), so that way out (merge --abort,
+    // or checkout --ours of a conflicted hook module) passes here for every role, or sim 0029's lock returns.
     const out = wayOut(input);
     if ((out === 'abort' || out === 'checkout') && hooksInConflict(input.cwd).length) return undefined;
     const name = process.argv[2];
-    if (ghReadOnly(name)) {
-      const write = ghWrite(command, input.cwd);
-      if (write) return refusal(name, write, GH_WHY);
+    // The subagent the payload names (agent_type), absent only for the lead; the unnamed run knows it by nothing else.
+    const subagent = name ?? (input.agent_type ? String(input.agent_type) : undefined);
+    // Guard reason (owner, 2026-12-04): every subagent is GitHub read-only, built-in ones (general-purpose, Explore,
+    // Plan) included, so the unnamed run refuses a gh write whenever the payload names a subagent; it also backs up
+    // the roster agents' named runs.
+    if (ghReadOnly(subagent)) {
+      const write = ghWrite(command, input.cwd, input.tool_name);
+      if (write) return refusal(name, write, GH_WHY, subagent);
     }
     const role = name ? ROLE_OF[name] : undefined;
     // Guard reason (#282): only this hook learns the agent's name, so each roster agent's recursive deletes are kept to
@@ -1004,13 +1010,13 @@ if (import.meta.main !== false || process.argv[1] === fileURLToPath(import.meta.
     for (const call of gitCalls(command, input.cwd)) {
       if (name && !role) return refusal(name, `this agent has no git role in git-guard.mjs (ROLE_OF), so git is refused rather than run unchecked`);
       const problem = role ? roleProblem(role, call, ctx) : everySession(call, ctx);
-      // The unnamed run's refusal offers only the routes the roster agent in the payload may take (#299).
-      if (problem) return refusal(name, problem, role && WHY[role], name ?? (payloadRole ? input.agent_type : undefined));
+      // The unnamed run's refusal offers only the routes the subagent in the payload may take (#299).
+      if (problem) return refusal(name, problem, role && WHY[role], subagent);
     }
     return undefined;
   },
-  // Guard reason: a crash must not let an unchecked command through: a named agent's every command (the gh check),
-  // a writer's every command (its scripts are read above), a named agent's delete, and every other command naming git.
+  // Guard reason: a crash must not let an unchecked command through: a subagent's every command (the gh check), a
+  // writer's every command (its scripts are read above), a named agent's delete, and every other command naming git.
   { failClosed: true },
 );
 
