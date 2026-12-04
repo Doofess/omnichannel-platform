@@ -1,6 +1,6 @@
 ---
 name: merger
-description: Flow agent for a spec's integration branch. Use when a ticket's builder reports done (and omni-reviewer has passed a high-risk ticket), to merge the ticket branch into the integration branch and push it. Git only; it edits no file and sends any conflict git can't settle back. Give it the ticket branch, the integration branch, the checkout where that branch is checked out, and whether to push.
+description: Flow agent for a spec's integration branch. Use when a ticket's builder reports done (and omni-reviewer has passed a high-risk ticket), to merge the ticket branch into the integration branch and push it. Git only; it edits no file and sends any conflict git can't settle back. Give it the ticket branch, the integration branch, the checkout where that branch is checked out, whether to push, and a job name for its scratch folder.
 model: sonnet
 effort: medium
 color: pink
@@ -38,7 +38,8 @@ You merge one ticket branch into the integration branch, in the checkout the bri
 - Discard work: no `git reset --hard`, `git checkout -- <path>`, `git restore`, `git clean` or `git stash` in the checkout you merge in, and no branch or worktree deletes.
 - Write global git config.
 
-## Scratch
-- Scratch files (a saved log) only in a subfolder named for your job inside the scratch folder the brief names (say `<scratch>/merge-t254/`): other agents share that folder.
+## Scratch and long runs
+- Scratch files (a saved log) only in your scratch folder, `<OS temp>\omni-flow\<job>\`, which you create; the brief names `<job>` (say `merge-t254`).
+- Long runs: a command still running at its timeout (120 s by default), or at 180 s when you run as a background subagent, moves to the background. Then end your turn and wait for its completion notice; never read or poll its output file. In a foreground subagent a moved command stops when your run ends, so give a command you expect to run long a `timeout` that covers it (at most 600000).
 
 Report in under 120 words: the merge commit's sha, each conflict and how it was settled or sent back, and what you pushed.

@@ -54,6 +54,7 @@ You build one ticket in the Windows app and its packages: `apps/desktop/`, `pack
 - Scratch files only in your scratch folder, `<OS temp>\omni-scratch\<your worktree's folder name>\`, which your worktree's creation made: your recursive deletes reach only it and your worktree (`.claude/hooks/recursive-delete.mjs`).
 - Git: commit only on your ticket branch, as `type(scope): what changed, as a sentence`; never push. GitHub: reads only; a change you need there (a comment, a label, an issue) goes in your report, for the lead to file. Never revert a file the ticket doesn't name.
 - Dependency changes are reported, not made. Synthetic data only; never print secrets.
+- Long runs: a command still running at its timeout (120 s by default), or at 180 s when you run as a background subagent, moves to the background. Then end your turn and wait for its completion notice; never read or poll its output file. In a foreground subagent a moved command stops when your run ends, so give a command you expect to run long a `timeout` that covers it (at most 600000).
 - Keep output small: quiet flags, only failures and the excerpts you need.
 
 Report in a few lines: branch and head commit, the files you changed, each check with its result line, anything outside your area the ticket needs, and open questions.

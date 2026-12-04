@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 9539,
-      "sha256": "417a6831b9e7ca4831e4283f211842982eb3ebf34666ccab1be33dae6576763e"
+      "bytes": 9607,
+      "sha256": "ab74b2846ebab9f0f5e7e18885b954c6ecaf2f3b4d7d50e6d9b8cbf41a729e07"
     },
     {
       "path": "deploy/worker/omni-worker.service",
