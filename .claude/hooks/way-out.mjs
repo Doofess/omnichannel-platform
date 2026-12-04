@@ -3,7 +3,11 @@
 // while its checkout's hook modules are in conflict. It lives apart from the loader so an edit here never touches the
 // loader, and it imports only node's built-ins, so a conflict in another hook module never breaks it; if a conflict
 // breaks this file, the loader falls back to an exact `git merge --abort` or `git status`.
-// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
+// What it promises to catch: CLAUDE.md (The guards' promise). Known limits:
+// - only a merge has its abort on the list: a rebase, cherry-pick, revert or stash pop that leaves a hook module in
+//   conflict gets the reads and `git checkout --ours` only, and a guard broken without a conflict (a bad edit, a
+//   missing module) gets the reads only;
+// - `git diff` and `git log` still run any program the repo's own config names (`diff.external`, a textconv driver).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

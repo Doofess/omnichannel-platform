@@ -7,7 +7,14 @@
 // only node's built-ins, never the hooks' own modules, so the file a merge breaks is never this one, and no hook module
 // imports it; keep it out of ordinary guard edits. The way out it lets through lives in way-out.mjs (which git-guard.mjs
 // shares), imported only once a guard failed; if that import fails too, only an exact match passes (EXACT, below).
-// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
+// What it promises to catch: CLAUDE.md (The guards' promise). Known limits:
+// - it catches only a guard that fails to load (a parse or import error, a throw while loading); a guard that loads
+//   and then misjudges or crashes is that guard's own (runPre fails closed);
+// - a guard that reads stdin and then fails to load leaves no payload to judge, so every call is refused, the way out
+//   included;
+// - after a tool (PostToolUse) nothing is left to refuse: the block only says the check did not run;
+// - a registration made straight to a guard's file skips it: the config test in test/load-guard.test.mjs catches one
+//   in settings.json or an agent's frontmatter, nothing at run time.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
