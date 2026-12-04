@@ -41,11 +41,12 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 | `test-runner` | runs CI's checks and the Android gate; fixes nothing |
 | `live-checker` | runs the Windows app and the Android emulator against what the brief calls right |
 | `omni-reviewer` | reviews high-risk tickets and the whole spec branch; read-only |
+| `whatsapp-reader` | reads the WhatsApp Business account (templates and their review status, phone numbers, onboarding state); the only holder of the WhatsApp server, with its read tools only (`tools.md`) |
 
 - Run three to four at once. Each writer (each agent with an area in Ticket routing) works in its own worktree, so parallel tickets never share files; the local Supabase stack and the Android gate wait for machine-wide slots (`scripts/lock/slot.mjs`).
 - Hooks enforce each agent's edit area (`.claude/hooks/agent-areas.mjs`) and git verbs (`git-guard.mjs`), failing closed.
 - The roster sets its own model: leave `model` off its dispatches, except to raise it for one hard task (a concurrency path, a tricky bug), since a `model` on the call replaces theirs. Set `model` on every other Agent call: `Explore` (Haiku) for searches and reading, and `Plan` or `general-purpose` with the model the work needs.
-- `merger`, `test-runner`, `live-checker` and `scout` skip `CLAUDE.md`, and `Explore` and `Plan` load neither it nor the rules: give them what they need.
+- `merger`, `test-runner`, `live-checker`, `scout` and `whatsapp-reader` skip `CLAUDE.md`, and `Explore` and `Plan` load neither it nor the rules: give them what they need.
 - Check every report against its diff.
 
 ## Worktrees
