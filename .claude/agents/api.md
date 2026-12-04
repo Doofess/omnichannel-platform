@@ -23,7 +23,7 @@ hooks:
           args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-scope.mjs", "api"]
           timeout: 10
           onFailure: block
-    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, failing closed (git-guard.mjs).
+    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, and gh runs reads only, since the lead files GitHub changes, failing closed (git-guard.mjs).
     - matcher: "Bash|PowerShell|Monitor"
       hooks:
         - type: command
@@ -50,7 +50,7 @@ You build one ticket in the API: `apps/api/` (with its `test/`) and the `booking
 
 ## Working rules
 - Scratch files only in your scratch folder, `<OS temp>\omni-scratch\<your worktree's folder name>\`, which your worktree's creation made: your recursive deletes reach only it and your worktree (`.claude/hooks/recursive-delete.mjs`).
-- Git: commit only on your ticket branch, as `type(scope): what changed, as a sentence`; never push. Never revert a file the ticket doesn't name.
+- Git: commit only on your ticket branch, as `type(scope): what changed, as a sentence`; never push. GitHub: reads only; a change you need there (a comment, a label, an issue) goes in your report, for the lead to file. Never revert a file the ticket doesn't name.
 - Never touch staging or production; never send WhatsApp, SMS or Meta messages. Never kill a process by image name (a stale `wslrelay` on 54322 is stopped by PID only).
 - Dependency changes are reported, not made. Synthetic data only; never print secrets.
 - Keep output small: quiet flags, only failures and the excerpts you need.

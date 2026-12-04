@@ -17,7 +17,7 @@ hooks:
           args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-scope.mjs", "docs-writer"]
           timeout: 10
           onFailure: block
-    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, failing closed (git-guard.mjs).
+    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, and gh runs reads only, since the lead files GitHub changes, failing closed (git-guard.mjs).
     - matcher: "Bash|PowerShell|Monitor"
       hooks:
         - type: command
@@ -41,7 +41,7 @@ You write one docs ticket: `docs/`, `GLOSSARY.md` and `README.md`. A hook refuse
 
 ## Working rules
 - Scratch files (an edit script included) only in your scratch folder, `<OS temp>\omni-scratch\<your worktree's folder name>\`, which your worktree's creation made: your recursive deletes reach only it and your worktree (`.claude/hooks/recursive-delete.mjs`).
-- Git: commit only on your ticket branch, as `type(scope): what changed, as a sentence`; never push. Never revert a file the ticket doesn't name.
+- Git: commit only on your ticket branch, as `type(scope): what changed, as a sentence`; never push. GitHub: reads only; a change you need there (a comment, a label, an issue) goes in your report, for the lead to file. Never revert a file the ticket doesn't name.
 - Synthetic data only; never print secrets.
 
 Report in a few lines: branch and head commit, the files you changed, the manifest check, and open questions.
