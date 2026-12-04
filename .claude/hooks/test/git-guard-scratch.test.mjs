@@ -311,6 +311,37 @@ describe('git-guard, writers: git init and local git in their own scratch folder
       { deny: true },
     ));
 
+  // r303c records, routed by the lead: each runs a command no guard reads, as a writer's rebase -x is refused for
+  // outside scratch (#280).
+  it('scratch git that runs a command of its own choosing is refused: rebase -x, -i or --exec, bisect run, hook or config swaps', () =>
+    expectAll(
+      [
+        ['Bash', `git -C ${q(probe)} rebase -x "echo hi" HEAD`, /--exec/],
+        ['Bash', `git -C ${q(probe)} rebase --exec "echo hi" HEAD`, /--exec/],
+        ['Bash', `git -C ${q(probe)} rebase --exe "echo hi" HEAD`, /--exe/],
+        ['Bash', `git -C ${q(probe)} rebase -i HEAD`, /--interactive/],
+        ['Bash', `git -C ${q(probe)} rebase --interactive HEAD`, /--interactive/],
+        ['Bash', `git -C ${q(probe)} bisect run echo hi`, /bisect run/],
+        ['Bash', `git -C ${q(probe)} -c core.hooksPath=x commit -m x`, /core\.hooksPath/],
+        ['Bash', `git -C ${q(probe)} -c core.fsmonitor=x switch -c t2`, /core\.fsmonitor/],
+        ['Bash', `git -C ${q(probe)} --config-env=core.hooksPath=X commit -m x`, /--config-env/],
+        ['Bash', `GIT_CONFIG_GLOBAL=${q(path.join(temp, 'g.cfg'))} git -C ${q(probe)} commit -m x`, /GIT_CONFIG_GLOBAL/],
+        ['Bash', `HOME=${q(temp)} git -C ${q(probe)} am x.patch`, /HOME/],
+      ],
+      { deny: true },
+    ));
+
+  it('rebase and bisect without a command pass in scratch', () =>
+    expectAll(
+      [
+        ['Bash', `git -C ${q(probe)} rebase main`],
+        ['Bash', `git -C ${q(probe)} rebase --abort`],
+        ['Bash', `git -C ${q(probe)} bisect start`],
+        ['Bash', `git -C ${q(probe)} bisect good HEAD`],
+      ],
+      { deny: false },
+    ));
+
   it('scratch config with options on its list passes', () =>
     expectAll(
       [

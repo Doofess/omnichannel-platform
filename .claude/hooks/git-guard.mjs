@@ -901,16 +901,25 @@ export function commitVerbProblem(call) {
   if (picked && !call.args.some((a) => SEQUENCER.has(a)) && !picked.has('-n') && !picked.has('--no-commit')) {
     return `git ${call.sub} without -n (--no-commit); run \`git ${call.sub} -n ...\`, then commit, so the files it brings are checked`;
   }
+  return runsCommandProblem(call) ?? offListProblem(call);
+}
+
+/** A rebase whose --exec or todo list runs a command, for a refusal, else null. */
+function runsCommandProblem(call) {
   // Guard reason (#280 review, finding 4): --exec runs a command, and a todo list (-i, which a sequence editor fills)
   // can run one or pick any commit, between steps the guard never sees, so their commits go unchecked.
   if (call.sub === 'rebase' && (hasFlag(call.args, 'x', '--exec') || hasFlag(call.args, 'i', '--interactive'))) {
     return 'git rebase with --exec (-x) or --interactive (-i), whose commands and picks commit unchecked; rebase without them';
   }
+  return null;
+}
+
+/** A merge, rebase, cherry-pick or revert option off the verb's list, for a refusal, else null. */
+function offListProblem(call) {
   // Guard reason (#280 re-review, item 3): git takes any unambiguous abbreviation (`--exe`, `--strategy-opt`), so an
   // option off the verb's list may be one refused above, or one that commits or drops work unseen.
   const off = VERB_OPTIONS[call.sub] ? verbOptions(call.sub, call.args).off : [];
-  if (off.length) return `git ${call.sub} with ${off.join(', ')}, off its list of options; spell a listed option out in full, or leave it off`;
-  return null;
+  return off.length ? `git ${call.sub} with ${off.join(', ')}, off its list of options; spell a listed option out in full, or leave it off` : null;
 }
 
 // ---------- a writer's scratch repos (#303) ----------
@@ -976,10 +985,7 @@ function scratchConfigProblem(call, where) {
   // Guard reason (#303 round 2, minor a): git takes `--fil` as --file, so only listed options are read; any other is
   // refused, not guessed.
   if (off.length) return `git config with ${off.join(', ')} in ${where}, off its list of options there; spell a listed option out in full and alone, or leave it off`;
-  // Guard reason (#303 round 2, minor a; CONFIG_SWAPS): GIT_CONFIG= names another config file to write (real git wrote
-  // a checkout's), and HOME, XDG_CONFIG_HOME and --config-env swap in other config.
-  const swapped = configSwaps(call.settings);
-  if (swapped.length) return `git config with ${swapped.join(', ')} in ${where}, which can write a config file other than the scratch repo's; run it without them`;
+  // GIT_CONFIG= (real git wrote a checkout's config by it) is refused with the other config swaps, in scratchVerdict.
   if (!configWrites(call.args)) return null;
   const key = configKey(call.args) ?? '';
   // Guard reason (#303 round 2, critical 2): core.worktree aims the scratch repo's resets and cleans at a checkout
@@ -1055,6 +1061,15 @@ function scratchVerdict(call, ctx, top) {
   if (!common || !within(pathKey(common), own.key)) return undefined;
   // Guard reason (#291 story 36): a probe repo stays local, so nothing it does reaches another repo or the network.
   if (!SCRATCH_VERBS.has(call.sub)) return `git ${call.sub} in ${where}, where only local git runs (no remote, fetch, pull, clone or worktree)`;
+  // Guard reason (#303 round 2, routed records; CONFIG_SWAPS): a hook or fsmonitor that -c or swapped-in config names
+  // runs a program no guard reads, inside a commit or a switch alike, and GIT_CONFIG= writes another config file.
+  const swapped = configSwaps(call.settings);
+  if (swapped.length) return `git ${call.sub} with ${swapped.join(', ')} in ${where}, which can run a program of your choosing or write other git config, unseen by this guard; run it without them`;
+  // Guard reason (#303 round 2, routed records): as outside scratch (#280), a rebase's --exec or todo list runs a
+  // command no guard reads, and an abbreviation (`--exe`) may be one of them.
+  if (call.sub === 'rebase') return runsCommandProblem(call) ?? offListProblem(call);
+  // Guard reason (#303 round 2, routed records): `bisect run` runs the command it is given at each step, unread.
+  if (call.sub === 'bisect' && operands(call.args)[0] === 'run') return `git bisect run in ${where}, which runs a command no guard reads; mark each step with bisect good or bad instead`;
   if (call.sub === 'config') return scratchConfigProblem(call, where);
   // Guard reason (#303): the commit-area check (#280) and the branch and commit-verb rules keep the writer's ticket
   // branch, which a scratch repo isn't, so they don't judge it.
