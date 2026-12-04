@@ -1,4 +1,5 @@
 // PreToolUse (Read|Edit|Write|NotebookEdit|Grep): protect applied migrations and secret .env files.
+// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
 import fs from 'node:fs';
 import { ENV_REASON, absPath, appliedMigrationReason, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, runPre, warn } from './lib.mjs';
 

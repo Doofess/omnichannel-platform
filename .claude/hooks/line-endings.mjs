@@ -2,6 +2,7 @@
 // Guard reason (#293): .gitattributes pins LF docs, so this never fires on them, but it keeps docs/history and the CRLF
 // docs byte for byte, and Claude Code 2.1.336's Write writes LF (a CRLF file flips whole) and Edit gives a mixed file
 // its majority ending (probes, 2026-12-04).
+// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
 import path from 'node:path';
 import { absPath, git, printBlock, readInput, topLevel, toPosix } from './lib.mjs';
 

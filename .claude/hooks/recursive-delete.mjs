@@ -1,6 +1,7 @@
 // Recursive deletes of dangerous targets (#282). guard-bash.mjs runs the every-session rules for every shell command;
 // git-guard.mjs, which each roster agent's frontmatter runs with the agent's name, adds that agent's own-places rule.
-// Known limits (agent-wiki SIM 0005), not read or not judged:
+// Known limits, outside the guards' promise (CLAUDE.md, The guards' promise; agent-wiki SIM 0005), not read or not
+// judged:
 // - a script fed to a shell by a heredoc or a pipe, a script file, and wrappers nested more than 3 deep;
 // - a folder holding a repo that git lists as no worktree of this one (`rm -rf holder`, holder/clone/.git): only a
 //   repo's own root is refused;

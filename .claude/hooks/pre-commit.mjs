@@ -3,6 +3,7 @@
 // files, and gitleaks must find no secret in them. Judges the repo the command targets
 // (leading `cd <dir> &&` or `git -C <dir>`), and the union of the index and what `-a`,
 // `<paths>` or an earlier `git add` in the same command would add to it.
+// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
