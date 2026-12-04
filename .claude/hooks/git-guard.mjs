@@ -4,7 +4,8 @@
 // agent's role allows only the git verbs on its list (ROLE_OF, below); a writer's commit records only files in its area
 // (agent-areas.mjs), whatever tool wrote them.
 //
-// It reads git run directly, by a path, after a `cd` or `-C` (a `cd` inside `( ... )` lasts until its `)`), and git
+// It reads git run directly, by a path, after a `cd`, `pushd`/`popd` or `-C` (a `cd` inside `( ... )` lasts until its
+// `)`; a `cd` to `~`, `-` or a variable leaves the folder unknown, and a git write there is refused), and git
 // named inside another word of a non-git command (`bash -c "git push"`, `xargs git push`). It catches honest mistakes,
 // not an agent set on getting round it: an allowlist of verbs, not a full shell parser (agent-wiki SIM 0005, 0007).
 // `$(...)` and backticks are crafted spellings, outside that promise. A git command's own words (a commit message)
@@ -12,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { inArea, ownerOf } from './agent-areas.mjs';
-import { CD_COMMANDS, analyze, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
+import { CD_COMMANDS, POPS, analyze, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
 
 const isGitWord = (w) => /^(?:.*[\\/])?git(?:\.exe)?$/i.test(w);
 // Guard reason (owner, 2026-12-01): the unwrapping of bash -c, pwsh -c, cmd /c, eval and xargs stays, because wrapping
@@ -57,7 +58,7 @@ function gitCalls(command, cwd, depth = 0, preceded = false) {
       calls.push(...inner);
     }
     // A `cd` whose redirect writes a file (`cd . > x`) changes the files a later commit reads.
-    if (!CD_COMMANDS.has(seg.name) || writesFile(seg)) before = true;
+    if (!(CD_COMMANDS.has(seg.name) || POPS.has(seg.name)) || writesFile(seg)) before = true;
   }
   return calls;
 }
@@ -143,8 +144,9 @@ const topKey = (dir) => {
   const t = dir ? topLevel(dir) : null;
   return t ? pathKey(t) : null;
 };
-/** git's answer for `args` in `dir`, trimmed, or null when git fails. */
+/** git's answer for `args` in `dir`, trimmed, or null when git fails or the folder is unknown. */
 const ask = (dir, ...args) => {
+  if (!dir) return null; // an unknown folder: git would answer for this process's folder instead
   const r = git(args, { cwd: dir });
   return r.ok ? r.stdout.trim() : null;
 };
@@ -156,6 +158,8 @@ function checkoutSwitches(args, dir) {
   if (args.some((a) => ['-b', '-B', '--orphan'].includes(a))) return true;
   // `-` is an option by its spelling but an operand to checkout: the previous branch, never a path (that is `-- -`).
   const words = [...operands(args), ...args.filter((a) => a === '-')];
+  // #274 (sim 0007): no operand names no path, so a bare checkout, `-q` or `--detach` keeps local changes (git-checked).
+  if (words.length === 0) return true;
   if (words.length === 1 && words[0] === '-') return true;
   return words.length === 1 && words[0] !== '.' && ask(dir, 'rev-parse', '--verify', '-q', `${words[0]}^{commit}`) !== null;
 }
@@ -187,6 +191,13 @@ function discards(call) {
     case 'read-tree':
       // Also: -u --reset overwrites the work tree, where --reset alone only rewrites the index and -m -u stops on changes.
       return args.includes('--reset') && hasFlag(args, 'u') ? 'git read-tree -u --reset (`git read-tree --reset` without -u touches only the index)' : null;
+    case 'merge':
+    case 'rebase':
+    case 'cherry-pick':
+    case 'revert':
+    case 'am':
+      // Also (#274): git runs each --abort as a reset --merge, which drops the conflict resolutions made since it began.
+      return args.includes('--abort') ? `git ${sub} --abort, which resets the work tree like \`git reset --merge\` (\`--continue\` passes)` : null;
     default:
       return null;
   }
@@ -230,6 +241,14 @@ function everySession(call, ctx) {
   // elsewhere (the lead's or the main checkout from a folder in no repo), so a discard verb with them is refused outright.
   const moved = relocation(call);
   if (moved) return `git ${call.sub} with ${moved}, ${RELOCATED}`;
+  // Guard reason (#274): the merger backs out of a conflicted merge in the checkout it merges in (the lead's), so
+  // its own `git merge --abort` stays; every other --abort form, and every other role's, is judged below.
+  if (ctx.role === 'merger' && call.sub === 'merge' && call.args.length === 1 && call.args[0] === '--abort') return null;
+  // Guard reason (#274): an unknown folder may be the lead's checkout, so a discard there is refused.
+  if (call.dir === null) {
+    const found = discards(call);
+    return found ? `${found} in ${UNRESOLVED}` : null;
+  }
   const top = topKey(call.dir);
   if (!top) return null; // not in a repo: git has no work there to discard
   const found = discards(call);
@@ -241,7 +260,10 @@ function everySession(call, ctx) {
   }
   return null;
 }
-const DISCARD_VERBS = new Set(['checkout', 'restore', 'reset', 'clean', 'stash', 'switch', 'rm', 'checkout-index', 'read-tree']);
+const DISCARD_VERBS = new Set(['checkout', 'restore', 'reset', 'clean', 'stash', 'switch', 'rm', 'checkout-index', 'read-tree', 'merge', 'rebase', 'cherry-pick', 'revert', 'am']);
+const UNRESOLVED =
+  'a folder git-guard cannot resolve (a `cd` to `~`, `-`, a variable or nothing, or a `popd` with nothing pushed); ' +
+  '`cd` to a literal path first';
 
 // ---------- the roles ----------
 
@@ -592,7 +614,8 @@ function scriptProblem(command, cwd) {
       let text = found.code;
       if (found.file !== undefined) {
         try {
-          text = fs.readFileSync(path.resolve(segs[i].dir, found.file), 'utf8');
+          // An unknown folder (a `cd ~` before it) leaves a relative path unresolved, and readFileSync('') throws.
+          text = fs.readFileSync(segs[i].dir === null ? (path.isAbsolute(found.file) ? found.file : '') : path.resolve(segs[i].dir, found.file), 'utf8');
         } catch {
           return `the script ${found.file}, which could not be read, so whether it commits can't be told`;
         }
@@ -677,6 +700,8 @@ const PROBLEM = { writer: writerProblem, merger: mergerProblem, reader: readerPr
 function roleProblem(role, call, ctx) {
   const problem = everySession(call, ctx);
   if (problem || call.sub === null || onlyReads(call)) return problem;
+  // Guard reason (#274): each role's checks judge the folder git runs in; in an unknown one they would judge a guess.
+  if (call.dir === null) return `git ${call.sub} in ${UNRESOLVED}`;
   // Guard reason (PR #240 review): each role's checks judge the checkout and branch of the folder git runs in, so a
   // change aimed elsewhere by --git-dir, --work-tree or GIT_DIR (a writer's commit in the main checkout) is refused.
   const moved = relocation(call);
@@ -695,7 +720,7 @@ runPre(
     if (scripted) return refusal(name, scripted, WHY.writer);
     if (!/git/i.test(command)) return undefined;
     const ownDir = input.cwd ? topLevel(input.cwd) : null;
-    const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir, name, concurrent: concurrentWrite(command) };
+    const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir, role, name, concurrent: concurrentWrite(command) };
     for (const call of gitCalls(command, input.cwd)) {
       if (name && !role) return refusal(name, `this agent has no git role in git-guard.mjs (ROLE_OF), so git is refused rather than run unchecked`);
       const problem = role ? roleProblem(role, call, ctx) : everySession(call, ctx);

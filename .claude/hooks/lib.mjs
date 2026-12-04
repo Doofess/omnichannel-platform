@@ -280,7 +280,56 @@ export function parseCommand(command) {
 
 const baseName = (w) => path.basename(String(w).replaceAll('\\', '/')).toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
 
-export const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl']);
+export const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl', 'push-location']);
+const PUSHES = new Set(['pushd', 'push-location']);
+export const POPS = new Set(['popd', 'pop-location']);
+
+// Guard reason (#274): a command after a shell keyword (`then cd x`, `do cd x`, `{ cd x`, `! cd x`, PowerShell's
+// `if (...) { cd x`, `} else { cd x`) still runs, so the keywords are read past to the command name.
+const KEYWORDS = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', 'time', '!', '{', '}', 'try', 'finally']);
+// PowerShell's block statements: the command starts after the `{` that follows their condition.
+const BLOCK_OPENERS = new Set(['if', 'elseif', 'while', 'until', 'for', 'foreach', 'foreach-object', '%', 'catch', 'switch']);
+/**
+ * A parsed segment as the commands it holds: leading keywords dropped, and a block statement's condition
+ * (`foreach ($p in Get-Process node)`) kept as a segment of its own before the block's first command, so the other
+ * guards still read it.
+ */
+function splitKeywords(seg) {
+  const out = [];
+  let w = seg.words;
+  for (let n = 0; n < 16 && w.length; n += 1) {
+    const first = w[0].toLowerCase();
+    const brace = BLOCK_OPENERS.has(first) ? w.indexOf('{') : -1;
+    if (brace > 0) {
+      out.push({ words: w.slice(0, brace), redirects: [] });
+      w = w.slice(brace + 1);
+    } else if (KEYWORDS.has(first)) w = w.slice(1);
+    else break;
+  }
+  out.push({ ...seg, words: w });
+  return out;
+}
+
+// Guard reason (#274): `~`, `-`, a bare `cd` and a variable or glob name a folder this parser cannot know, so the folder
+// becomes unknown (null) and git-guard refuses a git write there rather than judge it in the folder it guessed.
+const unresolvable = (t) => t === null || t === '-' || t.startsWith('~') || /[$%`*?]/.test(t);
+/** `target` resolved from `base`; null (unknown) when the target is unresolvable, or relative to an unknown base. */
+function resolveFrom(target, base) {
+  if (unresolvable(target)) return null;
+  if (base === null && !path.isAbsolute(normalizePath(target))) return null;
+  return absPath(target, base);
+}
+
+/** The folder a `cd`-like command's arguments name, or null when none is named. */
+function cdTarget(args) {
+  for (let k = 0; k < args.length; k += 1) {
+    if (/^-(path|literalpath)$/i.test(args[k])) return args[k + 1] ?? null;
+    // cmd's `cd /d <dir>`: `/d` also changes drive. In Git Bash `/d` alone is the D: drive, so only a following word makes it cmd's.
+    if (/^\/d$/i.test(args[k]) && k + 1 < args.length) continue;
+    if (!args[k].startsWith('-')) return args[k];
+  }
+  return null;
+}
 
 // The variables that make git act on a repo or work tree other than the folder it runs in.
 const RELOCATING_VARS = /^(?:GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR)$/i;
@@ -297,11 +346,13 @@ export const relocatingVars = (words) =>
  * `-c core.worktree`.
  */
 export function analyze(command, cwd) {
-  let dir = normalizePath(cwd ?? process.cwd());
+  // `cwd` null is an unknown folder (a wrapped script after an unresolvable `cd`); undefined is this process's folder.
+  let dir = cwd === null ? null : normalizePath(cwd ?? process.cwd());
   const out = [];
   const outer = []; // the folder each open `(` returns to
+  const pushed = []; // the folders pushd and Push-Location left, for popd and Pop-Location
   const exported = []; // relocating variables an earlier segment set; they last to the command's end (fail closed)
-  for (const seg of parseCommand(command)) {
+  for (const seg of parseCommand(command).flatMap((s) => (s.group ? [s] : splitKeywords(s)))) {
     if (seg.group === '(') {
       outer.push(dir);
       continue;
@@ -321,19 +372,15 @@ export function analyze(command, cwd) {
     if (psVar && RELOCATING_VARS.test(psVar)) exported.push(psVar);
     if (name === 'export' || name === 'set') exported.push(...relocatingVars(words.slice(1)));
     if (CD_COMMANDS.has(name)) {
-      const args = words.slice(1);
-      let t = null;
-      for (let k = 0; k < args.length; k += 1) {
-        if (/^-(path|literalpath)$/i.test(args[k])) {
-          t = args[k + 1] ?? null;
-          break;
-        }
-        if (!args[k].startsWith('-')) {
-          t = args[k];
-          break;
-        }
-      }
-      if (t) dir = absPath(t, dir);
+      const t = cdTarget(words.slice(1));
+      if (PUSHES.has(name)) pushed.push(dir);
+      // Push-Location with no folder pushes and stays; a bare cd or pushd goes home or swaps folders (unknown).
+      if (!(t === null && name === 'push-location')) dir = resolveFrom(t, dir);
+      info.dir = dir;
+    } else if (POPS.has(name)) {
+      // Guard reason (#274): popd returns to the folder pushd left; with nothing pushed in this command, or with an
+      // argument, the folder it lands in is unknown.
+      dir = words.length === 1 && pushed.length ? pushed.pop() : null;
       info.dir = dir;
     } else if (name === 'git') {
       let gdir = dir;
@@ -345,7 +392,7 @@ export function analyze(command, cwd) {
         if (opt) moved.push(opt);
         if ((w === '-c' && /^core\.worktree=/i.test(words[i + 1] ?? '')) || /^--config-env=core\.worktree=/i.test(w)) moved.push('-c core.worktree');
         if (w === '-C') {
-          gdir = absPath(words[i + 1] ?? '.', gdir);
+          gdir = resolveFrom(words[i + 1] ?? '.', gdir);
           i += 2;
         } else if (w === '-c' || w === '--git-dir' || w === '--work-tree' || w === '--namespace' || w === '--exec-path') {
           i += 2;
