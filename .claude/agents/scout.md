@@ -22,7 +22,7 @@ hooks:
           args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-scope.mjs", "scout"]
           timeout: 10
           onFailure: block
-    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, failing closed (git-guard.mjs).
+    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, and gh runs reads only, failing closed (git-guard.mjs).
     - matcher: "Bash|PowerShell|Monitor"
       hooks:
         - type: command

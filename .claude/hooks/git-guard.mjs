@@ -3,7 +3,7 @@
 // work in the lead's checkout or the main checkout. Each roster agent's file runs it again with its own name, and that
 // agent's role allows only the git verbs on its list (ROLE_OF, below); a writer's commit records only files in its area
 // (agent-areas.mjs), whatever tool wrote them. With a name, it also keeps that agent's recursive deletes inside its own
-// places (recursive-delete.mjs, DELETE_PLACES).
+// places (recursive-delete.mjs, DELETE_PLACES). The agents in GH_READ_ONLY also run only gh reads (gh-reads.mjs).
 //
 // It reads git run directly, by a path, after a `cd`, `pushd`/`popd` or `-C` (a `cd` inside `( ... )` lasts until its
 // `)`; a `cd` to `~`, `-` or a variable leaves the folder unknown, and a git write there is refused), and git
@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { inArea, ownerOf } from './agent-areas.mjs';
+import { ghWrite } from './gh-reads.mjs';
 import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, analyze, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
 import { agentDeleteReason, mayDelete } from './recursive-delete.mjs';
 import { COMMITTING, isGitWord, scriptCommits } from './script-git.mjs';
@@ -285,6 +286,10 @@ const ROLE_OF = {
   'test-runner': 'reader',
   'live-checker': 'reader',
 };
+
+// Guard reason (#279): these roles only read GitHub, so an injected page or a refused push can't turn into a GitHub write.
+const GH_READ_ONLY = new Set(['omni-reviewer', 'test-runner', 'live-checker', 'merger', 'scout']);
+const GH_WHY = 'this role reads GitHub and writes nothing to it';
 
 // The one-line reason beside each role's refusals.
 const WHY = {
@@ -940,6 +945,10 @@ runPre(
     const command = input.tool_input?.command;
     if (typeof command !== 'string') return undefined;
     const name = process.argv[2];
+    if (GH_READ_ONLY.has(name)) {
+      const write = ghWrite(command, input.cwd);
+      if (write) return refusal(name, write, GH_WHY);
+    }
     const role = name ? ROLE_OF[name] : undefined;
     // Guard reason (#282): only this hook learns the agent's name, so each roster agent's recursive deletes are kept to
     // its own places here (recursive-delete.mjs, DELETE_PLACES); a name missing there is refused them (fail closed).
@@ -960,8 +969,8 @@ runPre(
     }
     return undefined;
   },
-  // Guard reason: a crash must not let an unchecked command through: a writer's every command (its scripts are read
-  // above), a named agent's delete, and every other command that names git.
+  // Guard reason: a crash must not let an unchecked command through: a GH_READ_ONLY role's every command (the gh check),
+  // a writer's every command (its scripts are read above), a named agent's delete, and every other command naming git.
   { failClosed: true },
 );
 
