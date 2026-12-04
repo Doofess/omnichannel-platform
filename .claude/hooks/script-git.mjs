@@ -197,17 +197,22 @@ function runsProgram(toks, k, lang) {
   return Boolean(module && PY_CALLS[module]?.has(id));
 }
 
-/** The tokens of the call's arguments, from the name at `k`: up to its closing `)`, or a Perl list up to `;`. */
-function callArgs(toks, k) {
+/**
+ * The tokens of the call's arguments, from the name at `k`: up to its closing `)`, or for Perl's `system LIST` up to
+ * `;`. A name with no `(` after it (`import { execSync } from ...`) is no call and has none, so the text after it is
+ * not read as its arguments.
+ */
+function callArgs(toks, k, lang) {
   const open = toks[k + 1]?.p === '(';
+  if (!open && lang !== 'perl') return [];
   const args = [];
   let depth = 0;
   for (let j = k + 1 + (open ? 1 : 0); j < toks.length; j += 1) {
     const p = toks[j].p;
-    if (open && depth === 0 && p === ')') break;
     if (!open && depth === 0 && p === ';') break;
     if (p === '(' || p === '[' || p === '{') depth += 1;
     if (p === ')' || p === ']' || p === '}') depth -= 1;
+    if (depth < 0) break; // the call's own `)`, or the end of the block holding a Perl list
     args.push(toks[j]);
   }
   return args;
@@ -235,7 +240,7 @@ export function codeCommits(text, lang, dir) {
   for (let k = 0; k < toks.length; k += 1) {
     if (toks[k].run && shellCommits(toks[k].s, dir)) return true; // a Perl backtick runs its text
     if (!runsProgram(toks, k, lang)) continue;
-    const args = callArgs(toks, k);
+    const args = callArgs(toks, k, lang);
     for (let a = 0; a < args.length; a += 1) {
       const s = args[a].s;
       if (s === undefined) continue;

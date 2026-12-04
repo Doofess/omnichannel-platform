@@ -196,34 +196,34 @@ export function mainCheckoutOf(dir) {
 
 const OPS = ['&&', '||', ';', '|', '&', '\n'];
 
-// Stands for a dropped heredoc in the parsed text, around its body's index: a private-use character no command holds.
-const DOC_MARK = '';
-// A whole mark, `<<` then the index between two DOC_MARKs; a stray DOC_MARK in a command is text.
-const DOC_AT = /<<(\d+)/y;
-/** The heredoc marked at `i` in `s`: its index in the bodies and the index after its mark, else null. */
+// Stands for a dropped heredoc in the parsed text, around its body in base64: a private-use character no command holds.
+// The body travels inside the mark, so a wrapper shell's script (`bash -c "python3 <<'PY' ..."`) keeps it when parsed again.
+const DOC_MARK = '\uE000';
+// A whole mark, `<<` then the base64 body between two DOC_MARKs; a stray DOC_MARK in a command is text.
+const DOC_AT = /<<\uE000([A-Za-z0-9+/=]*)\uE000/y;
+/** The heredoc marked at `i` in `s`: its body and the index after its mark, else null. */
 const docMarkAt = (s, i) => {
   DOC_AT.lastIndex = i;
   const m = DOC_AT.exec(s);
-  return m ? { index: Number(m[1]), end: DOC_AT.lastIndex } : null;
+  return m ? { body: Buffer.from(m[1], 'base64').toString('utf8'), end: DOC_AT.lastIndex } : null;
 };
-/** `command` with each heredoc (to the end of its terminator) replaced by `<<` and a marked index into `bodies`. */
-function stripHeredocs(command, bodies = []) {
-  return command.replace(/<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2(?=\n|$)/g, (_m, _q, _tag, body) => {
-    bodies.push(body);
-    return `<<${DOC_MARK}${bodies.length - 1}${DOC_MARK}`;
-  });
+/** `command` with each heredoc (to the end of its terminator) replaced by `<<` and its body, marked. */
+function stripHeredocs(command) {
+  return command.replace(
+    /<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2(?=\n|$)/g,
+    (_m, _q, _tag, body) => `<<${DOC_MARK}${Buffer.from(body, 'utf8').toString('base64')}${DOC_MARK}`,
+  );
 }
 
 /**
  * Split a Bash/PowerShell command line into segments of words.
  * Quotes group words, heredoc bodies are dropped from the words (each is kept as the `body` of an input redirect),
- * backslashes stay literal (Windows paths), and `>`/`>>`/`&>` targets are collected as redirects. An unquoted `(` where a command starts, and its `)`, end a segment
- * and are kept as `{ group: '(' | ')' }` markers, so `analyze` can scope a subshell's `cd`. `$(...)` and backticks
+ * backslashes stay literal (Windows paths), and `>`/`>>`/`&>` targets are collected as redirects. An unquoted `(` where
+ * a command starts, and its `)`, end a segment and are kept as `{ group: '(' | ')' }` markers, so `analyze` can scope a subshell's `cd`. `$(...)` and backticks
  * are crafted spellings, outside what the guards promise to read (agent-wiki SIM 0005).
  */
 export function parseCommand(command) {
-  const bodies = [];
-  const s = stripHeredocs(String(command ?? ''), bodies);
+  const s = stripHeredocs(String(command ?? ''));
   const segments = [];
   let words = [];
   let redirects = [];
@@ -290,7 +290,7 @@ export function parseCommand(command) {
       // A heredoc: its body is the command's stdin, kept on an input redirect for a guard that reads the script in it.
       const doc = docMarkAt(s, i);
       pushWord();
-      redirects.push({ op: '<', target: 'HEREDOC', body: bodies[doc.index] });
+      redirects.push({ op: '<', target: 'HEREDOC', body: doc.body });
       i = doc.end - 1;
     } else if (c === '&' && s[i + 1] === '>') {
       // Bash's `&>` and `&>>` redirect stdout and stderr together: a redirect, not a background step.
@@ -474,10 +474,10 @@ const POSIX_SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
 const PWSH = new Set(['pwsh', 'powershell', 'pwsh-preview']);
 const START = new Set(['start-process', 'saps', 'start']);
 // powershell.exe accepts any unambiguous prefix of -Command (`-c` … `-Command`), with `-` or `/`.
-const PS_COMMAND = /^[-/]c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i;
-const PS_ENCODED = /^[-/](?:e|ec|en\w*)$/i; // -EncodedCommand and its prefixes: base64 of UTF-16LE text
+export const PS_COMMAND = /^[-/]c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i;
+export const PS_ENCODED = /^[-/](?:e|ec|en\w*)$/i; // -EncodedCommand and its prefixes: base64 of UTF-16LE text
 const PS_FILE = /^[-/](?:f|fi|fil|file)$/i;
-const PS_VALUED = /^[-/](?:ex\w*|ep|w|wi\w*|wd|wo\w*|config\w*|of|ou\w*|if|inp\w*|settingsfile|psconsolefile|v|ver\w*)$/i;
+export const PS_VALUED = /^[-/](?:ex\w*|ep|w|wi\w*|wd|wo\w*|config\w*|of|ou\w*|if|inp\w*|settingsfile|psconsolefile|v|ver\w*)$/i;
 const START_VALUED = /^-(?:verb|windowstyle|wo\w*|wd|redirectstandard\w*|rs[eio]|cred\w*|environment)$/i;
 
 /** The script one segment hands to a wrapper shell, or null. */

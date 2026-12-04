@@ -128,10 +128,11 @@ describe('git-guard, writers: a commit records only files in the writer\'s area'
       'git commit -am x & echo y > docs/x.md',
       'git commit -am x &',
       '(git commit -am x) > docs/x.md',
+      'git commit -am x 2>&1 | ForEach-Object { $_ }', // round 3, item 4: a script block can write a file
     ]) {
       refused(guard(cmd, { role: 'android', cwd: wt, lead }), /redirect|pipe|background|call of its own/);
     }
-    for (const cmd of ['git commit -am x 2>&1', 'git commit -am x > /dev/null', 'git commit -am x 2>$null', 'git commit -am x 2>&1 | tail -3', 'git commit -qam x | Out-Null']) {
+    for (const cmd of ['git commit -am x 2>&1', 'git commit -am x > /dev/null', 'git commit -am x 2>$null', 'git commit -am x 2>&1 | tail -3', 'git commit -qam x | Out-Null', 'git commit -am x 2>&1 | Out-String']) {
       allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
     }
   });
@@ -169,10 +170,12 @@ describe('git-guard, writers: a commit records only files in the writer\'s area'
       "GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='../hooks'\" git commit -m x",
       'GIT_CONFIG_GLOBAL=../g.cfg git cherry-pick -n integ',
       'GIT_CONFIG=../g.cfg git revert -n HEAD',
+      'git -c include.path=../inc.cfg commit -qm x', // round 3, item 3: an included file can set core.hooksPath
+      'git -c includeIf.gitdir:C:/x/.path=../inc.cfg merge integ',
       'HOME=../home git commit -m x',
       'XDG_CONFIG_HOME=../cfg git rebase integ',
     ]) {
-      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /hooksPath|fsmonitor|config-env|GIT_CONFIG|HOME/i);
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /hooksPath|fsmonitor|include|config-env|GIT_CONFIG|HOME/i);
     }
     for (const cmd of ['git -c core.quotepath=false commit -m x', 'HOME=../home git status', 'git -c core.hooksPath=../hooks log -1', 'git -c merge.conflictstyle=diff3 merge integ']) {
       allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
@@ -316,6 +319,65 @@ describe('git-guard, writers: a commit records only files in the writer\'s area'
     }
     for (const cmd of ['git commit -am x &> docs/x.md', 'git commit -am x &>> docs/x.md']) {
       refused(guard(cmd, { role: 'android', cwd: wt, lead }), /redirect/);
+    }
+  });
+
+  it('reads the right word as the script: clustered -e, valued node options, tsx watch, -Command text, bash -s, wrapped heredocs (#280 round 3, item 1)', () => {
+    const { lead, wt } = checkouts();
+    write(wt, 'scripts/ok.mjs', "console.log('no git here');\n");
+    write(wt, 'scripts/ok.ps1', "Write-Output 'no git here'\n");
+    write(wt, 'scripts/ok.sh', 'echo "no commit here"\n');
+    write(wt, 'apps/api/src/index.ts', "console.log('api');\n");
+    write(wt, 'notes.txt', 'aaa\n');
+    write(wt, 'scripts/c.mjs', "import { execSync } from 'node:child_process';\nexecSync('git commit -qam x');\n");
+    for (const cmd of [
+      'node -pe "1+1"',
+      "perl -pe 's/a/b/' notes.txt",
+      "perl -ne 'print if /a/' notes.txt",
+      "perl -i -pe 's/a/b/' notes.txt",
+      "perl -pi -e 's/a/b/' notes.txt",
+      'node --disable-warning ExperimentalWarning scripts/ok.mjs',
+      'node --unhandled-rejections strict scripts/ok.mjs',
+      'node --title api scripts/ok.mjs',
+      'npx tsx watch apps/api/src/index.ts',
+      'npx -y pnpm@12.4.1 exec tsx watch apps/api/src/index.ts',
+      'pwsh -c "node scripts/ok.mjs"',
+      'pwsh -NoProfile -Command "node scripts/ok.mjs"',
+      'powershell -NoProfile -Command "node scripts/ok.mjs"',
+      'pwsh -NoProfile -File scripts/ok.ps1',
+      'bash -s -- arg',
+      'bash -s -- arg < scripts/ok.sh',
+      "bash -c \"python3 <<'PY'\nprint(1)\nPY\n\"",
+    ]) {
+      allowed(guard(cmd, { role: 'api', cwd: wt, lead }));
+    }
+    for (const cmd of [
+      `node -pe "require('child_process').execSync('git commit -qam x')"`,
+      `perl -ne "system('git commit -qam x')" notes.txt`,
+      'node --disable-warning ExperimentalWarning scripts/c.mjs',
+      'npx tsx watch scripts/c.mjs',
+      'pwsh -c "node scripts/c.mjs"',
+      "bash -c \"python3 <<'PY'\nimport subprocess\nsubprocess.run(['git', 'commit', '-qam', 'x'])\nPY\n\"",
+    ]) {
+      refused(guard(cmd, { role: 'api', cwd: wt, lead }), /plain call/);
+    }
+  });
+
+  it('reads no prose after an exec-family import as a call, in linear time (#280 round 3, item 2)', () => {
+    const { lead, wt } = checkouts();
+    const files = {
+      'scripts/p1.mjs': "import { execSync } from 'node:child_process';\nconsole.log('Done. Next: git commit -am \"your message\"');\n",
+      'scripts/p2.mjs': "import { execSync } from 'node:child_process'\nconst out = execSync('git status --short').toString()\nif (out) console.log('Uncommitted work: run git commit first')\n",
+      'scripts/p3.mjs': "import { execFileSync } from 'node:child_process';\nfunction main() {\n  console.log(execFileSync('git', ['log', '-1']).toString());\n}\nconst HELP = 'usage: after this, git merge origin/integ';\nmain();\n",
+      'scripts/p4.py': "import subprocess\nprint(subprocess.check_output(['git', 'status']).decode())\nprint('then run: git commit -am x')\n",
+      'scripts/p5.mjs': "import { spawnSync } from 'node:child_process';\nconst r = spawnSync('git', ['status'], { encoding: 'utf8' });\nconsole.log('git commit when ready');\n",
+      'scripts/many.mjs': "exec\n'a b'\n".repeat(4000),
+    };
+    for (const [f, body] of Object.entries(files)) write(wt, f, body);
+    for (const f of Object.keys(files)) {
+      const started = Date.now();
+      allowed(guard(`${f.endsWith('.py') ? 'python' : 'node'} ${f}`, { role: 'android', cwd: wt, lead }));
+      assert.ok(Date.now() - started < 5000, `${f} took ${Date.now() - started} ms`);
     }
   });
 

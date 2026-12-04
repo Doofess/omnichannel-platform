@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { inArea, ownerOf } from './agent-areas.mjs';
-import { CD_COMMANDS, POPS, analyze, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
+import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, analyze, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
 import { COMMITTING, isGitWord, scriptCommits } from './script-git.mjs';
 
 // Guard reason (owner, 2026-12-01): the unwrapping of bash -c, pwsh -c, cmd /c, eval and xargs stays, because wrapping
@@ -64,7 +64,8 @@ function gitCalls(command, cwd, depth = 0, preceded = false) {
 }
 
 // Commands that only read their input and print it, so a pipe from a commit into them writes no file.
-const FILTERS = new Set(['head', 'tail', 'grep', 'findstr', 'select-string', 'select-object', 'out-null', 'out-host', 'more', 'sort', 'wc', 'measure-object', 'cat']);
+// ForEach-Object and Where-Object stay off it: their script blocks can write a file.
+const FILTERS = new Set(['head', 'tail', 'grep', 'findstr', 'select-string', 'select-object', 'out-null', 'out-host', 'out-string', 'more', 'sort', 'wc', 'measure-object', 'cat']);
 const commandName = (w) => (w ?? '').replaceAll('\\', '/').split('/').pop().toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '');
 
 /**
@@ -546,7 +547,18 @@ const TEST_FILE = /(?:^|[\\/])(?:test[\\/].+|[^\\/]*[.\-_]test\.[^\\/]+|test[.-]
 /** The language a script file is read in, by its extension: 'sh' (shell and PowerShell), 'py', 'perl' or 'js'. */
 const langOf = (file) => (/\.(?:sh|bash|ps1)$/i.test(file) ? 'sh' : /\.py$/i.test(file) ? 'py' : /\.pl$/i.test(file) ? 'perl' : 'js');
 // The options of node, python and perl that take the next word as their value.
-const NODE_VALUED = /^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions|--env-file|--input-type)$/;
+// Node's options that take the next word as their value; a missing one reads its value as the script (fails closed).
+const NODE_VALUED = new RegExp(
+  '^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions|--env-file|--env-file-if-exists|--input-type|' +
+    '--disable-warning|--unhandled-rejections|--title|--max-old-space-size|--max-semi-space-size|--stack-size|' +
+    '--stack-trace-limit|--inspect-port|--debug-port|--redirect-warnings|--diagnostic-dir|--report-dir|--report-directory|' +
+    '--report-filename|--report-signal|--heapsnapshot-signal|--heapsnapshot-near-heap-limit|--heap-prof-dir|' +
+    '--heap-prof-name|--heap-prof-interval|--cpu-prof-dir|--cpu-prof-name|--cpu-prof-interval|--icu-data-dir|' +
+    '--openssl-config|--tls-cipher-list|--tls-keylog|--dns-result-order|--watch-path|--watch-kill-signal|' +
+    '--secure-heap|--secure-heap-min|--localstorage-file|--trace-event-categories|--trace-event-file-pattern|' +
+    '--use-largepages|--experimental-config-file|--experimental-sea-config|--snapshot-blob|--build-snapshot-config|' +
+    '--tsconfig)$',
+);
 const PYTHON_VALUED = /^-[WX]$/;
 const PERL_VALUED = /^-[IMm]$/;
 
@@ -559,9 +571,14 @@ const firstOperand = (args, valued) => {
   return undefined;
 };
 
-/** A shell's script operand: the first word that is not a `-x`/`+x` option or the value of -o, +o, -O, +O or --rcfile. */
+/**
+ * A shell's script operand: the first word that is not a `-x`/`+x` option or the value of -o, +o, -O, +O or --rcfile,
+ * or the word after `--`. Undefined with -s, where every word is an argument and the script comes from stdin.
+ */
 const shellOperand = (args) => {
   for (let k = 0; k < args.length; k += 1) {
+    if (/^-[a-zA-Z]*s[a-zA-Z]*$/.test(args[k])) return undefined;
+    if (args[k] === '--') return args[k + 1];
     if (/^(?:[-+][oO]|--rcfile|--init-file)$/.test(args[k])) k += 1;
     else if (!/^[-+]./.test(args[k])) return args[k];
   }
@@ -654,10 +671,15 @@ function scriptOf(seg, pipedIn) {
     return fileOrStdin(shellOperand(args), 'sh');
   }
   if (name === 'pwsh' || name === 'powershell') {
-    const k = args.findIndex((a) => /^[-/](?:f|fi|fil|file)$/i.test(a));
-    if (k >= 0) return { file: args[k + 1] ?? '', lang: 'sh' };
-    const f = args.find((a) => !/^[-/]/.test(a));
-    return name === 'pwsh' && f && SCRIPT_FILE.test(f) ? { file: f, lang: 'sh' } : null;
+    for (let k = 0; k < args.length; k += 1) {
+      const a = args[k];
+      // -Command text is a command line, read by shellScripts as a script of its own, never a file name.
+      if (PS_COMMAND.test(a) || PS_ENCODED.test(a)) return null;
+      if (/^[-/](?:f|fi|fil|file)$/i.test(a)) return { file: args[k + 1] ?? '', lang: 'sh' };
+      if (PS_VALUED.test(a)) k += 1;
+      else if (!/^[-/]/.test(a)) return name === 'pwsh' && SCRIPT_FILE.test(a) ? { file: a, lang: 'sh' } : null; // pwsh's default is -File
+    }
+    return null;
   }
   if (NODES.has(name)) {
     // Guard reason: `node --test` runs test files, which commit in temp repos of their own (the hook suite does).
@@ -666,9 +688,12 @@ function scriptOf(seg, pipedIn) {
     if (args.some((a) => a === '--run' || a.startsWith('--run='))) return null;
     // Guard reason: a test file node runs directly is the same test as under --test (`--test x.mjs` already passes).
     if (TEST_FILE.test(firstOperand(args, NODE_VALUED) ?? '')) return null;
-    const k = args.findIndex((a) => /^(?:-e|--eval|-p|--print)(?:=|$)/.test(a));
+    const k = args.findIndex((a) => /^(?:-[ep]{1,2}|--eval|--print)(?:=|$)/.test(a)); // `-pe` is -p with -e's code
     if (k >= 0) return { code: args[k].includes('=') ? args[k].slice(args[k].indexOf('=') + 1) : (args[k + 1] ?? ''), lang: 'js' };
-    return fileOrStdin(firstOperand(args, NODE_VALUED), 'js');
+    let f = firstOperand(args, NODE_VALUED);
+    // `tsx watch <file>`: tsx's watch mode runs the file after it (the api app's dev script).
+    if (name === 'tsx' && f === 'watch') f = firstOperand(args.slice(args.indexOf('watch') + 1), NODE_VALUED);
+    return fileOrStdin(f, 'js');
   }
   if (PYTHONS.has(name)) {
     const k = args.indexOf('-c');
@@ -678,7 +703,8 @@ function scriptOf(seg, pipedIn) {
     return fileOrStdin(firstOperand(args, PYTHON_VALUED), 'py');
   }
   if (name === 'perl') {
-    const k = args.findIndex((a) => /^-[eE]$/.test(a));
+    // -e or -E ends a cluster of switches (`-pe`, `-ne`, `-lne`); its code is the next word, and later words are input.
+    const k = args.findIndex((a) => /^-[a-zA-Z]*[eE]$/.test(a));
     if (k >= 0) return { code: args[k + 1] ?? '', lang: 'perl' };
     return fileOrStdin(firstOperand(args, PERL_VALUED), 'perl');
   }
@@ -805,7 +831,8 @@ function verbOptions(sub, args) {
 // and can stage any file after the guard's check, and GIT_CONFIG*, HOME and XDG_CONFIG_HOME swap in config that can
 // name one, so a writer's committing verb runs without them (as prefix variables or git's own -c and --config-env).
 const CONFIG_SWAPS = /^(?:GIT_CONFIG\w*|HOME|XDG_CONFIG_HOME)$/i;
-const RUNS_KEY = /^core\.(?:hookspath|fsmonitor)(?:=|$)/i;
+// include.path and includeIf.<condition>.path read a config file that can set core.hooksPath (#280 round 3, item 3).
+const RUNS_KEY = /^(?:core\.(?:hookspath|fsmonitor)|include\.path|includeif\..*\.path)(?:=|$)/i;
 /** The settings among `settings` (a git call's prefix variables and own options) that run a program or swap config. */
 const configSwaps = (settings) =>
   settings.flatMap((s, i) => {
