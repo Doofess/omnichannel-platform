@@ -1,7 +1,8 @@
 // PreToolUse (Bash|PowerShell|Monitor): git by role. Usage: node git-guard.mjs [<agent name>]
 // settings.json runs it with no name for every session: nobody force-pushes, writes global git config or discards
 // work in the lead's checkout or the main checkout. Each roster agent's file runs it again with its own name, and that
-// agent's role allows only the git verbs on its list (ROLE_OF, below).
+// agent's role allows only the git verbs on its list (ROLE_OF, below). With a name, it also keeps that agent's recursive
+// deletes inside its own places (recursive-delete.mjs, DELETE_PLACES).
 //
 // It reads git run directly, by a path, after a `cd`, `pushd`/`popd` or `-C` (a `cd` inside `( ... )` lasts until its
 // `)`; a `cd` to `~`, `-` or a variable leaves the folder unknown, and a git write there is refused), and git
@@ -12,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyze, git, mainCheckoutOf, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
+import { agentDeleteReason, mayDelete } from './recursive-delete.mjs';
 
 const isGitWord = (w) => /^(?:.*[\\/])?git(?:\.exe)?$/i.test(w);
 // Guard reason (owner, 2026-12-01): the unwrapping of bash -c, pwsh -c, cmd /c, eval and xargs stays, because wrapping
@@ -222,7 +224,8 @@ function everySession(call, ctx) {
 }
 const DISCARD_VERBS = new Set(['checkout', 'restore', 'reset', 'clean', 'stash', 'switch', 'rm', 'checkout-index', 'read-tree', 'merge', 'rebase', 'cherry-pick', 'revert', 'am']);
 const UNRESOLVED =
-  'a folder git-guard cannot resolve (a `cd` to `~`, `-`, a variable or nothing, or a `popd` with nothing pushed); ' +
+  'a folder git-guard cannot resolve (a `cd` to `~`, `-`, a variable or nothing, a `cd` whose folder has a space and no quotes, ' +
+  'or a `popd` with nothing pushed); ' +
   '`cd` to a literal path first';
 
 // ---------- the roles ----------
@@ -409,9 +412,16 @@ function roleProblem(role, call, ctx) {
 runPre(
   (input) => {
     const command = input.tool_input?.command;
-    if (typeof command !== 'string' || !/git/i.test(command)) return undefined;
+    if (typeof command !== 'string') return undefined;
     const name = process.argv[2];
     const role = name ? ROLE_OF[name] : undefined;
+    // Guard reason (#282): only this hook learns the agent's name, so each roster agent's recursive deletes are kept to
+    // its own places here (recursive-delete.mjs, DELETE_PLACES); a name missing there is refused them (fail closed).
+    if (name && mayDelete(command, input.cwd)) {
+      const del = agentDeleteReason(name, command, input.cwd);
+      if (del) return del;
+    }
+    if (!/git/i.test(command)) return undefined;
     const ownDir = input.cwd ? topLevel(input.cwd) : null;
     const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir, role };
     for (const call of gitCalls(command, input.cwd)) {
@@ -421,7 +431,8 @@ runPre(
     }
     return undefined;
   },
-  // Guard reason: a crash must not let an unchecked git command through; only commands naming git get this far.
+  // Guard reason: a crash must not let an unchecked git command, or a named agent's delete, through; only commands that
+  // name git or a delete are judged.
   { failClosed: true },
 );
 
