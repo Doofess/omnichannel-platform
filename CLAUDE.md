@@ -44,7 +44,7 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 | `whatsapp-reader` | reads the WhatsApp Business account (templates and their review status, phone numbers, onboarding state); the only holder of the WhatsApp server, with its read tools only (`tools.md`) |
 
 - Run three to four at once. Each writer (each agent with an area in Ticket routing) works in its own worktree, so parallel tickets never share files; the local Supabase stack and the Android gate wait for machine-wide slots (`scripts/lock/slot.mjs`).
-- Hooks enforce each agent's edit area (`.claude/hooks/agent-areas.mjs`) and git verbs (`git-guard.mjs`), failing closed.
+- Hooks enforce each agent's edit area (`.claude/hooks/agent-areas.mjs`) and, in `git-guard.mjs`, its git verbs, the read-only roles' gh calls, its recursive-delete places and the files a writer's commit records, failing closed.
 - The roster sets its own model: leave `model` off its dispatches, except to raise it for one hard task (a concurrency path, a tricky bug), since a `model` on the call replaces theirs. Set `model` on every other Agent call: `Explore` (Haiku) for searches and reading, and `Plan` or `general-purpose` with the model the work needs.
 - `merger`, `test-runner`, `live-checker`, `scout` and `whatsapp-reader` skip `CLAUDE.md`, and `Explore` and `Plan` load neither it nor the rules: give them what they need.
 - Check every report against its diff.
@@ -52,7 +52,7 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 ## Worktrees
 
 - Claude Code makes every worktree (a writer's, or EnterWorktree's) through the `WorktreeCreate` hook, `.claude/hooks/worktree-create.mjs`: under the main checkout's `.claude/worktrees/`, from the caller's HEAD, with the `.worktreeinclude` files copied and dependencies installed.
-- Nothing removes those worktrees: once the spec's fix pass is done and its pull request is ready, remove each with `git worktree remove <path>` (each is about 300 MB).
+- Nothing removes those worktrees: once the spec's fix pass is done and its pull request is ready, remove each with `git worktree remove <path>` (each is about 300 MB), then its scratch folder, `%TEMP%\omni-scratch\<worktree folder>\`, by that path written out in full.
 - In a worktree session, git runs as plain single commands from the worktree root, never aimed at the main checkout or a sibling worktree. Anything longer goes in a script file.
 - A brief names repo-relative paths, which resolve inside the writer's own worktree, never absolute paths into the main checkout or another worktree: the area hook refuses a writer's edits there.
 
