@@ -21,7 +21,7 @@ hooks:
       hooks:
         - type: command
           command: node
-          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-scope.mjs", "android"]
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs", "agent-scope", "android"]
           timeout: 10
           onFailure: block
     # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, and gh runs reads only, since the lead files GitHub changes, failing closed (git-guard.mjs).
@@ -29,7 +29,7 @@ hooks:
       hooks:
         - type: command
           command: node
-          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "android"]
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs", "git-guard", "android"]
           timeout: 10
           onFailure: block
 ---

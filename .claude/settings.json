@@ -41,7 +41,8 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-files.mjs"
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs",
+              "guard-files"
             ],
             "timeout": 10,
             "onFailure": "block"
@@ -55,7 +56,8 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs",
+              "guard-bash"
             ],
             "timeout": 10,
             "onFailure": "block"
@@ -64,7 +66,8 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs"
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs",
+              "git-guard"
             ],
             "timeout": 10,
             "onFailure": "block"
@@ -84,7 +87,8 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs",
+              "pre-commit"
             ],
             "if": "Bash(git commit*)",
             "timeout": 60,
@@ -94,7 +98,8 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs",
+              "pre-commit"
             ],
             "if": "Bash(git -C * commit*)",
             "timeout": 60,
@@ -109,7 +114,8 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs",
+              "pre-commit"
             ],
             "if": "PowerShell(git commit*)",
             "timeout": 60,
@@ -119,7 +125,8 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs",
+              "pre-commit"
             ],
             "if": "PowerShell(git -C * commit*)",
             "timeout": 60,
@@ -134,7 +141,8 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs",
+              "pre-commit"
             ],
             "timeout": 60,
             "onFailure": "block"

@@ -13,7 +13,9 @@
 // are not read for git calls.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { inArea, ownerOf } from './agent-areas.mjs';
+import { hooksInConflict, wayOut } from './load-guard.mjs';
 import { ghWrite } from './gh-reads.mjs';
 import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, analyze, commandName, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
 import { agentDeleteReason, mayDelete } from './recursive-delete.mjs';
@@ -966,11 +968,17 @@ function roleProblem(role, call, ctx) {
 }
 
 // Guard reason (#279): the hook runs whenever this file is the process's entry, and on a Node without import.meta.main
-// (undefined there); only an import, the tests' direct calls of the exported rules, skips it.
-if (import.meta.main !== false) runPre(
+// (undefined there); only an import, the tests' direct calls of the exported rules, skips it. load-guard.mjs imports it
+// with process.argv[1] set to this file, which makes it the entry too (#300).
+if (import.meta.main !== false || process.argv[1] === fileURLToPath(import.meta.url)) runPre(
   (input) => {
     const command = input.tool_input?.command;
     if (typeof command !== 'string') return undefined;
+    // Guard reason (#300 review, item 1): while a merge leaves hooks files in conflict in the call's checkout, another
+    // guard there may load broken and refuse all but load-guard.mjs's way out, so that way out (merge --abort, or
+    // checkout --ours|--theirs of a conflicted hooks file) passes here for every role, or sim 0029's lock returns.
+    const out = wayOut(input);
+    if ((out === 'abort' || out === 'checkout') && hooksInConflict(input.cwd).length) return undefined;
     const name = process.argv[2];
     if (ghReadOnly(name)) {
       const write = ghWrite(command, input.cwd);
