@@ -1,8 +1,8 @@
 // gh by role (#283): which gh calls in a command line write to GitHub. git-guard.mjs uses it for the roles that read
 // GitHub and never write to it. An allowlist of reads: whatever is not on it is refused, as git-guard's verb lists are.
 //
-// Known limits: it catches honest mistakes and the obvious retries, not an agent set on getting round it (agent-wiki
-// SIM 0005). These still reach gh unjudged:
+// Known limits, outside the guards' promise (CLAUDE.md, The guards' promise; agent-wiki SIM 0005). These still reach
+// gh unjudged:
 // - PowerShell gh after `+=`, `??=`, `return`, or as a `foreach (... in gh ...)` collection;
 // - gh nested deeper than three wrappers, prefix commands or substitutions;
 // - a program git reads from its config files (`diff.external`, `core.fsmonitor`, an alias) rather than the command;

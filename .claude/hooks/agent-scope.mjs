@@ -1,5 +1,6 @@
 // PreToolUse (Edit|Write|NotebookEdit), agent-only: keep a roster agent inside its area (agent-areas.mjs).
 // Usage: node agent-scope.mjs <android|windows|api|database|setup-writer|docs-writer|scout>
+// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
 import { runPre } from './lib.mjs';
 import { scopeVerdict } from './agent-areas.mjs';
 

@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 9607,
-      "sha256": "ab74b2846ebab9f0f5e7e18885b954c6ecaf2f3b4d7d50e6d9b8cbf41a729e07"
+      "bytes": 10823,
+      "sha256": "fe7cd0ce5d61b2e016fcfd8efcae320cc2f190f7a6aeb7e0afd35aec7a18aa2a"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 2621,
-      "sha256": "db812c310e8e67fb97cb7b3d946d2544ae09745bb29e1409f47d22b4ff2585f0"
+      "bytes": 2639,
+      "sha256": "924a46045c36c764cdc1962566ce134077c6f62771c1cf52a26550f43c7e6f5a"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -3120,8 +3120,8 @@
     },
     {
       "path": "docs/pilot/DESKTOP_RELEASE.md",
-      "bytes": 10025,
-      "sha256": "aa63bfa305f6ef660735e861d2a02dfb453a8dc9d192954eaa36d81ff14e02c9"
+      "bytes": 10212,
+      "sha256": "7111168bc2c4f8db10d1b9311038c4760154833ec1e72ab5986131de5d2d6a42"
     },
     {
       "path": "docs/superpowers/plans/2026-11-06-issue-cleanup.md",
@@ -3590,8 +3590,8 @@
     },
     {
       "path": "docs/agents/issue-tracker.md",
-      "bytes": 5078,
-      "sha256": "1f4d54a3c72ac1af7a2f6760fb7fc710185bd02556cc6797001c5a6225ebc739"
+      "bytes": 5383,
+      "sha256": "40cc92a1611ace50c722bcd8296e2375386f82273861a5e413e74a8d44b96299"
     },
     {
       "path": "docs/agents/triage-labels.md",
