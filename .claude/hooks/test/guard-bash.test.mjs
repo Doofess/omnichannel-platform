@@ -83,6 +83,7 @@ describe('guard-bash: kills by name inside a wrapper shell', () => {
     ['PowerShell', "Start-Process taskkill '/IM','node.exe','/F' -NoNewWindow -Wait"],
     ['PowerShell', "Start-Process -FilePath powershell -ArgumentList '-Command','Stop-Process -Name node'"],
     ['Bash', `bash -c "powershell -Command 'Stop-Process -Name node'"`],
+    ['PowerShell', `pwsh -NoProfile -EncodedCommand ${Buffer.from('Stop-Process -Name node', 'utf16le').toString('base64')}`],
   ];
   for (const [tool, cmd] of denied) {
     it(`denies ${tool}: ${cmd}`, () => {
