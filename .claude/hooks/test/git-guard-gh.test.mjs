@@ -376,6 +376,7 @@ const PREFIXED_READS = [
   'timeout 30 bash -c "gh pr view 5"',
   `node -e "require('child_process').spawnSync('gh',['pr','view','5','--json','title,state'])"`,
   `python -c "import subprocess; subprocess.run(['gh','api','repos/o/r/issues/5'])"`,
+  `node -e "require('child_process').spawnSync('gh', ['api', 'repos/o/r/issues', '--jq', '.[0].number'])"`,
   'timeout 600 node --test .claude/hooks/test/git-guard-gh.test.mjs',
 ];
 

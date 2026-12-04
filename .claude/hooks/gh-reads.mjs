@@ -96,13 +96,18 @@ function argList(text, at, len) {
     if (!m) return /^\s*,/.test(rest) ? UNREADABLE : [];
     rest = rest.slice(m[0].length - 1);
   }
-  // From here: [`, 'a', 'b'`]` in a list, or `['a', 'b']` after the program.
-  const end = rest.indexOf(']');
-  if (end < 0) return UNREADABLE;
-  const body = rest.slice(inList ? 0 : 1, end);
-  const items = [...body.matchAll(/(['"])(.*?)\1/g)];
-  if (body.replace(/(['"])(.*?)\1/g, '').replace(/[\s,]/g, '') !== '') return UNREADABLE;
-  return items.map((m) => m[2]);
+  // The list's string items, up to its `]`: `, 'pr', 'view']` inside the list, `['pr', 'view']` after the program.
+  const item = /\s*,?\s*(['"])(.*?)\1/y;
+  let pos = inList ? 0 : 1;
+  const args = [];
+  for (;;) {
+    item.lastIndex = pos;
+    const m = item.exec(rest);
+    if (!m) break;
+    args.push(m[2]);
+    pos = item.lastIndex;
+  }
+  return /^\s*,?\s*\]/.test(rest.slice(pos)) ? args : UNREADABLE;
 }
 
 // Guard reason (#283 review): a shell or interpreter runs gh text it is fed, as `gh ...` text or as an argument list
