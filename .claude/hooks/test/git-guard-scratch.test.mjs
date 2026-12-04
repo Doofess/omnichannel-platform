@@ -268,6 +268,12 @@ describe('git-guard, writers: git init and local git in their own scratch folder
         ['PowerShell', `${tail(`config core.worktree ${q(main)}`)}; ${tail('checkout -- .')}`],
         ['Bash', `${tail('add -A')} && ${tail('commit -m probe')}`, own],
         ['Bash', `cd ${q(probe)} && git add -A && git commit -m probe`, own],
+        // r303d: init too, which reinitialised the main checkout's repo through a copied worktree's .git file (it
+        // wrote the shared config), and with an exported GIT_TEMPLATE_DIR planted a hook there.
+        ['Bash', `cp -r ${q(wt)} ${q(path.join(scratch, 'x1'))} && git -C ${q(path.join(scratch, 'x1'))} init`, own],
+        ['Bash', `cp -r ${q(wt)} ${q(path.join(scratch, 'x1'))} && cd ${q(path.join(scratch, 'x1'))} && git init --shared=group`, own],
+        ['PowerShell', `Copy-Item -Recurse ${q(wt)} ${q(path.join(scratch, 'x2'))}; git -C ${q(path.join(scratch, 'x2'))} init --shared=all`, own],
+        ['Bash', `export GIT_TEMPLATE_DIR=${q(path.join(scratch, 'tpl'))} && git -C ${q(scratch)} init x4`, own],
       ],
       { deny: true },
     );
@@ -307,6 +313,11 @@ describe('git-guard, writers: git init and local git in their own scratch folder
         ['Bash', `git -C ${q(probe)} config --fil ${q(path.join(main, '.git', 'config'))} user.email x@example.invalid`, /--fil/],
         ['Bash', `git -C ${q(probe)} config --file=${q(path.join(main, '.git', 'config'))} user.email x@example.invalid`, /--file/],
         ['Bash', `git -C ${q(probe)} config --worktree user.name X`, /--worktree/],
+        // r303d (a): the section a rename-section or remove-section subcommand writes is read as its key.
+        ['Bash', `git -C ${q(probe)} config rename-section foo core`, /core/],
+        ['Bash', `git -C ${q(probe)} config rename-section foo remote.origin`, /remote/],
+        ['Bash', `git -C ${q(probe)} config rename-section foo branch.main`, /remote/],
+        ['Bash', `git -C ${q(probe)} config remove-section core`, /core/],
       ],
       { deny: true },
     ));
@@ -349,6 +360,8 @@ describe('git-guard, writers: git init and local git in their own scratch folder
         ['Bash', `git -C ${q(probe)} config --get user.name`],
         ['Bash', `git -C ${q(probe)} config --type=bool commit.gpgsign false`],
         ['Bash', `git -C ${q(probe)} config --unset user.email`],
+        ['Bash', `git -C ${q(probe)} config rename-section foo bar`],
+        ['Bash', `git -C ${q(probe)} config remove-section foo`],
       ],
       { deny: false },
     ));

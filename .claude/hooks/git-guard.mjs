@@ -4,10 +4,12 @@
 // agent's role allows only the git verbs on its list (ROLE_OF, below); a writer's commit records only files in its area
 // (agent-areas.mjs), whatever tool wrote them. With a name, it also keeps that agent's recursive deletes inside its own
 // places (recursive-delete.mjs, DELETE_PLACES), and runs only gh reads (gh-reads.mjs): only the lead writes to GitHub.
-// A writer's `git init` and local git on a probe repo run only in its own scratch folder (scratchVerdict, #303), each
-// as a plain call of its own. Known limits there, outside the promise: a Git Bash `/tmp/omni-scratch/...` path is
-// refused (normalizePath maps only the `/c/` forms), and GIT_TEMPLATE_DIR set in a statement before `git init`
-// (`$env:GIT_TEMPLATE_DIR = ...;`, `export GIT_TEMPLATE_DIR=... &&`) is not seen; as a prefix, or by `env`, it is refused.
+// A writer's `git init` and local git on a probe repo run only in its own scratch folder (scratchVerdict, #303), each,
+// init included, as a plain call of its own (a plain `cd` before it is fine). Known limits there, outside the promise:
+// a Git Bash `/tmp/omni-scratch/...` path is refused (normalizePath maps only the `/c/` forms); GIT_TEMPLATE_DIR set by
+// an earlier tool call is not seen; and program-running config written into the scratch repo's own config or hooks
+// folder (`git config core.hooksPath`, `core.fsmonitor`, `include.path`, `core.editor` or `gpg.program`, files in
+// `.git/hooks`) is not refused, on purpose, so setup-writer can test hooks in scratch.
 //
 // It reads git run directly, by a path, after a `cd`, `pushd`/`popd` or `-C` (a `cd` inside `( ... )` lasts until its
 // `)`; a `cd` to `~`, `-` or a variable leaves the folder unknown, and a git write there is refused), and git
@@ -957,10 +959,15 @@ function initArgs(args) {
 // Config keys that name or steer a remote, which `git remote add` would otherwise set by another spelling.
 const REMOTE_KEY = /^(?:remote|url)\.|^branch\..+\.(?:remote|pushremote|merge)$/i;
 
-/** The config key `git config <args>` writes, else undefined. */
-const configKey = (args) => {
+// The sections that hold such keys, which a rename-section or remove-section subcommand writes whole.
+const REMOTE_SECTION = /^(?:remote|url|branch)(?:\.|$)/i;
+
+/** The config keys `git config <args>` writes, and the sections a rename-section or remove-section writes whole. */
+const configTargets = (args) => {
   const words = operands(args, CONFIG_VALUED);
-  return ['set', 'unset'].includes(words[0]) ? words[1] : words[0];
+  if (words[0] === 'rename-section') return { keys: [], sections: words.slice(1, 3) };
+  if (words[0] === 'remove-section') return { keys: [], sections: words.slice(1, 2) };
+  return { keys: [['set', 'unset'].includes(words[0]) ? words[1] : words[0]].filter(Boolean), sections: [] };
 };
 
 // git config's options in a scratch repo, spelled in full and alone. Off it: --file, -f and --blob (another config
@@ -969,8 +976,10 @@ const SCRATCH_CONFIG = {
   long: words('--local --get --get-all --get-regexp --get-urlmatch --list -l --unset --unset-all --add --replace-all --bool --int --bool-or-int --path --expiry-date --null -z --name-only --show-origin --show-scope --all --includes --no-includes --fixed-value'),
   valued: words('--type --default --value --comment'),
 };
-// Config keys that move the repo's work tree, which `-c core.worktree` on the call already does (lib.mjs).
+// Config keys that move the repo's work tree, which `-c core.worktree` on the call already does (lib.mjs), and the
+// section that holds them.
 const WORKTREE_KEY = /^core\.worktree$/i;
+const WORKTREE_SECTION = /^core$/i;
 
 /** A writer's `git config` in its scratch repo: null, or a refusal. */
 function scratchConfigProblem(call, where) {
@@ -987,12 +996,15 @@ function scratchConfigProblem(call, where) {
   if (off.length) return `git config with ${off.join(', ')} in ${where}, off its list of options there; spell a listed option out in full and alone, or leave it off`;
   // GIT_CONFIG= (real git wrote a checkout's config by it) is refused with the other config swaps, in scratchVerdict.
   if (!configWrites(call.args)) return null;
-  const key = configKey(call.args) ?? '';
+  // Guard reason (#303 round 3, item a): `rename-section foo core` writes core.worktree by its section, so a section
+  // subcommand is judged by the sections it names, as the --rename-section option is refused.
+  const { keys, sections } = configTargets(call.args);
+  const worktree = [...keys.filter((k) => WORKTREE_KEY.test(k)), ...sections.filter((s) => WORKTREE_SECTION.test(s))];
   // Guard reason (#303 round 2, critical 2): core.worktree aims the scratch repo's resets and cleans at a checkout
   // (clean -fdx deleted one's files), as `-c core.worktree` on a call does, which is refused already.
-  if (WORKTREE_KEY.test(key)) return `git config ${key} in ${where}, which aims the scratch repo at another folder's files; leave it unset`;
+  if (worktree.length) return `git config of ${worktree[0]} in ${where}, which can aim the scratch repo at another folder's files (core.worktree); leave it unset`;
   // Guard reason (#303): a remote key is `git remote add` by another spelling, the obvious retry after its refusal.
-  if (REMOTE_KEY.test(key)) return `git config of a remote key in ${where}, where a repo has no remote`;
+  if (keys.some((k) => REMOTE_KEY.test(k)) || sections.some((s) => REMOTE_SECTION.test(s))) return `git config of a remote key or section in ${where}, where a repo has no remote`;
   return null;
 }
 
@@ -1046,13 +1058,17 @@ function scratchVerdict(call, ctx, top) {
   // Guard reason (owner, 2026-12-04): git that another shell, env or xargs runs is read only in part, so scratch git
   // runs as a plain call, as a script's git is refused (script-git.mjs).
   const wrapped = `git ${call.sub} in ${where} run by another shell, env or xargs; run it as a plain call of its own`;
-  if (call.sub === 'init') return call.wrapped ? wrapped : initProblem(call, own?.key, where);
+  // Guard reason (#303 rounds 2 and 3): the guard judges the repo before the command runs, so an earlier step (a swap
+  // for a worktree copy, core.worktree aimed at a checkout, an exported GIT_TEMPLATE_DIR, another git call) could
+  // change what this call acts on; scratch git, init included, after any step but a plain `cd` is refused.
+  const preceded = `git ${call.sub} in ${where} after another step in the same command, which could change the repo it acts on before it runs; run each scratch git as a call of its own (a plain cd before it is fine)`;
+  if (call.sub === 'init') {
+    if (call.wrapped) return wrapped;
+    return initProblem(call, own?.key, where) ?? (call.preceded ? preceded : null);
+  }
   if (!own || !inside(own.key)) return undefined;
   if (call.wrapped) return wrapped;
-  // Guard reason (#303 round 2, criticals 1 and 2): the guard judges the repo before the command runs, so an earlier
-  // step (a swap for a worktree copy, core.worktree aimed at a checkout, another git call) could change what this
-  // call acts on; scratch git after any step but a plain `cd` is refused.
-  if (call.preceded) return `git ${call.sub} in ${where} after another step in the same command, which could change the repo it acts on before it runs; run each scratch git as a call of its own (a plain cd before it is fine)`;
+  if (call.preceded) return preceded;
   if (!top || !within(top, own.key)) return undefined;
   // Guard reason (#303 review, finding 1): a copy of a worktree in scratch has its top level there but its refs, index
   // and config in the main checkout's .git, so it is scratch only when its common dir is inside the scratch folder too;
