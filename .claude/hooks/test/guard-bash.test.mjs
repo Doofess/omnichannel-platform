@@ -192,9 +192,72 @@ describe('guard-bash: .env reads', () => {
       assert.match(reasonOf(r), /\.env/);
     });
   }
-  for (const cmd of ['cat .env.example', 'cat apps/api/.env.op', 'Get-Content .env.staging.example', 'cat *.md', 'cat *', 'cat .env.exam*', 'cat apps/*.ts', 'cat .git*', 'cat README.md', 'ls -a', 'echo .env']) {
+  for (const cmd of ['cat .env.example', 'cat apps/api/.env.op', 'cat apps/desktop/.env.staging.op','Get-Content .env.staging.example', 'cat *.md', 'cat *', 'cat .env.exam*', 'cat apps/*.ts', 'cat .git*', 'cat README.md', 'ls -a', 'echo .env']) {
     it(`allows: ${cmd}`, () => {
       assert.equal(decisionOf(bash(cmd)), null);
+    });
+  }
+  // #286: a search tool's pattern operand is text to find, not a file it reads; its file operands are still judged.
+  const searchDenied = [
+    ['Bash', 'rg x .env'],
+    ['Bash', 'rg -n KEY apps/api/.env.local'],
+    ['Bash', 'rg -A 2 KEY .env'],
+    ['Bash', 'rg -e KEY .env'],
+    ['Bash', 'rg --regexp=KEY .env'],
+    ['Bash', 'grep -n -e KEY -e OTHER .env.staging'],
+    ['Bash', 'grep -f .env scripts/x.mjs'],
+    ['Bash', 'grep -- KEY .env'],
+    ['Bash', "rg KEY --glob '.env*'"],
+    ['PowerShell', 'findstr KEY .env'],
+    ['PowerShell', 'findstr /c:KEY .env.local'],
+    ['PowerShell', 'findstr /g:.env scripts\\x.mjs'],
+    ['PowerShell', 'Select-String KEY .env'],
+    ['PowerShell', 'Select-String -Pattern KEY -Path .env'],
+    ['PowerShell', 'Select-String -Pattern KEY .env.local'],
+    ['PowerShell', 'Select-String -Path .env KEY'],
+    ['PowerShell', 'sls -Pattern KEY -LiteralPath apps/api/.env'],
+  ];
+  for (const [tool, cmd] of searchDenied) {
+    it(`denies a search that reads a secret file, ${tool}: ${cmd}`, () => {
+      const r = bash(cmd, tool);
+      assert.equal(decisionOf(r), 'deny');
+      assert.match(reasonOf(r), /\.env/);
+    });
+  }
+  const searchAllowed = [
+    ['Bash', 'rg -n "\\.env" scripts'],
+    ['Bash', 'rg .env'],
+    ['Bash', 'rg -A 2 .env scripts'],
+    ['Bash', 'rg -n --hidden .env.local .claude/hooks'],
+    ['Bash', 'grep -rn .env .claude/hooks'],
+    ['Bash', 'grep -rn -- .env.local .claude/hooks'],
+    ['Bash', "grep -e foo -e '.env' scripts/x.mjs"],
+    ['Bash', 'rg --regexp=.env scripts'],
+    ['Bash', 'cat README.md | grep .env'],
+    ['PowerShell', 'findstr .env README.md'],
+    ['PowerShell', 'findstr /s /c:.env *.mjs'],
+    ['PowerShell', "Select-String '\\.env' README.md"],
+    ['PowerShell', 'Select-String -Pattern .env -Path *.md'],
+    ['PowerShell', 'Select-String -Path README.md .env.local'],
+    ['PowerShell', 'Get-Content README.md | Select-String .env'],
+    ['PowerShell', 'sls -SimpleMatch .env README.md'],
+  ];
+  for (const [tool, cmd] of searchAllowed) {
+    it(`allows a search for the text .env, ${tool}: ${cmd}`, () => {
+      assert.equal(decisionOf(bash(cmd, tool)), null, reasonOf(bash(cmd, tool)));
+    });
+  }
+  // #286: parentheses and quotes around a bare `.env` do not hide it.
+  for (const cmd of ["Get-Content (Join-Path $PWD '.env')", 'Get-Content (Join-Path $PWD .env)', "Get-Content ('.env')", 'Get-Content (.env)', "cat '.env'", 'Get-Content (".env")']) {
+    it(`denies a bare .env inside parentheses or quotes: ${cmd}`, () => {
+      const r = bash(cmd, 'PowerShell');
+      assert.equal(decisionOf(r), 'deny');
+      assert.match(reasonOf(r), /\.env/);
+    });
+  }
+  for (const cmd of ["Get-Content (Join-Path $PWD '.env.example')", "Get-Content ('apps/api/.env.op')", 'Get-Content (README.md)']) {
+    it(`allows a reference or example file inside parentheses: ${cmd}`, () => {
+      assert.equal(decisionOf(bash(cmd, 'PowerShell')), null);
     });
   }
   // A ( that opens no subshell is part of the word, so the reader and the file stay one command (review fix pass #251, A2).
@@ -226,6 +289,11 @@ describe('guard-bash: applied migrations', () => {
   for (const cmd of [
     `sed -i 's/a/b/' ${APPLIED}`,
     `sed --in-place -e 's/a/b/' ${APPLIED}`,
+    // #286: GNU sed's `-i<suffix>` keeps a backup and still edits the file in place.
+    `sed -i.bak 's/a/b/' ${APPLIED}`,
+    `sed -ibak 's/a/b/' ${APPLIED}`,
+    `sed -Ei.orig 's/a/b/' ${APPLIED}`,
+    `sed --in-place=.bak 's/a/b/' ${APPLIED}`,
     `echo "-- x" >> ${APPLIED}`,
     `echo x > ${APPLIED}`,
     `cat foo > "${APPLIED}"`,
@@ -280,6 +348,9 @@ describe('guard-bash: applied migrations', () => {
   });
   for (const cmd of [
     `sed -i 's/b/c/' ${NEW}`,
+    `sed -i.bak 's/b/c/' ${NEW}`,
+    `sed -n 's/a/b/p' ${APPLIED}`,
+    `sed -e 's/i/x/' ${APPLIED}`,
     `echo "-- x" >> ${NEW}`,
     `rm ${NEW}`,
     `cat ${APPLIED}`,
