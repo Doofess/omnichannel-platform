@@ -191,6 +191,19 @@ export function topLevel(dir) {
   return out ? path.resolve(out) : null;
 }
 
+/**
+ * Absolute git common dir (where the repo keeps its refs, index and config) for `dir` (or its nearest existing parent),
+ * else null. A linked worktree, or a copy of one, has its top level in one place and this in the main checkout's .git.
+ */
+export function commonDir(dir) {
+  if (!dir) return null;
+  const d = nearestExistingDir(normalizePath(dir));
+  if (!d) return null;
+  const r = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: d });
+  const out = r.ok ? r.stdout.trim() : '';
+  return out ? path.resolve(out) : null;
+}
+
 // ---------- gitleaks ----------
 
 // One source for where gitleaks is looked for: pre-commit.mjs scans with it, session-start.mjs warns when it is absent.
@@ -430,7 +443,7 @@ function splitKeywords(seg) {
 // becomes unknown (null) and git-guard refuses a git write there rather than judge it in the folder it guessed.
 const unresolvable = (t) => t === null || t === '-' || t.startsWith('~') || /[$%`*?]/.test(t) || otherProviderPath(t);
 /** `target` resolved from `base`; null (unknown) when the target is unresolvable, or relative to an unknown base. */
-function resolveFrom(target, base) {
+export function resolveFrom(target, base) {
   if (unresolvable(target)) return null;
   const t = shellPath(target);
   if (base === null && !path.isAbsolute(normalizePath(t))) return null;
