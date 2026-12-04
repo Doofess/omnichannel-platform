@@ -1,11 +1,12 @@
 // PreToolUse (Bash|PowerShell): block kills by process name, reads of secret .env files
 // and shell edits of applied migrations.
 import path from 'node:path';
-import { ENV_REASON, absPath, analyze, appliedMigrationReason, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, runPre, warn } from './lib.mjs';
+import { ENV_REASON, absPath, analyze, appliedMigrationReason, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, parseCommand, runPre, shellScripts, warn } from './lib.mjs';
 
 const KILL_REASON =
-  'Killing processes by image name also stops other sessions, dev servers and tools. ' +
-  'Find the PID you started (`Get-Process`, `netstat -ano | findstr :<port>`) and stop the specific PID: ' +
+  'Killing processes by image name, or every process a by-name listing selects (piped, looped or `.Kill()`), ' +
+  'also stops other sessions, dev servers and tools. ' +
+  'Find the PID you started (`Get-Process`, `netstat -ano | findstr :<port>`) and stop the specific PID, written as a number: ' +
   '`taskkill /PID <pid> /F` or `Stop-Process -Id <pid>`.';
 
 const READERS = new Set([
@@ -54,7 +55,75 @@ function killReason(command, segments) {
       (['get-process', 'gps', 'ps'].includes(segments[i - 1]?.name) && prev.some((w) => /^-id$/i.test(w)));
     if (!emitsPids) return KILL_REASON;
   }
-  return null;
+  return selectionKill(segments) ? KILL_REASON : null;
+}
+
+// Commands that list processes. Unless the listing names one pid, what it selects is chosen by name (or is everything).
+const LISTERS = new Set(['get-process', 'gps', 'ps', 'get-ciminstance', 'gcim', 'get-wmiobject', 'gwmi', 'wmic', 'tasklist', 'pgrep', 'pidof']);
+const KILLERS = new Set(['stop-process', 'spps', 'kill', 'taskkill']);
+const CIM_KILLERS = new Set(['remove-ciminstance', 'rcim', 'remove-wmiobject', 'rwmi']); // on a Win32_Process, a terminate
+const METHOD_KILL = /\.(?:kill|terminate)\(/i; // `(Get-Process node).Kill()`, `$_.Terminate()`
+// A word after which a new command starts inside one segment: a script block, a loop, an assignment.
+const STARTS_AFTER = new Set(['{', 'in', '=', 'do', 'then', 'else']);
+const OWN_PID = /^\$(?:!|pid)$/i; // `kill $!` stops the job this shell started; `$PID` is the shell itself
+
+/** Each command inside a segment's words, as `{ name, args }`: the segment's own and those after `{`, `in`, `=`, `do` or `(`. */
+function commandsIn(words) {
+  const cmds = [];
+  let cur = null;
+  words.forEach((w, i) => {
+    // cmd's `for ... in ('tasklist ^| findstr node')`: that bracketed script is read as commands of its own. Only after
+    // `in`, so a commit message that starts with `(` stays text.
+    if (/^\(/.test(w) && /\s/.test(w) && String(words[i - 1]).toLowerCase() === 'in') {
+      for (const seg of parseCommand(w)) if (!seg.group) cmds.push(...commandsIn(seg.words));
+      cur = null;
+      return;
+    }
+    if (w === '}') {
+      cur = null;
+      return;
+    }
+    if (i === 0 || /^\(/.test(w) || STARTS_AFTER.has(String(words[i - 1]).toLowerCase())) {
+      cur = { name: w.replace(/^\(+/, '').toLowerCase().replace(/\.exe$/, ''), args: [] };
+      cmds.push(cur);
+    } else if (cur) cur.args.push(w);
+  });
+  return cmds;
+}
+
+/** Does this listing pick one literal pid (`Get-Process -Id 1234`, `wmic process where processid=1234`)? */
+function listsOnePid({ name, args }) {
+  if (['get-process', 'gps', 'ps'].includes(name)) return args.some((a) => /^-(?:id|p|-pid)$/i.test(a));
+  return /\b(?:processid|handle)\s*=\s*['"]?\d+/i.test(args.join(' '));
+}
+
+/** Is this command a process listing that selects by name, a filter or nothing (all)? */
+function selectsByName(cmd) {
+  if (!LISTERS.has(cmd.name)) return false;
+  const text = cmd.args.join(' ');
+  if (cmd.name === 'wmic' && !/\bprocess\b/i.test(text)) return false; // wmic's other aliases (os, service) list no processes
+  if (['get-ciminstance', 'gcim', 'get-wmiobject', 'gwmi'].includes(cmd.name) && !/win32_process\b/i.test(text)) return false;
+  return !listsOnePid(cmd);
+}
+
+/** Is this command a kill whose target is not a literal pid (a variable, the pipeline, `.Kill()`, stdin)? */
+function killsUnnamedPid(cmd) {
+  if (cmd.args.some((a) => METHOD_KILL.test(a)) || METHOD_KILL.test(cmd.name)) return true;
+  if (CIM_KILLERS.has(cmd.name)) return true;
+  if (['invoke-cimmethod', 'invoke-wmimethod'].includes(cmd.name)) return cmd.args.some((a) => /^terminate$/i.test(a));
+  if (['%', 'foreach-object', 'foreach'].includes(cmd.name) && cmd.args.some((a) => /^kill$/i.test(a))) return true; // `% Kill`
+  if (cmd.name === 'wmic') return cmd.args.some((a) => /^(?:delete|terminate)$/i.test(a));
+  if (cmd.name === 'xargs') return cmd.args.some((a) => KILLERS.has(a.toLowerCase())); // the pids come from stdin
+  if (!KILLERS.has(cmd.name)) return false;
+  const literal = cmd.args.some((a) => /^\d+(?:,\d+)*$/.test(a));
+  return !literal || cmd.args.some((a) => /[$%]/.test(a) && !OWN_PID.test(a));
+}
+
+// Guard reason: `Get-Process node | ForEach-Object { Stop-Process -Id $_.Id }` follows the by-pid hint and still stops
+// every node.exe, so a by-name listing and a kill of a non-literal pid in one command are a kill by name.
+function selectionKill(segments) {
+  const cmds = segments.filter((s) => !s.group).flatMap((s) => commandsIn(s.words));
+  return cmds.some(selectsByName) && cmds.some(killsUnnamedPid);
 }
 
 function envReason(segments) {
@@ -167,6 +236,8 @@ runPre((input) => {
   const command = input.tool_input?.command;
   if (!command || typeof command !== 'string') return undefined;
   const segments = analyze(command, input.cwd);
-  return killReason(command, segments) ?? envReason(segments) ?? migrationReason(segments, input.cwd ?? process.cwd());
+  // Guard reason: `powershell -Command "Stop-Process -Name node"` stops every node.exe just as the plain one does.
+  const wrappedKill = shellScripts(command, input.cwd).map((s) => killReason(s.command, analyze(s.command, s.cwd))).find(Boolean);
+  return wrappedKill ?? envReason(segments) ?? migrationReason(segments, input.cwd ?? process.cwd());
 });
 
