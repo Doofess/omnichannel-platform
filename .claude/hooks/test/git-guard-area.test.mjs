@@ -504,6 +504,8 @@ describe("git-guard, writers: a commit records only files in the writer's area",
       refused(g(cmd), /plain call/);
     }
     refused(g(`cat "${mjs}" | node -`), /pipe/);
+    // PR #290 review, item 1: a subshell piped into a shell feeds it a script just the same.
+    for (const cmd of ['(echo "git commit -am x") | sh', `(cat "${mjs}") | node -`, '(cd docs; cat commit.sh) | bash']) refused(g(cmd), /pipe/);
     const ok = file('ok.mjs', "console.log('no git here');\n");
     for (const cmd of [`npx tsx "${ok}"`, `env node "${ok}"`, 'perl -e "print 1"', `node - < "${ok}"`, `cd "${dir}" && python -m pytest -q`, 'npx -y pnpm@12.4.1 test:hooks']) {
       allowed(g(cmd));

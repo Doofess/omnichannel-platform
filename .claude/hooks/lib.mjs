@@ -426,7 +426,8 @@ export const relocatingVars = (words) =>
 
 /**
  * Analyse each segment: effective directory after leading `cd`s, and for git
- * segments the `-C` directory, subcommand and arguments. A `cd` inside `( ... )` lasts until its `)`.
+ * segments the `-C` directory, subcommand and arguments. A `cd` inside `( ... )` lasts until its `)`, and the operator
+ * after that `)` becomes the `op` of the subshell's last segment.
  * `assignments`: the segment's leading `NAME=value` words.
  * `relocatedBy` (on each segment and its git call) names what points git away from that directory: a `GIT_DIR=`-style
  * prefix, one set by an earlier `export`, `set` or `$env:` in the command, or git's `--git-dir`, `--work-tree` or
@@ -437,15 +438,21 @@ export function analyze(command, cwd) {
   let dir = cwd === null ? null : normalizePath(cwd ?? process.cwd());
   const out = [];
   const outer = []; // the folder each open `(` returns to
+  const starts = []; // how many segments were out when each open `(` came
   const pushed = []; // the folders pushd and Push-Location left, for popd and Pop-Location
   const exported = []; // relocating variables an earlier segment set; they last to the command's end (fail closed)
   for (const seg of parseCommand(command).flatMap((s) => (s.group ? [s] : splitKeywords(s)))) {
     if (seg.group === '(') {
       outer.push(dir);
+      starts.push(out.length);
       continue;
     }
     if (seg.group === ')') {
       if (outer.length) dir = outer.pop();
+      // Guard reason (PR #290 review, item 1): `(cat x.sh) | bash` pipes the subshell's output into bash, so the `|`
+      // after its `)` goes on the subshell's last command, where a guard asking "is the next command piped into?" looks.
+      const start = starts.pop();
+      if (seg.op && start !== undefined && out.length > start) out.at(-1).op = seg.op;
       continue;
     }
     let words = seg.words.slice();

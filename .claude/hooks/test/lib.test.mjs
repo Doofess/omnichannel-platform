@@ -80,6 +80,12 @@ describe('lib.analyze: ( and ) are command boundaries', () => {
     const [dir] = gitDirs(`cd "${repoB}" ) ; git status`);
     assert.ok(same(dir, repoB), dir);
   });
+  it("puts the operator after a subshell's ) on the subshell's last command, so a pipe out of it is seen (PR #290 review, item 1)", () => {
+    const ops = (command) => lib.analyze(command, repoA).map((s) => [s.words.join(' '), s.op]);
+    assert.deepEqual(ops('(cat x.sh) | bash'), [['cat x.sh', '|'], ['bash', null]]);
+    assert.deepEqual(ops('(cd docs; cat x.sh) | bash'), [['cd docs', ';'], ['cat x.sh', '|'], ['bash', null]]);
+    assert.deepEqual(ops('echo a && ( ) | bash'), [['echo a', '&&'], ['bash', null]]);
+  });
   // Spec #279, story 19: a keyword before a cd (`time cd x`) still changes the folder.
   it('follows a cd after `time`', () => {
     const [dir] = gitDirs(`time cd "${repoB}" && git commit -am x`);
