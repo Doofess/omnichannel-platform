@@ -49,12 +49,11 @@ function readPayload() {
 
 /**
  * Run a PreToolUse handler: fn(input) returns a deny reason (string) or nothing.
- * failClosed: a crash, or a payload it cannot read, denies instead of letting the tool call through. refusePayload:
- * only a payload it cannot read denies (the owner's ruling, 2026-12-04, for guard-bash and guard-files).
+ * failClosed: a crash, or a payload it cannot read, denies instead of letting the tool call through.
  */
-export function runPre(fn, { failClosed = false, refusePayload = failClosed } = {}) {
+export function runPre(fn, { failClosed = false } = {}) {
   let input;
-  if (refusePayload) {
+  if (failClosed) {
     const read = readPayload();
     // Guard reason (#286): a cut-off or empty payload gives the guard nothing to judge, so a fail-closed guard refuses it.
     if (read.problem) return printDeny(`${read.problem}, so this guard cannot judge the call and refuses it. Retry the call; if it repeats, report it.`);
@@ -64,9 +63,11 @@ export function runPre(fn, { failClosed = false, refusePayload = failClosed } = 
   try {
     reason = fn(input);
   } catch (err) {
-    const msg = `hook crashed: ${err && err.message ? err.message : err}`;
-    if (failClosed) reason = `${msg}. Fix .claude/hooks or run the command yourself outside Claude Code.`;
-    else warn(msg);
+    const error = err && err.message ? err.message : err;
+    const hook = path.basename(process.argv[1] ?? 'this hook');
+    // Guard reason (owner, 2026-12-04): a guard that crashes has judged nothing, so a fail-closed one refuses the call.
+    if (failClosed) reason = `${hook} crashed (${error}), so it cannot judge this call and refuses it. Fix it in .claude/hooks (the throw may come from a module it imports) or report it.`;
+    else warn(`${hook} crashed: ${error}`);
   }
   if (reason) printDeny(reason);
 }
