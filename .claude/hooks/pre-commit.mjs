@@ -3,7 +3,14 @@
 // files, and gitleaks must find no secret in them. Judges the repo the command targets
 // (leading `cd <dir> &&` or `git -C <dir>`), and the union of the index and what `-a`,
 // `<paths>` or an earlier `git add` in the same command would add to it.
-// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
+// What it promises to catch: CLAUDE.md (The guards' promise). Known limits, not judged here:
+// - on Bash and PowerShell it runs only when settings.json's `if` matches (`git commit*`, `git -C * commit*`), so a
+//   commit spelled another way (`git -c k=v commit`, git by a path) goes unchecked there; Monitor runs it every time;
+// - a commit made by another verb (`git merge`, `cherry-pick`, `revert`, `rebase`, `am`, `commit-tree`);
+// - index changes earlier in the same command but a `git add` (`git rm`, `git mv`, `update-index`), and a `git add`
+//   whose words hold `$` or a backtick;
+// - the manifest of any path but docs/ and the root *.md files;
+// - CLAUDE_HOOK_SKIP_GITLEAKS=1 in Claude Code's own environment turns the secret scan off (the tests set it).
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

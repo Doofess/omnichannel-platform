@@ -1,5 +1,11 @@
 // PreToolUse (Read|Edit|Write|NotebookEdit|Grep): protect applied migrations and secret .env files.
-// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
+// What it promises to catch: CLAUDE.md (The guards' promise). Known limits, not judged here:
+// - a .env file under another name: it judges the name it is given, so a link or copy of one is read freely;
+// - a Grep over a folder with no glob, or with only a `type`: whether it reads a .env there is up to the Grep tool's
+//   own ignore rules (the test "allows Grep without a glob or with a plain directory");
+// - a migration applied from a branch that hasn't reached main: "applied" means on origin/main, else local main, and
+//   with neither it allows the edit with a warning;
+// - a shell edit of a migration or read of a .env: guard-bash.mjs judges those.
 import fs from 'node:fs';
 import { ENV_REASON, absPath, appliedMigrationReason, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, runPre, warn } from './lib.mjs';
 

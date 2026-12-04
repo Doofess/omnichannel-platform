@@ -1,12 +1,21 @@
-// PreToolUse guard loader (#300, sim 0029). Usage: node load-guard.mjs <guard> [<guard's args>...]
-// Every guard registration (.claude/settings.json and the agents' frontmatter) runs this file with the guard's name,
-// and it imports `<guard>.mjs` beside it as if node had run that file directly: the guard's verdict passes unchanged.
+// Guard loader (#300, sim 0029). Usage: node load-guard.mjs <guard> [<guard's args>...]
+// Every guard registration (.claude/settings.json and the agents' frontmatter; PreToolUse, and PostToolUse for
+// line-endings) runs this file with the guard's name, and it imports `<guard>.mjs` beside it as if node had run that
+// file directly: the guard's verdict passes unchanged.
 // Why it exists: a guard file that fails to load (a merge left conflict markers in it) crashed node, and with
 // `onFailure: block` that refused every shell call, `git merge --abort` included. This file stays small and imports
 // only node's built-ins, never the hooks' own modules, so the file a merge breaks is never this one, and no hook module
 // imports it; keep it out of ordinary guard edits. The way out it lets through lives in way-out.mjs (which git-guard.mjs
 // shares), imported only once a guard failed; if that import fails too, only an exact match passes (EXACT, below).
-// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
+// What it promises to catch: CLAUDE.md (The guards' promise). Known limits:
+// - it catches only a guard that fails to load (a parse or import error, a throw while loading); a guard that loads
+//   and then misjudges or crashes is that guard's own: the PreToolUse guards fail closed (runPre), while line-endings
+//   (PostToolUse) fails open, with a stderr warning and no block, when it crashes after loading;
+// - a guard that reads stdin and then fails to load leaves no payload to judge, so every call is refused, the way out
+//   included;
+// - after a tool (PostToolUse) nothing is left to refuse: the block only says the check did not run;
+// - a registration made straight to a guard's file skips it: the config test in test/load-guard.test.mjs catches one
+//   in settings.json or an agent's frontmatter, nothing at run time.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -36,16 +45,27 @@ function exactWayOut(input) {
   return SHELLS.has(input.tool_name) && typeof input.cwd === 'string' && typeof command === 'string' && EXACT.has(command.trim());
 }
 
-/** Print a PreToolUse deny decision, written synchronously so it is out before the process ends. */
+/** The payload's hook event, once payload() has read it: 'PostToolUse' or anything else (judged as PreToolUse). */
+let event = null;
+
+/**
+ * Print a refusal, written synchronously so it is out before the process ends: a PreToolUse deny, or for a PostToolUse
+ * payload a top-level block, the shape that event takes (the tool has run; the block tells the model why).
+ */
 function deny(reason) {
-  fs.writeSync(1, JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
+  // Guard reason (#291 fix pass): line-endings runs after Edit and Write through this loader, and a PreToolUse decision
+  // means nothing on a PostToolUse event; an unreadable payload keeps the PreToolUse deny, the case that matters.
+  const out = event === 'PostToolUse' ? { decision: 'block', reason } : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
+  fs.writeSync(1, JSON.stringify(out));
 }
 
 /** The hook payload on stdin, or null when there is none to read (the guard may have read it before it threw). */
 function payload() {
   try {
     const value = JSON.parse(fs.readFileSync(0, 'utf8'));
-    return value && typeof value === 'object' && value.tool_input && typeof value.tool_input === 'object' ? value : null;
+    if (!value || typeof value !== 'object' || !value.tool_input || typeof value.tool_input !== 'object') return null;
+    event = value.hook_event_name ?? null;
+    return value;
   } catch {
     return null;
   }
@@ -100,18 +120,28 @@ async function main() {
     // Guard reason (#300): a registration that names no guard, or names a path, has no guard here to run, so it refuses
     // every call rather than run none.
     if (!/^[a-z][a-z0-9-]*$/.test(name ?? '')) {
+      payload(); // only for its event, so the refusal takes that event's shape; no guard has read stdin yet
       deny(`load-guard.mjs was registered with ${name ? `"${name}", not a guard name` : 'no guard name'}, so it refuses every call. Fix the registration (.claude/settings.json or the agent's file).`);
       return;
     }
     const { failed, err } = await runGuard(name, rest);
     if (!failed) return;
     const input = payload();
+    const marked = conflicted();
+    const where = marked.length ? `; merge conflict markers in .claude/hooks/${marked.join(', .claude/hooks/')}` : '';
+    if (event === 'PostToolUse') {
+      // Guard reason (#291 fix pass): after the tool there is nothing left to refuse, so the block says the edit stands
+      // unchecked and how to mend the guard; the shell way out has no call to judge here.
+      deny(
+        `${name}.mjs failed to load in the checkout ${CHECKOUT} (${err?.message ?? String(err)}${where}), so its check did not run on this ${input.tool_name ?? 'tool'} call, which stands. ` +
+          `If a merge broke it, end the merge: ${WAY_OUT} on a file the merge left in conflict, each as a plain command of its own, run in that checkout. Else fix the file or report it.`,
+      );
+      return;
+    }
     const wayOut = await loadWayOut();
     // Guard reason (#300): a broken guard refuses every call but the way out of a merge that broke it, so a conflict in
     // a guard file can be undone without a shell the broken guard would refuse.
     if (input && (wayOut ? wayOut(input) : exactWayOut(input))) return;
-    const marked = conflicted();
-    const where = marked.length ? `; merge conflict markers in .claude/hooks/${marked.join(', .claude/hooks/')}` : '';
     const passes = wayOut
       ? `read-only git (status, diff, log) and the way out: ${WAY_OUT} on a file the merge left in conflict`
       : 'exactly `git status` and `git merge --abort` (way-out.mjs, which judges the rest of the way out, failed to load too)';

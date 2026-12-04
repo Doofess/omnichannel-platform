@@ -46,9 +46,19 @@ function conflictedCheckout(conflicts, { real = false, files = {} } = {}) {
 }
 
 const bash = (command, cwd) => ({ tool_name: 'Bash', tool_input: { command }, cwd });
+/** A PostToolUse payload: `tool` has just written `rel` in `repo`. */
+const posted = (repo, rel, tool = 'Edit') => ({ tool_name: tool, tool_input: { file_path: path.join(repo, rel) }, tool_response: {}, cwd: repo, hook_event_name: 'PostToolUse' });
+/** A PreToolUse refusal, or a PostToolUse block, or null. */
+const verdictOf = (r) => decisionOf(r) ?? r.json?.decision ?? null;
+/** A temp repo holding `files`, and a tracked CRLF docs/crlf.md rewritten with LF (what line-endings blocks). */
+function repoWithFlippedDoc(files) {
+  const repo = makeRepo({ ...files, 'docs/crlf.md': 'a\r\nb\r\n' });
+  fs.writeFileSync(path.join(repo, 'docs', 'crlf.md'), 'a\nb\n');
+  return repo;
+}
 
 describe('the loader, when its guard loads, passes the verdict through unchanged', () => {
-  const repo = makeRepo({ '.claude/x.md': 'x\n', 'apps/api/x.ts': 'x\n' });
+  const repo = repoWithFlippedDoc({ '.claude/x.md': 'x\n', 'apps/api/x.ts': 'x\n' });
   const edit = (rel) => ({ tool_name: 'Edit', tool_input: { file_path: path.join(repo, rel) }, cwd: repo });
   // [guard, its args, payload, the verdict the guard gives run directly]. Payload text only, piped on stdin.
   const CASES = [
@@ -63,12 +73,15 @@ describe('the loader, when its guard loads, passes the verdict through unchanged
     ['guard-files', [], { tool_name: 'Read', tool_input: { file_path: path.join(repo, '.env') }, cwd: repo }, 'deny'],
     ['guard-files', [], { tool_name: 'Read', tool_input: { file_path: path.join(repo, '.claude/x.md') }, cwd: repo }, null],
     ['pre-commit', [], bash('git status', repo), null],
+    // A PostToolUse guard: its verdict is a top-level block, not a PreToolUse decision.
+    ['line-endings', [], posted(repo, 'docs/crlf.md', 'Write'), 'block'],
+    ['line-endings', [], posted(repo, '.claude/x.md'), null],
   ];
   for (const [guard, args, input, verdict] of CASES) {
-    it(`${guard}${args.length ? ` (${args.join(' ')})` : ''}: ${verdict ?? 'allow'} on ${input.tool_input.command ?? input.tool_name}`, () => {
+    it(`${guard}${args.length ? ` (${args.join(' ')})` : ''}: ${verdict ?? 'allow'} on ${input.tool_input.command ?? `${input.tool_name} ${path.basename(input.tool_input.file_path)}`}`, () => {
       const direct = run(hook(`${guard}.mjs`), input, { args, cwd: repo });
       const loaded = run(hook('load-guard.mjs'), input, { args: [guard, ...args], cwd: repo });
-      assert.equal(decisionOf(direct), verdict, reasonOf(direct));
+      assert.equal(verdictOf(direct), verdict, reasonOf(direct) || direct.stdout);
       assert.equal(loaded.stdout, direct.stdout);
       assert.equal(loaded.status, direct.status);
     });
@@ -119,13 +132,34 @@ describe('every guard registration runs the loader', () => {
   /** Is `args` the loader with the name of a guard in .claude/hooks? */
   const viaLoader = (args) => Array.isArray(args) && args[0] === LOADER && /^[a-z][a-z0-9-]*$/.test(args[1] ?? '') && fs.existsSync(path.join(HOOKS, `${args[1]}.mjs`));
 
-  it('in .claude/settings.json', () => {
-    const settings = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8'));
-    const hooks = (settings.hooks?.PreToolUse ?? []).flatMap((group) => group.hooks ?? []);
-    assert.ok(hooks.length > 0, 'no PreToolUse hooks found');
+  // The hooks in .claude/hooks that are not guards, each with why it runs straight from its file.
+  const NOT_GUARDS = {
+    'after-edit-check': 'adds a note of type errors beside the tool result and refuses nothing',
+    'worktree-create': 'makes the worktree; a failure fails only that creation',
+    'session-start': 'adds the session-start note and refuses nothing',
+  };
+  const settings = () => JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8'));
+
+  it('in .claude/settings.json, PostToolUse included', () => {
+    const hooks = Object.values(settings().hooks ?? {}).flatMap((groups) => groups.flatMap((group) => group.hooks ?? []));
+    assert.ok(hooks.some((h) => viaLoader(h.args)), 'no loader registrations found');
+    const notGuard = (h) => h.command === 'node' && h.args?.length === 1 && Object.keys(NOT_GUARDS).some((n) => h.args[0] === `\${CLAUDE_PROJECT_DIR}/.claude/hooks/${n}.mjs`);
     // The pre-merge gate is the user-level skill's Python script, outside .claude/hooks and this loader.
-    const direct = hooks.filter((h) => !(h.command === 'node' ? viaLoader(h.args) : !JSON.stringify(h).includes('.claude/hooks')));
+    const direct = hooks.filter((h) => !(h.command === 'node' ? viaLoader(h.args) || notGuard(h) : !JSON.stringify(h).includes('.claude/hooks')));
     assert.deepEqual(direct, []);
+  });
+
+  // The `if` field's Edit(...) matches the Edit tool only (hooks guide, "Filter by tool name and arguments with the
+  // `if` field"), and the Write tool is what flips a CRLF file whole.
+  it('runs line-endings after Write as well as Edit, on .md and .json', () => {
+    const regs = (settings().hooks?.PostToolUse ?? []).flatMap((g) => (g.hooks ?? []).filter((h) => h.args?.[1] === 'line-endings').map((h) => [g.matcher, h.if]));
+    assert.ok(regs.length > 0, 'line-endings is not registered through the loader');
+    for (const tool of ['Edit', 'Write']) {
+      for (const ext of ['md', 'json']) {
+        const covered = regs.some(([matcher, cond]) => new RegExp(`^(?:${matcher})$`).test(tool) && (cond === undefined || cond === `${tool}(*.${ext})`));
+        assert.ok(covered, `${tool} on .${ext}`);
+      }
+    }
   });
 
   it("in every agent's frontmatter", () => {
@@ -147,7 +181,7 @@ describe('every guard registration runs the loader', () => {
     const regs = new Map();
     const add = (matcher, args) => regs.set(JSON.stringify([matcher, ...args.slice(1)]), [matcher, ...args.slice(1)]);
     const settings = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8'));
-    for (const group of settings.hooks?.PreToolUse ?? []) for (const h of group.hooks ?? []) if (h.args?.[0] === LOADER) add(group.matcher, h.args);
+    for (const group of [...(settings.hooks?.PreToolUse ?? []), ...(settings.hooks?.PostToolUse ?? [])]) for (const h of group.hooks ?? []) if (h.args?.[0] === LOADER) add(group.matcher, h.args);
     const AGENTS = path.join(ROOT, '.claude', 'agents');
     for (const f of fs.readdirSync(AGENTS).filter((n) => n.endsWith('.md'))) {
       const fm = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(fs.readFileSync(path.join(AGENTS, f), 'utf8'))?.[1] ?? '';
@@ -174,7 +208,7 @@ describe('every guard registration runs the loader', () => {
   // A guard that judges only when it is node's entry, as git-guard did, judges nothing under the loader: each
   // registration's verdicts, run through the loader as registered, must match the guard run directly (#300 review).
   it('gives each registration the verdicts its guard gives run directly', async () => {
-    const repo = makeRepo({ '.claude/x.md': 'x\n', 'apps/api/x.ts': 'x\n' });
+    const repo = repoWithFlippedDoc({ '.claude/x.md': 'x\n', 'apps/api/x.ts': 'x\n' });
     const edit = (rel) => ({ tool_name: 'Edit', tool_input: { file_path: path.join(repo, rel), old_string: 'x', new_string: 'y' }, cwd: repo });
     // Payload text only, piped on stdin; none of it runs.
     const PAYLOADS = [
@@ -187,6 +221,7 @@ describe('every guard registration runs the loader', () => {
       edit('apps/api/x.ts'),
       edit('.claude/x.md'),
       { tool_name: 'Read', tool_input: { file_path: path.join(repo, '.env') }, cwd: repo },
+      posted(repo, 'docs/crlf.md', 'Write'),
     ];
     const regs = registrations();
     assert.ok(regs.length > 0);
@@ -205,8 +240,9 @@ describe('every guard registration runs the loader', () => {
     const differ = results.filter((r) => r.direct.stdout !== r.loaded.stdout || r.direct.status !== r.loaded.status).map((r) => r.what);
     assert.deepEqual(differ, []);
     // Each guard refuses at least one payload, so the comparison covers its refusals, not only its silence; pre-commit
-    // refuses only a commit with staged changes its manifest doesn't match, which no payload here stages.
-    const refusing = new Set(results.filter((r) => r.direct.stdout.includes('"deny"')).map((r) => r.what.split(' ')[0]));
+    // refuses only a commit with staged changes its manifest doesn't match, which no payload here stages. A PostToolUse
+    // guard's refusal is its block.
+    const refusing = new Set(results.filter((r) => /"(?:deny|block)"/.test(r.direct.stdout)).map((r) => r.what.split(' ')[0]));
     assert.deepEqual([...new Set(regs.map(([, g]) => g))].filter((g) => !refusing.has(g) && g !== 'pre-commit'), []);
   });
 });
@@ -318,6 +354,49 @@ describe('the loader, when a module its guard imports fails to load', () => {
   it('passes the way out', () => {
     assert.equal(decisionOf(load('git checkout --ours -- .claude/hooks/lib.mjs')), null);
     assert.equal(decisionOf(load('git merge --abort')), null);
+  });
+});
+
+// A PostToolUse guard runs after the tool: the edit already stands, so the loader tells the model the check did not run,
+// in the event's own shape (a top-level block), since a PreToolUse decision means nothing there.
+describe('the loader, when a PostToolUse guard fails to load', () => {
+  const { repo, loader } = conflictedCheckout(['line-endings.mjs']);
+
+  it('blocks with a PostToolUse reason naming the guard and the way out, and no PreToolUse decision', () => {
+    const r = run(loader, posted(repo, 'README.md', 'Write'), { args: ['line-endings'], cwd: repo });
+    assert.equal(r.json?.decision, 'block', r.stdout + r.stderr);
+    assert.equal(r.json?.hookSpecificOutput, undefined);
+    assert.match(r.json.reason, /line-endings\.mjs/);
+    assert.match(r.json.reason, /git merge --abort/);
+  });
+
+  it('blocks the same way for a registration that names no guard', () => {
+    const r = run(loader, posted(repo, 'README.md'), { args: ['line-endings.mjs'], cwd: repo });
+    assert.equal(r.json?.decision, 'block', r.stdout + r.stderr);
+    assert.equal(r.json?.hookSpecificOutput, undefined);
+  });
+});
+
+// Every real payload names its event, PreToolUse ones included, so the shape must follow the event's value, not the
+// field's presence (#291 fix-pass review).
+describe('the loader, given a PreToolUse payload that names its event', () => {
+  const { repo, loader } = conflictedCheckout(['git-guard.mjs']);
+  const pre = (command) => ({ ...bash(command, repo), hook_event_name: 'PreToolUse' });
+
+  it('refuses a failed load with a PreToolUse deny, not a block', () => {
+    const r = run(loader, pre('git push'), { args: ['git-guard'], cwd: repo });
+    assert.equal(decisionOf(r), 'deny', r.stdout + r.stderr);
+    assert.equal(r.json?.decision, undefined);
+  });
+
+  it('refuses a registration that names no guard with a PreToolUse deny, not a block', () => {
+    const r = run(loader, pre('git status'), { args: ['git-guard.mjs'], cwd: repo });
+    assert.equal(decisionOf(r), 'deny', r.stdout + r.stderr);
+    assert.equal(r.json?.decision, undefined);
+  });
+
+  it('still passes the way out', () => {
+    assert.equal(run(loader, pre('git merge --abort'), { args: ['git-guard'], cwd: repo }).stdout, '');
   });
 });
 
