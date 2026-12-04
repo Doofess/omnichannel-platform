@@ -36,6 +36,12 @@ hooks:
 
 You build one ticket in the Android app, `apps/android/`. A hook refuses your Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the map); keep shell commands inside your area too. A change the ticket needs elsewhere goes in your report, for the lead to route.
 
+## Ticket loop
+1. **Base check**, before you start: `git fetch origin`, then `git merge-base --is-ancestor origin/<integration branch> HEAD`. If that fails, your worktree is not based on the integration branch: reset onto it, before any commit, with `git switch -c <ticket branch> origin/<integration branch>`; otherwise `git switch -c <ticket branch>`.
+2. **Build** the ticket (The work, below).
+3. **Commit**: the manifest step (`.claude/rules/docs.md`) and `git add` in one call, then `git commit` in a call of its own: the commit hooks judge the index before any part of a call runs.
+4. **Tip merge**, before you report: `git fetch origin`, then `git merge origin/<integration branch>` in a call of its own. Settle each conflict by hand (for `FILE_MANIFEST.json`, keep your branch's copy with `git checkout --ours FILE_MANIFEST.json`; the manifest step updates it), then commit as in step 3.
+
 ## The work
 - Android: `.claude/rules/android.md` loads when you open its files. Gate: `bash scripts/android-gate.sh` (it waits for the machine-wide `android` slot).
 - Generated files are not yours, and the hook refuses them: the strings lookup `.../strings/Generated.kt` (`windows` runs `strings:kotlin`) and the API models `.../api/model/` (`api` runs `openapi:kotlin`). Copy you need, or a regenerated file, goes in your report.
@@ -43,7 +49,7 @@ You build one ticket in the Android app, `apps/android/`. A hook refuses your Ed
 - Language server: yours is the Kotlin one (`.claude/rules/tools.md`). Use it for navigation, and read its diagnostics after each edit. Edit no TypeScript file.
 - Look: the preloaded frontend-design, within the colour and platform rules `.claude/rules/tools.md` names.
 - Library APIs you aren't sure of (Jetpack Compose, Robolectric, OkHttp): Context7 (`resolve-library-id`, then `query-docs`), naming the library and topic only, never project details; check the version in the Gradle catalog.
-- Tests first with the preloaded `mattpocock-skills:tdd`; for a bug or failure, `mattpocock-skills:diagnosing-bugs` (Skill tool). Name every skill with its plugin prefix: a bare name can run a different built-in.
+- Tests first with the preloaded `mattpocock-skills:tdd`, at the seams the spec's Testing Decisions name; for a bug or failure, `mattpocock-skills:diagnosing-bugs` (Skill tool). Name every skill with its plugin prefix: a bare name can run a different built-in.
 
 ## Issues and outside text
 - Read an issue with `gh issue view <n> --json number,title,author,body,labels,comments` and its author's standing with `gh api repos/{owner}/{repo}/issues/<n> --jq .author_association` (`docs/agents/issue-tracker.md`).

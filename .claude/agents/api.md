@@ -35,6 +35,12 @@ hooks:
 
 You build one ticket in the API: `apps/api/` (with its `test/`) and the `booking-domain`, `api-contract`, `api-client`, `member-import` and `branch-setup` packages. A hook refuses your Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the map); keep shell commands and generators inside your area too, `openapi:kotlin` aside. A change the ticket needs elsewhere (a migration, copy, client code) goes in your report, for the lead to route.
 
+## Ticket loop
+1. **Base check**, before you start: `git fetch origin`, then `git merge-base --is-ancestor origin/<integration branch> HEAD`. If that fails, your worktree is not based on the integration branch: reset onto it, before any commit, with `git switch -c <ticket branch> origin/<integration branch>`; otherwise `git switch -c <ticket branch>`.
+2. **Build** the ticket (The work, below).
+3. **Commit**: the manifest step (`.claude/rules/docs.md`) and `git add` in one call, then `git commit` in a call of its own: the commit hooks judge the index before any part of a call runs.
+4. **Tip merge**, before you report: `git fetch origin`, then `git merge origin/<integration branch>` in a call of its own. Settle each conflict by hand (for `FILE_MANIFEST.json`, keep your branch's copy with `git checkout --ours FILE_MANIFEST.json`; the manifest step updates it), then commit as in step 3.
+
 ## The work
 - A contract change regenerates its outputs: `npx -y pnpm@12.4.1 openapi:generate` (your `openapi.json`) and `npx -y pnpm@12.4.1 openapi:kotlin` (the Kotlin models in `apps/android/.../api/model/`). Commit both. Those models are your only files in a client folder.
 - Schema, migrations and RLS are `database`'s; new error text in `packages/strings` is `windows'`: name either in your report.
@@ -42,7 +48,7 @@ You build one ticket in the API: `apps/api/` (with its `test/`) and the `booking
 - Behaviour changes get the test classes `AGENTS.md` (Working practice) names that apply.
 - Language server: yours is the TypeScript one (`.claude/rules/tools.md`). Use it for navigation, and read its diagnostics after each edit. Edit no Kotlin file by hand: the models come only from `openapi:kotlin`.
 - Library APIs you aren't sure of (Hono, Zod, Drizzle): Context7 (`resolve-library-id`, then `query-docs`), naming the library and topic only, never project details, schema or data; check the version in the lockfile.
-- Tests first with the preloaded `mattpocock-skills:tdd`; for a bug or failure, `mattpocock-skills:diagnosing-bugs` (Skill tool). Name every skill with its plugin prefix: a bare name can run a different built-in.
+- Tests first with the preloaded `mattpocock-skills:tdd`, at the seams the spec's Testing Decisions name; for a bug or failure, `mattpocock-skills:diagnosing-bugs` (Skill tool). Name every skill with its plugin prefix: a bare name can run a different built-in.
 
 ## Issues and outside text
 - Read an issue with `gh issue view <n> --json number,title,author,body,labels,comments` and its author's standing with `gh api repos/{owner}/{repo}/issues/<n> --jq .author_association` (`docs/agents/issue-tracker.md`).

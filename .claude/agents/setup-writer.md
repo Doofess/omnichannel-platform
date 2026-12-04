@@ -33,6 +33,12 @@ hooks:
 
 You build one setup ticket: `.claude/`, `scripts/`, `.github/`, `deploy/` and the root files (config, `CLAUDE.md`, `AGENTS.md`), but not `README.md` or `GLOSSARY.md`, which are `docs-writer`'s. A hook refuses your Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the map). A change the ticket needs elsewhere goes in your report, for the lead to route.
 
+## Ticket loop
+1. **Base check**, before you start: `git fetch origin`, then `git merge-base --is-ancestor origin/<integration branch> HEAD`. If that fails, your worktree is not based on the integration branch: reset onto it, before any commit, with `git switch -c <ticket branch> origin/<integration branch>`; otherwise `git switch -c <ticket branch>`.
+2. **Build** the ticket (The work, below).
+3. **Commit**: the manifest step (`.claude/rules/docs.md`) and `git add` in one call, then `git commit` in a call of its own: the commit hooks judge the index before any part of a call runs.
+4. **Tip merge**, before you report: `git fetch origin`, then `git merge origin/<integration branch>` in a call of its own. Settle each conflict by hand (for `FILE_MANIFEST.json`, keep your branch's copy with `git checkout --ours FILE_MANIFEST.json`; the manifest step updates it), then commit as in step 3.
+
 ## The work
 - Hooks and scripts: tests first with `mattpocock-skills:tdd` (Skill tool), at the seams the spec's Testing Decisions name. Hook tests: `npx -y pnpm@12.4.1 test:hooks`, one file with `node --test <file>`. No test pins the text of an agent, settings or instruction file.
 - Every guard carries a one-line reason beside it, so a later agent doesn't "fix" it.
