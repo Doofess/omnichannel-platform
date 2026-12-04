@@ -162,6 +162,14 @@ describe('guard-bash: a selection by name that feeds a kill', () => {
     ['Bash', 'ps; kill $pid'],
     ['Bash', 'node server.js & sleep 3; ps; kill $! $other'],
     ['Bash', 'PID=$(pgrep -f vite) && ps aux | grep vite && kill $PID'], // Bash's $PID is any variable; its own pid is $$
+    // PR #290 review round 2, item 2: a listing inside `$(...)` or backticks hands the kill what it selects.
+    ['Bash', 'kill $(pgrep -f vite)'],
+    ['Bash', 'kill `pgrep node`'],
+    ['Bash', 'kill 1234 `pgrep node`'],
+    ['Bash', 'for p in $(pgrep node); do kill $p; done'],
+    ['Bash', 'taskkill /F /PID $(tasklist | grep node | cut -c27-35)'],
+    ['Bash', 'kill -9 $(pidof node)'],
+    ['PowerShell', 'Stop-Process -Id $(Get-Process node).Id'],
   ];
   for (const [tool, cmd] of denied) {
     it(`denies ${tool}: ${cmd}`, () => {
@@ -189,6 +197,9 @@ describe('guard-bash: a selection by name that feeds a kill', () => {
     ['Bash', 'node server.js & sleep 3; ps; kill -9 $!'],
     ['PowerShell', 'Start-Sleep 1; Get-Process node; Stop-Process -Id $PID'],
     ['Bash', 'git commit -m "(Get-Process node).Kill() is refused now"'],
+    // PR #290 review round 2, item 2: a substitution that lists nothing, or a kill of the shell's own job, still passes.
+    ['Bash', 'kill $(cat vite.pid)'],
+    ['Bash', 'echo $(pgrep node); kill $!'],
   ];
   for (const [tool, cmd] of allowed) {
     it(`allows ${tool}: ${cmd}`, () => {
