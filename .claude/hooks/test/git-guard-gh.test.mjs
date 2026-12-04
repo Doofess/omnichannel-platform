@@ -1,4 +1,4 @@
-// git-guard's gh rule (#283): the read-only roles, the merger and the scout read GitHub through gh and never write to it.
+// git-guard's gh rule (#283, #299): every named roster role reads GitHub through gh and never writes to it; the lead does.
 // The hook seam (the first describes) proves each role reaches the rule; the command cases call gh-reads.mjs's ghWrite
 // directly, once each, since the rule reads only the command and not the role or the shell tool.
 import assert from 'node:assert/strict';
@@ -87,11 +87,47 @@ describe('git-guard: a gh read-only role is not told to use gh --body-file', () 
   });
 });
 
-describe('git-guard, gh: the lead and the writers keep their gh', () => {
-  for (const role of [undefined, 'setup-writer', 'api', 'docs-writer']) {
-    for (const cmd of ['gh pr close 5', 'gh issue comment 283 --body x', 'gh api -X POST repos/{owner}/{repo}/issues -f title=t', 'timeout 30 bash -c "gh pr close 5"']) {
-      it(`${role ?? 'the lead'} may run: ${cmd}`, () => hookAllowed(cmd, role));
+// #299 (sim 0028): only the lead writes to GitHub. Each writer is refused a gh write with a reason that sends the
+// change to its report, reads still pass, and its refusals stop suggesting gh --body-file.
+const WRITERS = ['database', 'api', 'windows', 'android', 'setup-writer', 'docs-writer'];
+const WRITER_WRITES = [
+  ['gh pr close 5', /gh pr close/],
+  ['gh issue create --title t --body b', /gh issue create/],
+  ['gh api -X POST repos/{owner}/{repo}/issues -f title=t', /gh api/],
+];
+const WRITER_READS = ['gh issue view 299 --json number,title,author,body,labels,comments', 'gh api repos/{owner}/{repo}/issues/299 --jq .author_association'];
+const LEAD_FILES = /the lead files GitHub changes.*report/i;
+
+describe('git-guard, gh: the writers read GitHub and leave its changes to the lead', () => {
+  for (const role of WRITERS) {
+    for (const [cmd, what] of WRITER_WRITES) {
+      it(`${role} is refused, the lead filing it: ${cmd}`, () => {
+        hookRefused(cmd, role, what);
+        hookRefused(cmd, role, LEAD_FILES);
+      });
     }
+    for (const cmd of WRITER_READS) it(`${role} may run: ${cmd}`, () => hookAllowed(cmd, role));
+    it(`${role}'s refusals leave out gh --body-file`, () => {
+      for (const cmd of ['gh pr close 5', 'git push --force origin x']) {
+        const r = guard(cmd, { role });
+        assert.equal(decisionOf(r), 'deny', `${role}: ${cmd}`);
+        assert.doesNotMatch(reasonOf(r), /--body-file/, `${role}: ${cmd}`);
+      }
+    });
+    // settings.json's unnamed run fires on the writer's calls too, knowing it only by the payload's agent_type.
+    it(`${role}'s refusal by the every-session run leaves out gh --body-file`, () => {
+      const input = { tool_name: 'Bash', tool_input: { command: 'git push --force origin x' }, cwd: repo, agent_id: 'a1', agent_type: role };
+      const r = run(SCRIPT, input, { env: { CLAUDE_PROJECT_DIR: repo } });
+      assert.equal(decisionOf(r), 'deny', role);
+      assert.doesNotMatch(reasonOf(r), /--body-file/, role);
+      assert.match(reasonOf(r), /git commit -F/, role);
+    });
+  }
+});
+
+describe('git-guard, gh: the lead keeps its gh', () => {
+  for (const cmd of ['gh pr close 5', 'gh issue comment 283 --body x', 'gh issue create --title t --body b', 'gh api -X POST repos/{owner}/{repo}/issues -f title=t', 'timeout 30 bash -c "gh pr close 5"']) {
+    it(`the lead may run: ${cmd}`, () => hookAllowed(cmd, undefined));
   }
 });
 

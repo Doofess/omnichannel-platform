@@ -3,7 +3,7 @@
 // work in the lead's checkout or the main checkout. Each roster agent's file runs it again with its own name, and that
 // agent's role allows only the git verbs on its list (ROLE_OF, below); a writer's commit records only files in its area
 // (agent-areas.mjs), whatever tool wrote them. With a name, it also keeps that agent's recursive deletes inside its own
-// places (recursive-delete.mjs, DELETE_PLACES). The agents in GH_READ_ONLY also run only gh reads (gh-reads.mjs).
+// places (recursive-delete.mjs, DELETE_PLACES), and runs only gh reads (gh-reads.mjs): only the lead writes to GitHub.
 //
 // It reads git run directly, by a path, after a `cd`, `pushd`/`popd` or `-C` (a `cd` inside `( ... )` lasts until its
 // `)`; a `cd` to `~`, `-` or a variable leaves the folder unknown, and a git write there is refused), and git
@@ -290,9 +290,11 @@ const ROLE_OF = {
   'live-checker': 'reader',
 };
 
-// Guard reason (#279): these roles only read GitHub, so an injected page or a refused push can't turn into a GitHub write.
-const GH_READ_ONLY = new Set(['omni-reviewer', 'test-runner', 'live-checker', 'merger', 'scout']);
-const GH_WHY = 'this role reads GitHub and writes nothing to it';
+// Guard reason (#279, #299, sim 0028): only the lead writes to GitHub, so every named roster agent runs gh reads only and
+// an injected page, a refused push or probe text on a shell line (a builder's real `gh pr close 5`) can't become a write.
+// It keys on the name, not ROLE_OF, so an agent file naming itself with no role there is held to reads too (fail closed).
+const ghReadOnly = (name) => Boolean(name);
+const GH_WHY = 'only the lead writes to GitHub: the lead files GitHub changes, so put the change you need in your report';
 
 // The one-line reason beside each role's refusals.
 const WHY = {
@@ -970,7 +972,7 @@ if (import.meta.main !== false) runPre(
     const command = input.tool_input?.command;
     if (typeof command !== 'string') return undefined;
     const name = process.argv[2];
-    if (GH_READ_ONLY.has(name)) {
+    if (ghReadOnly(name)) {
       const write = ghWrite(command, input.cwd);
       if (write) return refusal(name, write, GH_WHY);
     }
@@ -994,19 +996,24 @@ if (import.meta.main !== false) runPre(
     for (const call of gitCalls(command, input.cwd)) {
       if (name && !role) return refusal(name, `this agent has no git role in git-guard.mjs (ROLE_OF), so git is refused rather than run unchecked`);
       const problem = role ? roleProblem(role, call, ctx) : everySession(call, ctx);
-      if (problem) return refusal(name ?? 'every session', problem, role && WHY[role]);
+      // The unnamed run's refusal offers only the routes the roster agent in the payload may take (#299).
+      if (problem) return refusal(name, problem, role && WHY[role], name ?? (payloadRole ? input.agent_type : undefined));
     }
     return undefined;
   },
-  // Guard reason: a crash must not let an unchecked command through: a GH_READ_ONLY role's every command (the gh check),
+  // Guard reason: a crash must not let an unchecked command through: a named agent's every command (the gh check),
   // a writer's every command (its scripts are read above), a named agent's delete, and every other command naming git.
   { failClosed: true },
 );
 
-function refusal(who, problem, why) {
+/**
+ * The refusal text for the agent `name`, or for every session (the lead's run) when there is none; `agent` is the
+ * roster agent the routes are offered to (the payload's, on the every-session run), none for the lead.
+ */
+function refusal(name, problem, why, agent = name) {
   // A refusal suggests only routes the same agent may take (#279 fix pass, item 3): a read-only role commits nothing,
-  // and a gh read-only role's `gh ... --body-file` is itself refused.
-  const routes = [ROLE_OF[who] === 'reader' ? null : '`git commit -F <file>`', GH_READ_ONLY.has(who) ? null : '`gh ... --body-file`'].filter(Boolean);
+  // and a roster agent's `gh ... --body-file` is itself refused (only the lead writes to GitHub).
+  const routes = [ROLE_OF[agent] === 'reader' ? null : '`git commit -F <file>`', ghReadOnly(agent) ? null : '`gh ... --body-file`'].filter(Boolean);
   const asText = routes.length ? `If that was text and not a command, write it with the file tool (${routes.join(', ')}). ` : '';
-  return `Refused by git-guard (${who}): ${problem}.${why ? ` Why: ${why}.` : ''} ${asText}If you need the command itself, report it; do not route around the guard.`;
+  return `Refused by git-guard (${name ?? 'every session'}): ${problem}.${why ? ` Why: ${why}.` : ''} ${asText}If you need the command itself, report it; do not route around the guard.`;
 }
