@@ -224,12 +224,28 @@ const docMarkAt = (s, i) => {
   const m = DOC_AT.exec(s);
   return m ? { body: Buffer.from(m[1], 'base64').toString('utf8'), end: DOC_AT.lastIndex } : null;
 };
+// A heredoc: its opener (`<<EOF`, `<<-'EOF'`), the rest of the opener's line, and its body up to the terminator line.
+const HEREDOC = /(<<-?\s*(['"]?)([A-Za-z_]\w*)\2)([^\n]*)\n([\s\S]*?)\n[ \t]*\3(?=\n|$)/g;
+
+/**
+ * `command` with each heredoc's opener and body replaced by `replace({ opener, quoted, body })`, the rest of the
+ * opener's line kept after it. The one heredoc reader for every guard (lib, guard-bash, gh-reads).
+ * Guard reason (#302): Bash runs the rest of the opener's line (`cat <<'EOF' && pkill node`, `git commit -F - <<'EOF'
+ * && git push --force`), so it stays command text for the guards to judge; dropping it hid the chained command. Openers
+ * on that rest (`cat <<A <<B`) take the next bodies in turn, so each pass reads the openers the last one left.
+ */
+export function replaceHeredocs(command, replace) {
+  let s = String(command ?? '');
+  for (;;) {
+    const next = s.replace(HEREDOC, (_m, opener, q, _tag, rest, body) => replace({ opener, quoted: Boolean(q), body }) + rest);
+    if (next === s) return s;
+    s = next;
+  }
+}
+
 /** `command` with each heredoc (to the end of its terminator) replaced by `<<` and its body, marked. */
 function stripHeredocs(command) {
-  return command.replace(
-    /<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2(?=\n|$)/g,
-    (_m, _q, _tag, body) => `<<${DOC_MARK}${Buffer.from(body, 'utf8').toString('base64')}${DOC_MARK}`,
-  );
+  return replaceHeredocs(command, ({ body }) => `<<${DOC_MARK}${Buffer.from(body, 'utf8').toString('base64')}${DOC_MARK}`);
 }
 
 /**
