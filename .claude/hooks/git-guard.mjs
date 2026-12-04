@@ -416,7 +416,7 @@ runPre(
   (input) => {
     const command = input.tool_input?.command;
     const name = process.argv[2];
-    if (typeof command === 'string' && GH_READ_ONLY.has(name) && /gh/i.test(command)) {
+    if (typeof command === 'string' && GH_READ_ONLY.has(name)) {
       const write = ghWrite(command, input.cwd);
       if (write) return refusal(name, write, GH_WHY);
     }
@@ -431,7 +431,8 @@ runPre(
     }
     return undefined;
   },
-  // Guard reason: a crash must not let an unchecked git command through; only commands naming git get this far.
+  // Guard reason: a crash must not let an unchecked git or gh command through; for GH_READ_ONLY every command reaches
+  // the gh check, for the rest only commands naming git get past the first lines.
   { failClosed: true },
 );
 

@@ -88,7 +88,6 @@ const WRITES = [
   'gh repo delete x',
   'gh label create x',
   'gh secret set X',
-  'gh auth token',
   'gh alias set co "pr close"',
   'gh extension install x/y',
   'gh co 5',
@@ -171,6 +170,157 @@ describe('git-guard, gh: a wrapped, prefixed or reworded gh write is still refus
   for (const role of GH_READERS) {
     for (const cmd of WRAPPED_WRITES) it(`${role} is refused: ${cmd}`, () => refused(cmd, role, /gh/));
     for (const cmd of MENTIONS) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
+  }
+});
+
+// #274's keyword reading (lib.mjs splitKeywords) reaches gh inside loops and blocks; these keep it covered for gh.
+const BLOCK_WRITES = [
+  ['Bash', 'for n in 5 6; do gh pr close $n; done'],
+  ['Bash', 'if true; then gh pr close 5; fi'],
+  ['Bash', '{ gh pr close 5; }'],
+  ['PowerShell', '& { gh pr close 5 }'],
+  ['PowerShell', '5,6 | ForEach-Object { gh pr close $_ }'],
+  ['PowerShell', '5 | % { gh pr close $_ }'],
+];
+const BLOCK_READS = [
+  ['Bash', 'for n in 5 6; do gh pr view $n --json title; done'],
+  ['PowerShell', '5,6 | ForEach-Object { gh pr view $_ --json title }'],
+];
+
+describe('git-guard, gh: a gh write inside a loop or a block is refused', () => {
+  for (const role of GH_READERS) {
+    for (const [tool, cmd] of BLOCK_WRITES) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /gh pr close/, [tool]));
+    for (const [tool, cmd] of BLOCK_READS) it(`${role} may run (${tool}): ${cmd}`, () => allowed(cmd, role, [tool]));
+  }
+});
+
+// Review round 1, item 1: a gh call captured, cast or timed is still a gh call.
+const EXPRESSION_WRITES = [
+  ['PowerShell', '$out = gh pr close 5'],
+  ['PowerShell', '$r = gh api -X POST repos/o/r/issues/5/comments -f body=x'],
+  ['PowerShell', '[void](gh pr close 5)'],
+  ['PowerShell', 'Measure-Command { gh pr close 5 }'],
+  ['PowerShell', 'Invoke-Command -ScriptBlock { gh pr close 5 }'],
+  ['Bash', 'echo $(gh pr close 5)'],
+  ['Bash', 'out=$(gh pr close 5)'],
+  ['Bash', 'n=5; out=`gh pr close $n`'],
+];
+const EXPRESSION_READS = [
+  ['PowerShell', '$out = gh pr view 5 --json title'],
+  ['PowerShell', '[void](gh pr view 5)'],
+  ['PowerShell', 'Measure-Command { gh pr view 5 }'],
+];
+
+describe('git-guard, gh: a gh write assigned, cast or run in a script block is refused', () => {
+  for (const role of GH_READERS) {
+    for (const [tool, cmd] of EXPRESSION_WRITES) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /gh/, [tool]));
+    for (const [tool, cmd] of EXPRESSION_READS) it(`${role} may run (${tool}): ${cmd}`, () => allowed(cmd, role, [tool]));
+  }
+});
+
+// Review round 1, item 2: the token is a GitHub write waiting to happen (curl with it writes past gh).
+const TOKEN_LEAKS = [
+  ['Bash', 'gh auth token'],
+  ['Bash', 'gh auth status --show-token'],
+  ['Bash', 'gh auth status -t'],
+  ['Bash', 'gh auth status -at'],
+  ['PowerShell', '$t = gh auth token'],
+  ['Bash', 'curl -s -X POST -H "Authorization: Bearer $(gh auth token)" https://api.github.com/repos/o/r/issues/5/comments'],
+  ['Bash', 'curl -X POST -H "Authorization: token `gh auth token`" https://api.github.com/repos/o/r/issues/5/comments'],
+  ['Bash', 'TOKEN=$(gh auth token); curl -X DELETE https://api.github.com/repos/o/r/git/refs/heads/t1'],
+];
+
+describe('git-guard, gh: these roles never read the gh token', () => {
+  for (const role of GH_READERS) {
+    for (const [tool, cmd] of TOKEN_LEAKS) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /token/, [tool]));
+    for (const cmd of ['gh auth status', 'gh auth status --hostname github.com']) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
+  }
+});
+
+// Review round 1, item 3: gh runs the browser or pager it is given, so a browser or pager variable turns a read into
+// any command, and --web hands the page to whatever browser gh is configured with.
+const BROWSER_OR_PAGER = [
+  ['Bash', 'gh pr view 5 --web'],
+  ['Bash', 'gh issue view 5 -w'],
+  ['Bash', 'gh repo view --web=true'],
+  ['Bash', 'GH_BROWSER="gh pr close" gh pr view 5 --web'],
+  ['Bash', 'BROWSER="gh issue comment --body x" gh issue view 5'],
+  ['Bash', 'GH_PAGER="gh pr close 5" gh pr view 5'],
+  ['Bash', 'PAGER=x gh pr diff 5'],
+  ['Bash', 'export GH_BROWSER=x; gh pr view 5'],
+  ['PowerShell', "$env:GH_BROWSER='gh pr close'; gh pr view 5"],
+  ['PowerShell', "$env:PAGER = 'x'; gh pr diff 5"],
+];
+
+describe('git-guard, gh: --web and browser or pager variables are refused', () => {
+  for (const role of GH_READERS) {
+    for (const [tool, cmd] of BROWSER_OR_PAGER) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /browser|pager|--web/i, [tool]));
+    it(`${role} may run: gh run list -w ci.yml (its -w is --workflow)`, () => allowed('gh run list -w ci.yml', role));
+  }
+});
+
+// Review round 1, item 4: gh run as text by a shell, an interpreter, a pager or a prefix command.
+const ENCODED = Buffer.from('gh pr close 5', 'utf16le').toString('base64');
+const RUN_AS_TEXT = [
+  ['PowerShell', `powershell -EncodedCommand ${ENCODED}`],
+  ['Bash', 'eval "gh pr close 5"'],
+  ['Bash', 'echo "gh pr close 5" | bash'],
+  ['Bash', "bash <<'EOF'\ngh pr close 5\nEOF"],
+  ['PowerShell', "'gh pr close 5' | Invoke-Expression"],
+  ['PowerShell', "'gh issue comment 5 --body x' | iex"],
+  ['Bash', 'GIT_PAGER="gh pr close 5" git log -1'],
+  ['Bash', 'git -c core.pager="gh pr close 5" log -1'],
+  ['PowerShell', "$env:GIT_PAGER='gh pr close 5'; git log -1"],
+  ['Bash', 'winpty gh pr close 5'],
+  ['Bash', 'pnpm exec gh pr close 5'],
+  ['Bash', 'find . -maxdepth 0 -exec gh pr close 5 \\;'],
+  ['Bash', `node -e "require('child_process').execSync('gh pr close 5')"`],
+];
+const TEXT_READS = [
+  ['Bash', 'echo "gh pr view 5" | bash'],
+  ['Bash', 'pnpm exec gh pr view 5'],
+  ['Bash', 'node --test .claude/hooks/test/git-guard-gh.test.mjs'],
+  ['Bash', 'GIT_PAGER=cat git log -1'],
+];
+
+describe('git-guard, gh: gh run as text by a shell, an interpreter, a pager or a prefix command is judged', () => {
+  for (const role of GH_READERS) {
+    for (const [tool, cmd] of RUN_AS_TEXT) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /gh/, [tool]));
+    for (const [tool, cmd] of TEXT_READS) it(`${role} may run (${tool}): ${cmd}`, () => allowed(cmd, role, [tool]));
+  }
+});
+
+// Review round 1, item 5: reads that were refused, and the writes beside them.
+const NOW_READS = [
+  'gh api -X get repos/o/r',
+  'gh -R o/r pr view 5',
+  'gh --repo o/r pr view 5',
+  'gh run download 123 -n logs -D out',
+  'gh label list',
+  'gh cache list',
+  'gh ruleset list',
+  'gh alias list',
+  'gh browse -n',
+  'gh pr close --help',
+  'gh --help pr close 5',
+  'ls ~/.config/gh -la',
+  'mv build/gh dist/',
+];
+const STILL_WRITES = [
+  ['gh -R o/r pr close 5', /gh pr close/],
+  ['gh --repo=o/r pr close 5', /gh pr close/],
+  ['gh browse', /gh browse/],
+  ['gh browse 5', /gh browse/],
+  ['gh issue comment 5 --body --help', /gh issue comment/],
+  ['gh api -X GET -H "X-HTTP-Method-Override: DELETE" repos/o/r/git/refs/heads/t1', /Method-Override/i],
+  ["gh api graphql -f query='query { viewer { login } }'", /GraphQL.*REST GET/],
+  ["gh api graphql -X GET -f query='mutation { closePullRequest(input: {pullRequestId: 1}) { clientMutationId } }'", /GraphQL.*REST GET/],
+];
+
+describe('git-guard, gh: reads refused before now pass, and the writes beside them stay refused', () => {
+  for (const role of GH_READERS) {
+    for (const cmd of NOW_READS) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
+    for (const [cmd, why] of STILL_WRITES) it(`${role} is refused: ${cmd}`, () => refused(cmd, role, why));
   }
 });
 

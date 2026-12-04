@@ -19,7 +19,7 @@ mcpServers:
         CHROME_DEVTOOLS_MCP_NO_CONFIG_DISCOVERY: "1"
 hooks:
   PreToolUse:
-    # Why: the live checker stays read-only; every git verb that changes state is refused, failing closed (git-guard.mjs).
+    # Why: the live checker stays read-only; every git verb that changes state is refused, and gh runs reads only, failing closed (git-guard.mjs).
     - matcher: "Bash|PowerShell|Monitor"
       hooks:
         - type: command

@@ -8,7 +8,7 @@ maxTurns: 120
 tools: Read, Grep, Glob, Bash, LSP
 hooks:
   PreToolUse:
-    # Why: a reviewer stays read-only; every git verb that changes state is refused, failing closed (git-guard.mjs).
+    # Why: a reviewer stays read-only; every git verb that changes state is refused, and gh runs reads only, failing closed (git-guard.mjs).
     - matcher: "Bash|PowerShell|Monitor"
       hooks:
         - type: command
