@@ -96,14 +96,23 @@ function killsUnnamedPid(cmd) {
   // Guard reason (PR #290 review, item 4): the shell's own job or itself is named as surely as a literal pid, so
   // `kill $!` beside a `ps` passes; any other variable may hold pids a by-name listing chose.
   const named = cmd.args.some((a) => /^\d+(?:,\d+)*$/.test(a) || ownPid(cmd, a));
-  return !named || cmd.args.some((a) => /[$%]/.test(a) && !ownPid(cmd, a));
+  // Guard reason (PR #290 review round 2, item 2): a backtick word is a command's output, as `$(...)` is, so `kill 1234
+  // `pgrep node`` kills unnamed pids too.
+  return !named || cmd.args.some((a) => /[$%`]/.test(a) && !ownPid(cmd, a));
 }
+
+// Guard reason (PR #290 review round 2, item 2): `kill $(pgrep node)` and `kill `pgrep node`` hand the kill what a
+// by-name listing selects, as a pipe does, so a word opening `$(` or a backtick also opens a command for the listing check.
+const SUBSTITUTION = /^(?:\$\(|`)/;
 
 // Guard reason: `Get-Process node | ForEach-Object { Stop-Process -Id $_.Id }` follows the by-pid hint and still stops
 // every node.exe, so a by-name listing and a kill of a non-literal pid in one command are a kill by name.
 function selectionKill(segments) {
-  const cmds = segments.filter((s) => !s.group).flatMap((s) => commandsIn(s.words));
-  return cmds.some(selectsByName) && cmds.some(killsUnnamedPid);
+  const plain = segments.filter((s) => !s.group);
+  const cmds = plain.flatMap((s) => commandsIn(s.words));
+  // The kill keeps the substitution word among its arguments (`kill 1234 $(pgrep node)`), so only listings are read here.
+  const opened = plain.flatMap((s) => commandsIn(s.words.map((w) => w.replace(SUBSTITUTION, '('))));
+  return opened.some(selectsByName) && cmds.some(killsUnnamedPid);
 }
 
 // Guard reason (#286): a search tool's pattern is text to find, so `rg -n "\.env" scripts` reads no secret; only the
