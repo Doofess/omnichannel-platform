@@ -385,7 +385,7 @@ function inlineDelete(found, cmd) {
 
 const RUNNER_SUBCOMMANDS = new Set(['exec', 'dlx', 'x']); // pnpm, npm and yarn's verbs that run a package's program
 /**
- * The program a package runner runs (`npx -y rimraf@5 x`, `pnpm exec rimraf x`, `npx pnpm@12 dlx rimraf x`: rimraf),
+ * The program a package runner runs (`npx -y rimraf@5 x`, `pnpm exec rimraf x`, `npx pnpm@<v> dlx rimraf x`: rimraf),
  * else its verb or null. Guard reason (#282 review 3): `pnpm why rimraf` and `npm view rimraf` only name the package.
  */
 function runnerProgram(cmd) {
