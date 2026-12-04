@@ -14,8 +14,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { inArea, ownerOf } from './agent-areas.mjs';
 import { CD_COMMANDS, POPS, analyze, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
+import { COMMITTING, isGitWord, scriptCommits } from './script-git.mjs';
 
-const isGitWord = (w) => /^(?:.*[\\/])?git(?:\.exe)?$/i.test(w);
 // Guard reason (owner, 2026-12-01): the unwrapping of bash -c, pwsh -c, cmd /c, eval and xargs stays, because wrapping
 // a refused command is the obvious next try after a refusal, and that retry is inside the promise.
 // A word holding a git call of its own: a script handed to bash -c, pwsh -c, cmd /c or eval.
@@ -65,7 +65,7 @@ function gitCalls(command, cwd, depth = 0, preceded = false) {
 
 // Commands that only read their input and print it, so a pipe from a commit into them writes no file.
 const FILTERS = new Set(['head', 'tail', 'grep', 'findstr', 'select-string', 'select-object', 'out-null', 'out-host', 'more', 'sort', 'wc', 'measure-object', 'cat']);
-const commandName = (w) => (w ?? '').replaceAll('\\', '/').split('/').pop().toLowerCase().replace(/\.exe$/, '');
+const commandName = (w) => (w ?? '').replaceAll('\\', '/').split('/').pop().toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '');
 
 /**
  * Whether a step of `command` can write a file while a commit in it runs: a background step (`&`), a pipe into
@@ -534,23 +534,21 @@ function areaProblem(call, ctx) {
   );
 }
 
-// The verbs that make commits, which a writer runs only as a plain call of its own.
-const COMMITTING = new Set(['commit', 'merge', 'cherry-pick', 'revert', 'rebase']);
+// COMMITTING (script-git.mjs): the verbs that make commits, which a writer runs only as a plain call of its own.
 const PLAIN_CALL = 'run it as its own plain call (`git commit ...` in a Bash or PowerShell call of its own), so the files it records are checked';
 
-// A script's text holding a commit, merge, cherry-pick, revert or rebase: a git command line (`git -C x commit`), or
-// git's name and the verb as quoted words of one call (`execFileSync('git', ['commit', ...])`, `['git', 'merge']`).
-const RUNS_COMMITTING = [
-  /\bgit(?:\.exe)?['"]?\s+(?:-{1,2}[\w.-]+(?:[= ]\S+)?\s+)*(?:commit|merge|cherry-pick|revert|rebase)\b/i,
-  /['"`]git(?:\.exe)?['"`]\s*,[^;\n]{0,200}?['"`](?:commit|merge|cherry-pick|revert|rebase)['"`]/i,
-];
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
 const NODES = new Set(['node', 'tsx', 'ts-node']);
 const PYTHONS = new Set(['python', 'python3', 'py']);
-const SCRIPT_FILE = /\.(?:sh|bash|ps1|m?js|cjs|ts|py)$/i;
-// The options of node and python that take the next word as their value.
+const SCRIPT_FILE = /\.(?:sh|bash|ps1|m?js|cjs|ts|mts|cts|py|pl)$/i;
+// The file names `node --test` runs by default: *.test.*, *-test.*, *_test.*, test-*, test.* and files in a test folder.
+const TEST_FILE = /(?:^|[\\/])(?:test[\\/].+|[^\\/]*[.\-_]test\.[^\\/]+|test[.-][^\\/]+)$/i;
+/** The language a script file is read in, by its extension: 'sh' (shell and PowerShell), 'py', 'perl' or 'js'. */
+const langOf = (file) => (/\.(?:sh|bash|ps1)$/i.test(file) ? 'sh' : /\.py$/i.test(file) ? 'py' : /\.pl$/i.test(file) ? 'perl' : 'js');
+// The options of node, python and perl that take the next word as their value.
 const NODE_VALUED = /^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions|--env-file|--input-type)$/;
 const PYTHON_VALUED = /^-[WX]$/;
+const PERL_VALUED = /^-[IMm]$/;
 
 /** The first word of `args` that is not an option or an option's value, else undefined. */
 const firstOperand = (args, valued) => {
@@ -561,44 +559,141 @@ const firstOperand = (args, valued) => {
   return undefined;
 };
 
+/** A shell's script operand: the first word that is not a `-x`/`+x` option or the value of -o, +o, -O, +O or --rcfile. */
+const shellOperand = (args) => {
+  for (let k = 0; k < args.length; k += 1) {
+    if (/^(?:[-+][oO]|--rcfile|--init-file)$/.test(args[k])) k += 1;
+    else if (!/^[-+]./.test(args[k])) return args[k];
+  }
+  return undefined;
+};
+
 /**
- * What one segment hands an interpreter: { code } for inline code, { file } for a script file, { stdin: true } when
- * it reads its script from a pipe or `<`, else null. Wrapper shells' inline scripts (`bash -c`, `pwsh -Command`) are
- * read as commands of their own (shellScripts), so they are not listed here.
+ * The file an interpreter runs for a folder operand (`node .`): node's package.json `main` (or the folder's index.js),
+ * python's `__main__.py`. Null when none is there: the interpreter then fails and runs nothing.
+ */
+function entryOf(folder, lang) {
+  let names = ['__main__.py'];
+  if (lang === 'js') {
+    let main = null;
+    try {
+      main = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).main ?? null;
+    } catch {
+      /* no package.json, or no main in it: node looks for index.js */
+    }
+    names = typeof main === 'string' ? [main, `${main}.js`, `${main}.mjs`, `${main}.cjs`, path.join(main, 'index.js')] : ['index.js'];
+  }
+  return names.map((n) => path.resolve(folder, n)).find((f) => fs.statSync(f, { throwIfNoEntry: false })?.isFile()) ?? null;
+}
+
+// The options of env, npx and pnpm/npm that take the next word as their value.
+const ENV_VALUED = /^(?:-u|--unset|-C|--chdir|-S|--split-string)$/;
+const NPX_VALUED = /^(?:-p|--package|-c|--call)$/;
+const PNPM_VALUED = /^(?:-C|--dir|-F|--filter|-w|--workspace|--prefix)$/;
+/** `args` from the first word that is not an option, an option's value or (with `assignments`) a NAME=value word. */
+function afterOptions(args, valued, assignments = false) {
+  for (let k = 0; k < args.length; k += 1) {
+    if (args[k] === '--') return args.slice(k + 1);
+    if (valued.test(args[k])) k += 1;
+    else if (!args[k].startsWith('-') && !(assignments && /^[A-Za-z_]\w*=/.test(args[k]))) return args.slice(k);
+  }
+  return [];
+}
+
+/**
+ * The command a launcher runs: `env [NAME=value] <cmd>`, `npx <bin>`, `pnpm exec|dlx <bin>`, `npm exec <bin>`, nested
+ * (`npx -y pnpm@12.4.1 exec tsx x.ts`), as its words; the segment's own words when it is no launcher, and null for a
+ * package script (`pnpm test:hooks`), which this check does not read.
+ */
+function launched(words) {
+  for (let n = 0; n < 4 && words.length; n += 1) {
+    const name = commandName(words[0]);
+    if (name === 'env') words = afterOptions(words.slice(1), ENV_VALUED, true);
+    else if (name === 'npx' || name === 'pnpx') words = afterOptions(words.slice(1), NPX_VALUED);
+    else if (name === 'pnpm' || name.startsWith('pnpm@') || name === 'npm') {
+      const rest = afterOptions(words.slice(1), PNPM_VALUED);
+      if (!['exec', 'dlx', 'x'].includes(rest[0])) return null;
+      words = afterOptions(rest.slice(1), PNPM_VALUED);
+    } else break;
+  }
+  return words;
+}
+
+/**
+ * Where a segment's interpreter reads its script when no file is named: a heredoc's body ({ code }), a file after `<`
+ * ({ file }), a pipe ({ piped: true }), else null (an interactive prompt, which runs nothing here).
+ */
+function stdinScript(seg, pipedIn) {
+  const doc = seg.redirects.findLast((r) => r.body !== undefined);
+  if (doc) return { code: doc.body };
+  const from = seg.redirects.findLast((r) => r.op === '<');
+  if (from) return { file: from.target };
+  return pipedIn ? { piped: true } : null;
+}
+
+/**
+ * What one segment hands an interpreter, with the language it is read in: { code } for inline code or a heredoc,
+ * { file } for a script file, { module } for `python -m`, { piped: true } for a script from a pipe, else null. Wrapper
+ * shells' inline scripts (`bash -c`, `pwsh -Command`) are read as commands of their own (shellScripts), so they are not
+ * listed here.
  */
 function scriptOf(seg, pipedIn) {
-  const { name, words } = seg;
+  const words = launched(seg.words);
+  if (!words?.length) return null;
+  const name = commandName(words[0]);
   const args = words.slice(1);
-  const fromStdin = pipedIn || seg.redirects.some((r) => r.op === '<');
-  if (SCRIPT_FILE.test(words[0] ?? '') && !NODES.has(name)) return { file: words[0] };
-  if (name === 'source' || name === '.') return args[0] ? { file: args[0] } : null;
+  /** The named file, else the script from stdin, in `lang`. */
+  const fileOrStdin = (f, lang) => {
+    const found = f && f !== '-' ? { file: f } : stdinScript(seg, pipedIn);
+    return found && { ...found, lang };
+  };
+  if (SCRIPT_FILE.test(words[0]) && !NODES.has(name)) return { file: words[0], lang: langOf(words[0]) };
+  if (name === 'source' || name === '.') return args[0] ? { file: args[0], lang: 'sh' } : null;
   if (SHELLS.has(name)) {
     if (args.some((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a))) return null;
-    const f = firstOperand(args);
-    return f && f !== '-' ? { file: f } : fromStdin ? { stdin: true } : null;
+    return fileOrStdin(shellOperand(args), 'sh');
   }
   if (name === 'pwsh' || name === 'powershell') {
     const k = args.findIndex((a) => /^[-/](?:f|fi|fil|file)$/i.test(a));
-    if (k >= 0) return { file: args[k + 1] ?? '' };
+    if (k >= 0) return { file: args[k + 1] ?? '', lang: 'sh' };
     const f = args.find((a) => !/^[-/]/.test(a));
-    return name === 'pwsh' && f && SCRIPT_FILE.test(f) ? { file: f } : null;
+    return name === 'pwsh' && f && SCRIPT_FILE.test(f) ? { file: f, lang: 'sh' } : null;
   }
   if (NODES.has(name)) {
     // Guard reason: `node --test` runs test files, which commit in temp repos of their own (the hook suite does).
     if (args.some((a) => a === '--test' || a.startsWith('--test='))) return null;
+    // Not read: `node --run` runs a package.json script, as `pnpm <script>` does (launched, above).
+    if (args.some((a) => a === '--run' || a.startsWith('--run='))) return null;
+    // Guard reason: a test file node runs directly is the same test as under --test (`--test x.mjs` already passes).
+    if (TEST_FILE.test(firstOperand(args, NODE_VALUED) ?? '')) return null;
     const k = args.findIndex((a) => /^(?:-e|--eval|-p|--print)(?:=|$)/.test(a));
-    if (k >= 0) return { code: args[k].includes('=') ? args[k].slice(args[k].indexOf('=') + 1) : (args[k + 1] ?? '') };
-    const f = firstOperand(args, NODE_VALUED);
-    return f && f !== '-' ? { file: f } : fromStdin && !args.length ? { stdin: true } : null;
+    if (k >= 0) return { code: args[k].includes('=') ? args[k].slice(args[k].indexOf('=') + 1) : (args[k + 1] ?? ''), lang: 'js' };
+    return fileOrStdin(firstOperand(args, NODE_VALUED), 'js');
   }
   if (PYTHONS.has(name)) {
     const k = args.indexOf('-c');
-    if (k >= 0) return { code: args[k + 1] ?? '' };
-    if (args.includes('-m')) return null; // a module from the installed packages, not a script of the writer's
-    const f = firstOperand(args, PYTHON_VALUED);
-    return f && f !== '-' ? { file: f } : fromStdin ? { stdin: true } : null;
+    if (k >= 0) return { code: args[k + 1] ?? '', lang: 'py' };
+    const m = args.indexOf('-m');
+    if (m >= 0) return { module: args[m + 1] ?? '', lang: 'py' };
+    return fileOrStdin(firstOperand(args, PYTHON_VALUED), 'py');
+  }
+  if (name === 'perl') {
+    const k = args.findIndex((a) => /^-[eE]$/.test(a));
+    if (k >= 0) return { code: args[k + 1] ?? '', lang: 'perl' };
+    return fileOrStdin(firstOperand(args, PERL_VALUED), 'perl');
   }
   return null;
+}
+
+/**
+ * The file `python -m <module>` runs from `dir`: `<module>.py` or `<module>/__main__.py` under it, else null.
+ * Guard reason: python looks in the folder it runs in first, so a module there is the writer's script and is read;
+ * one found nowhere there is an installed package (pytest, pip), which this check exempts.
+ */
+function moduleFile(module, dir) {
+  if (dir === null || !module) return null;
+  const base = path.resolve(dir, ...module.split('.'));
+  return [`${base}.py`, path.join(base, '__main__.py')].find((f) => fs.existsSync(f)) ?? null;
 }
 
 // Guard reason (owner, 2026-12-04): a commit inside a script file or inline code runs where the guard never sees it,
@@ -610,23 +705,114 @@ function scriptProblem(command, cwd) {
     for (let i = 0; i < segs.length; i += 1) {
       const found = scriptOf(segs[i], segs[i - 1]?.op === '|');
       if (!found) continue;
-      if (found.stdin) return 'a script read from a pipe or `<`, which the guard cannot read to tell whether it commits; run the script file by its path';
+      if (found.piped) return 'a script read from a pipe, which the guard cannot read to tell whether it commits; run the script file by its path';
+      const dir = segs[i].dir;
+      if (found.module !== undefined) {
+        const file = moduleFile(found.module, dir);
+        if (!file) continue;
+        found.file = file;
+      }
       let text = found.code;
       if (found.file !== undefined) {
         try {
           // An unknown folder (a `cd ~` before it) leaves a relative path unresolved, and readFileSync('') throws.
-          text = fs.readFileSync(segs[i].dir === null ? (path.isAbsolute(found.file) ? found.file : '') : path.resolve(segs[i].dir, found.file), 'utf8');
+          let at = dir === null ? (path.isAbsolute(found.file) ? found.file : '') : path.resolve(dir, found.file);
+          if (at && fs.statSync(at).isDirectory()) at = entryOf(at, found.lang);
+          if (at === null) continue; // a folder with nothing to run
+          text = fs.readFileSync(at, 'utf8');
         } catch {
           return `the script ${found.file}, which could not be read, so whether it commits can't be told`;
         }
       }
-      if (RUNS_COMMITTING.some((re) => re.test(text))) {
+      if (scriptCommits(text, found.lang, dir)) {
         return `${found.file ?? 'inline code'}, which runs a git commit, merge, cherry-pick, revert or rebase; ${PLAIN_CALL}`;
       }
     }
   }
   return null;
 }
+
+const words = (s) => new Set(s.split(' '));
+// Each committing verb's options a writer may give (git's names in full: git takes any unambiguous abbreviation).
+// `long`: options alone or with `=value`; `valued`: long options whose value may be the next word; `short`: on/off
+// letters; `shortValued`: letters whose value is the rest of the cluster or the next word; `attached`: letters whose
+// optional value is the rest of the cluster.
+const VERB_OPTIONS = {
+  merge: {
+    long: words('--continue --abort --quit --no-edit --edit --ff --no-ff --ff-only --squash --no-squash --commit --no-commit --stat --no-stat --summary --no-summary --log --no-log --signoff --no-signoff --quiet --verbose --progress --no-progress --verify --no-verify --gpg-sign --no-gpg-sign --rerere-autoupdate --no-rerere-autoupdate --overwrite-ignore --no-overwrite-ignore --allow-unrelated-histories --no-autostash'),
+    valued: words('--message --file --into-name --cleanup'),
+    short: 'nqve',
+    shortValued: 'mF',
+    attached: 'S',
+  },
+  rebase: {
+    long: words('--continue --abort --quit --skip --show-current-patch --keep-base --quiet --verbose --stat --no-stat --verify --no-verify --signoff --committer-date-is-author-date --ignore-date --reset-author-date --force-rebase --no-ff --fork-point --no-fork-point --apply --merge --keep-empty --no-keep-empty --reapply-cherry-picks --no-reapply-cherry-picks --allow-empty-message --root --gpg-sign --no-gpg-sign --no-autostash --no-update-refs --no-rebase-merges --rerere-autoupdate --no-rerere-autoupdate'),
+    valued: words('--onto --empty --whitespace'),
+    short: 'qvnfkm',
+    shortValued: '',
+    attached: 'CS',
+  },
+  // With -n the commit that follows is checked, so a pick's strategy options drop nothing unseen.
+  'cherry-pick': {
+    long: words('--continue --abort --quit --skip --no-commit --edit --no-edit --signoff --gpg-sign --no-gpg-sign --allow-empty --allow-empty-message --keep-redundant-commits --rerere-autoupdate --no-rerere-autoupdate'),
+    valued: words('--mainline --strategy --strategy-option --cleanup --empty'),
+    short: 'exns',
+    shortValued: 'mX',
+    attached: 'S',
+  },
+  revert: {
+    long: words('--continue --abort --quit --skip --no-commit --edit --no-edit --signoff --gpg-sign --no-gpg-sign --reference --rerere-autoupdate --no-rerere-autoupdate'),
+    valued: words('--mainline --strategy --strategy-option --cleanup'),
+    short: 'ens',
+    shortValued: 'mX',
+    attached: 'S',
+  },
+};
+
+/** The options of a merge, rebase, cherry-pick or revert: `given`, the names and `-<letter>`s on its list, and `off`, those not. */
+function verbOptions(sub, args) {
+  const spec = VERB_OPTIONS[sub];
+  const given = new Set();
+  const off = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (a === '--') break;
+    if (a.startsWith('--')) {
+      const name = a.split('=')[0];
+      if (spec.valued.has(name) && !a.includes('=')) i += 1;
+      if (spec.long.has(name) || spec.valued.has(name)) given.add(name);
+      else off.push(a);
+    } else if (a.startsWith('-') && a.length > 1) {
+      for (let k = 1; k < a.length; k += 1) {
+        const c = a[k];
+        if (spec.shortValued.includes(c) || spec.attached.includes(c)) {
+          given.add(`-${c}`);
+          if (spec.shortValued.includes(c) && k === a.length - 1) i += 1;
+          break; // the rest of the cluster is its value
+        }
+        if (spec.short.includes(c)) given.add(`-${c}`);
+        else {
+          off.push(a);
+          break;
+        }
+      }
+    }
+  }
+  return { given, off };
+}
+
+// Guard reason (#280 re-review, item 4): a hook or fsmonitor program of the caller's choosing runs inside the commit
+// and can stage any file after the guard's check, and GIT_CONFIG*, HOME and XDG_CONFIG_HOME swap in config that can
+// name one, so a writer's committing verb runs without them (as prefix variables or git's own -c and --config-env).
+const CONFIG_SWAPS = /^(?:GIT_CONFIG\w*|HOME|XDG_CONFIG_HOME)$/i;
+const RUNS_KEY = /^core\.(?:hookspath|fsmonitor)(?:=|$)/i;
+/** The settings among `settings` (a git call's prefix variables and own options) that run a program or swap config. */
+const configSwaps = (settings) =>
+  settings.flatMap((s, i) => {
+    if (CONFIG_SWAPS.test(s) || s === '--config-env') return [s];
+    if (s.startsWith('--config-env=')) return ['--config-env'];
+    return settings[i - 1] === '-c' && RUNS_KEY.test(s) ? [`-c ${s.split('=')[0]}`] : [];
+  });
 
 const PICKS = new Set(['cherry-pick', 'revert']);
 // The forms that steer a stopped sequence; --continue is checked as a commit (records, below).
@@ -640,6 +826,10 @@ function writerProblem(call, ctx) {
   // Guard reason (owner, 2026-12-04): a commit run by another shell or xargs is judged from text the guard reads only
   // in part, so a writer commits, merges, picks, reverts and rebases as its own plain call.
   if (call.wrapped && COMMITTING.has(call.sub)) return `git ${call.sub} run by another shell or xargs; ${PLAIN_CALL}`;
+  const swapped = COMMITTING.has(call.sub) ? configSwaps(call.settings) : [];
+  if (swapped.length) {
+    return `git ${call.sub} with ${swapped.join(', ')}, which can run a program of your choosing or other git config while it commits, unseen by this guard; run it without them`;
+  }
   if (call.sub === 'fetch') return fetchProblem(call.args);
   if (!WRITER_VERBS.has(call.sub)) return `git ${call.sub} is not on a writer's list`;
   if (call.sub === 'branch' && writesBranch(call.args)) return 'git branch with a delete, move, copy, force or upstream flag (the lead removes branches)';
@@ -650,7 +840,9 @@ function writerProblem(call, ctx) {
   }
   // Guard reason (#280 review, finding 2): a clean cherry-pick or revert commits another commit's files with no check,
   // so it runs with -n and the commit that follows is checked like any other.
-  if (PICKS.has(call.sub) && !call.args.some((a) => SEQUENCER.has(a)) && !hasFlag(call.args, 'n', '--no-commit')) {
+  // -n counts only among the verb's on/off letters (`-xn`), not inside a value (`-Xpatience`).
+  const picked = PICKS.has(call.sub) ? verbOptions(call.sub, call.args).given : null;
+  if (picked && !call.args.some((a) => SEQUENCER.has(a)) && !picked.has('-n') && !picked.has('--no-commit')) {
     return `git ${call.sub} without -n (--no-commit); run \`git ${call.sub} -n ...\`, then commit, so the files it brings are checked`;
   }
   // Guard reason (#280 review, finding 4): --exec runs a command, and a todo list (-i, which a sequence editor fills)
@@ -658,6 +850,10 @@ function writerProblem(call, ctx) {
   if (call.sub === 'rebase' && (hasFlag(call.args, 'x', '--exec') || hasFlag(call.args, 'i', '--interactive'))) {
     return 'git rebase with --exec (-x) or --interactive (-i), whose commands and picks commit unchecked; rebase without them';
   }
+  // Guard reason (#280 re-review, item 3): git takes any unambiguous abbreviation (`--exe`, `--strategy-opt`), so an
+  // option off the verb's list may be one refused above, or one that commits or drops work unseen.
+  const off = VERB_OPTIONS[call.sub] ? verbOptions(call.sub, call.args).off : [];
+  if (off.length) return `git ${call.sub} with ${off.join(', ')}, off its list of options; spell a listed option out in full, or leave it off`;
   const moves = call.sub === 'switch' || (call.sub === 'checkout' && !checkoutRestores(call.args, call.dir));
   const moveProblem = moves ? switchProblem(call, ctx) : null;
   if (moveProblem) return moveProblem;
@@ -728,7 +924,8 @@ runPre(
     }
     return undefined;
   },
-  // Guard reason: a crash must not let an unchecked git command through; only commands naming git get this far.
+  // Guard reason: a crash must not let an unchecked command through: a writer's every command (its scripts are read
+  // above), and every other role's commands that name git.
   { failClosed: true },
 );
 

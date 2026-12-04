@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { cleanup, decisionOf, git, hook, makeRepo, reasonOf, run, tmpDir, write } from './_helpers.mjs';
+import { HOOKS, cleanup, decisionOf, git, hook, makeRepo, reasonOf, run, tmpDir, write } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -157,12 +157,62 @@ describe('git-guard, writers: a commit records only files in the writer\'s area'
     }
   });
 
+  it('refuses git settings that run a program or swap the config on a committing verb (#280 re-review, item 4)', () => {
+    const { lead, wt } = checkouts();
+    for (const cmd of [
+      'git -c core.hooksPath=../hooks commit -qm x',
+      'git -c CORE.HOOKSPATH=../hooks merge integ',
+      'git -c core.fsmonitor=../fsm.sh commit -qm x',
+      'HP=../hooks git --config-env=core.hooksPath=HP commit -qm x',
+      'git --config-env=core.editor=ED rebase integ',
+      'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=../hooks git commit -qm x',
+      "GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='../hooks'\" git commit -m x",
+      'GIT_CONFIG_GLOBAL=../g.cfg git cherry-pick -n integ',
+      'GIT_CONFIG=../g.cfg git revert -n HEAD',
+      'HOME=../home git commit -m x',
+      'XDG_CONFIG_HOME=../cfg git rebase integ',
+    ]) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /hooksPath|fsmonitor|config-env|GIT_CONFIG|HOME/i);
+    }
+    for (const cmd of ['git -c core.quotepath=false commit -m x', 'HOME=../home git status', 'git -c core.hooksPath=../hooks log -1', 'git -c merge.conflictstyle=diff3 merge integ']) {
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    }
+  });
+
   it('refuses a rebase that runs commands or a todo list, whose commits the guard never sees (#280 review, finding 4)', () => {
     const { lead, wt } = checkouts();
     for (const cmd of ['git rebase --exec "git commit -qam y" HEAD~1', 'git rebase -x "make" integ', 'git rebase --exec=true integ', 'git rebase -i integ', 'git rebase --interactive integ']) {
       refused(guard(cmd, { role: 'android', cwd: wt, lead }), /exec|interactive/);
     }
     for (const cmd of ['git rebase integ', 'git rebase --abort', 'git rebase --skip']) allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+  });
+
+  it('refuses an abbreviated or unknown long option on a merge, rebase, cherry-pick or revert (#280 re-review, item 3)', () => {
+    const { lead, wt } = checkouts();
+    for (const cmd of [
+      'git rebase --exe "echo y > docs/x.md && git commit -qam y" HEAD~1',
+      'git rebase --int integ',
+      'git merge --strategy-opt=ours integ',
+      'git merge --strat ours integ',
+      'git merge --autostash integ',
+      'git cherry-pick --no-comm integ',
+      'git revert --no-com HEAD',
+      'git rebase --strategy-option=theirs integ',
+      'git rebase -Xtheirs integ',
+      'git rebase --update-refs integ',
+    ]) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /list|exec|interactive|strategy|-n/);
+    }
+    for (const cmd of [
+      'git merge --no-ff --no-edit -m "merge: --strat in a message" integ',
+      'git merge --cleanup=scissors --log integ',
+      'git rebase --onto integ HEAD~1',
+      'git rebase -q --empty=drop integ',
+      'git cherry-pick -n --strategy-option=theirs integ',
+      'git revert -n --mainline 1 HEAD',
+    ]) {
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    }
   });
 
   it("refuses a commit, merge, cherry-pick, revert or rebase that another shell or xargs runs (owner's ruling, 2026-12-04)", () => {
@@ -212,6 +262,105 @@ describe('git-guard, writers: a commit records only files in the writer\'s area'
       allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
     }
     allowed(guard(`bash "${file('commit-all2.sh', 'git commit -qm x\n')}"`, { role: 'merger', cwd: lead, lead }));
+  });
+
+  it('reads only code that runs git in a script, not its comments, prose or test fixtures (#280 re-review, item 1)', () => {
+    const { lead, wt } = checkouts();
+    const repo = path.resolve(HOOKS, '..', '..'); // this checkout: the hooks and their tests are scripts a writer runs
+    for (const cmd of [
+      'node .claude/hooks/git-guard.mjs android < input.json',
+      `echo '{"tool_input":{"command":"git status"}}' | node .claude/hooks/git-guard.mjs android`,
+      'node .claude/hooks/pre-commit.mjs < input.json',
+      'node .claude/hooks/test/git-guard-area.test.mjs',
+    ]) {
+      allowed(guard(cmd, { role: 'setup-writer', cwd: repo, lead }));
+    }
+    const scratch = tmpDir();
+    const file = (name, text) => write(scratch, name, text).replaceAll('\\', '/');
+    for (const cmd of [
+      `bash "${file('prose.sh', '# then git commit -qam x by hand\necho "run git commit -am x yourself"\necho then git commit it\nWrite-Host git merge next\ngit status\n')}"`,
+      `node "${file('prose.mjs', "// execSync('git commit -qam x') would commit\nconst hint = 'git commit -m x';\nconsole.log(hint, ['git', 'merge']);\n")}"`,
+      `python "${file('prose.py', "# subprocess.run(['git', 'commit'])\nprint('git commit -m x')\n")}"`,
+    ]) {
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    }
+  });
+
+  it('passes &>/dev/null, node --run, shell options with values, a folder for node, and heredoc scripts it reads (#280 re-review, item 7)', () => {
+    const { lead, wt } = checkouts();
+    const scratch = tmpDir();
+    const dir = scratch.replaceAll('\\', '/');
+    const file = (name, text) => write(scratch, name, text).replaceAll('\\', '/');
+    const ok = file('ok.sh', 'git status\n');
+    file('pkg/package.json', '{ "main": "main.mjs" }\n');
+    file('pkg/main.mjs', "import { execSync } from 'node:child_process';\nexecSync('git commit -qam x');\n");
+    for (const cmd of [
+      'git commit -m x &>/dev/null',
+      'git commit -m x &>> /dev/null',
+      'node --run test:hooks',
+      `bash -o pipefail "${ok}"`,
+      `bash +O extglob "${ok}"`,
+      'node .',
+      "python3 <<'PY'\nprint(1)\nPY",
+      "python - <<'PY'\nprint(open('docs/x.md').read())\nPY",
+      "node <<'EOF'\nconsole.log('git commit -m x')\nEOF",
+    ]) {
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    }
+    for (const cmd of [
+      `node "${dir}/pkg"`,
+      "python3 <<'PY'\nimport subprocess\nsubprocess.run(['git', 'commit', '-qam', 'x'])\nPY",
+      "bash <<'EOF'\ngit commit -qam x\nEOF",
+    ]) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /plain call/);
+    }
+    for (const cmd of ['git commit -am x &> docs/x.md', 'git commit -am x &>> docs/x.md']) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /redirect/);
+    }
+  });
+
+  it('reads a script with long runs of git options in linear time (#280 re-review, item 6)', () => {
+    const { lead, wt } = checkouts();
+    const scratch = tmpDir();
+    const file = (name, text) => write(scratch, name, text).replaceAll('\\', '/');
+    const opts = '--no-x '.repeat(40);
+    const sh = file('long.sh', `git ${opts}status\n`.repeat(20));
+    const js = file('long.mjs', `import { execSync } from 'node:child_process';\nexecSync('git ${opts}status');\n`);
+    for (const cmd of [`bash "${sh}"`, `node "${js}"`]) {
+      const started = Date.now();
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+      assert.ok(Date.now() - started < 5000, `${cmd} took ${Date.now() - started} ms`);
+    }
+  });
+
+  it('reads the scripts that launchers, perl, python -m and node - run (#280 re-review, item 5)', () => {
+    const { lead, wt } = checkouts();
+    const scratch = tmpDir();
+    const dir = scratch.replaceAll('\\', '/');
+    const file = (name, text) => write(scratch, name, text).replaceAll('\\', '/');
+    const commits = "import { execSync } from 'node:child_process';\nexecSync('git commit -qam x');\n";
+    const mjs = file('c.mjs', commits);
+    const ts = file('c.ts', commits);
+    file('commit_all.py', "import subprocess\nsubprocess.run(['git', 'commit', '-qam', 'x'])\n");
+    for (const cmd of [
+      `npx tsx "${ts}"`,
+      `npx -y pnpm@12.4.1 exec tsx "${ts}"`,
+      `pnpm exec tsx "${ts}"`,
+      `pnpm exec node "${mjs}"`,
+      `env node "${mjs}"`,
+      `env FOO=1 node "${mjs}"`,
+      `perl -e "system('git commit -qam x')"`,
+      `node - < "${mjs}"`,
+      `node < "${mjs}"`,
+      `cd "${dir}" && python -m commit_all`,
+    ]) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /plain call/);
+    }
+    refused(guard(`cat "${mjs}" | node -`, { role: 'android', cwd: wt, lead }), /pipe/);
+    const ok = file('ok.mjs', "console.log('no git here');\n");
+    for (const cmd of [`npx tsx "${ok}"`, `env node "${ok}"`, 'perl -e "print 1"', `node - < "${ok}"`, `cd "${dir}" && python -m pytest -q`, 'npx -y pnpm@12.4.1 test:hooks']) {
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    }
   });
 
   it('covers the forms the review showed working: unknown options, amend, reuse, fixup, and -C into a subfolder (#280 review, item 5)', () => {
@@ -294,10 +443,29 @@ describe('git-guard, writers: a commit records only files in the writer\'s area'
 
   it('refuses a cherry-pick or revert that commits by itself; passes the -n form, whose commit is checked (#280 review, finding 2)', () => {
     const { lead, wt } = checkouts();
-    for (const cmd of ['git cherry-pick integ', 'git cherry-pick -x integ', 'git revert --no-edit HEAD', 'git revert HEAD', 'git cherry-pick -m 1 integ']) {
+    for (const cmd of [
+      'git cherry-pick integ',
+      'git cherry-pick -x integ',
+      'git revert --no-edit HEAD',
+      'git revert HEAD',
+      'git cherry-pick -m 1 integ',
+      // #280 re-review, item 2: an -X value holding the letter n is no -n.
+      'git cherry-pick -Xpatience integ',
+      'git revert -Xrenormalize --no-edit HEAD',
+    ]) {
       refused(guard(cmd, { role: 'android', cwd: wt, lead }), /-n|--no-commit/);
     }
-    for (const cmd of ['git cherry-pick -n integ', 'git cherry-pick --no-commit integ', 'git revert -n HEAD', 'git revert --no-commit HEAD', 'git cherry-pick --abort', 'git cherry-pick --quit', 'git revert --abort']) {
+    for (const cmd of [
+      'git cherry-pick -n integ',
+      'git cherry-pick --no-commit integ',
+      'git revert -n HEAD',
+      'git revert --no-commit HEAD',
+      'git cherry-pick --abort',
+      'git cherry-pick --quit',
+      'git revert --abort',
+      'git cherry-pick -xn integ',
+      'git cherry-pick -n -Xpatience integ',
+    ]) {
       allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
     }
   });

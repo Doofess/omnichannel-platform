@@ -196,19 +196,34 @@ export function mainCheckoutOf(dir) {
 
 const OPS = ['&&', '||', ';', '|', '&', '\n'];
 
-function stripHeredocs(command) {
-  return command.replace(/<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\n|$)/g, '<<HEREDOC');
+// Stands for a dropped heredoc in the parsed text, around its body's index: a private-use character no command holds.
+const DOC_MARK = '';
+// A whole mark, `<<` then the index between two DOC_MARKs; a stray DOC_MARK in a command is text.
+const DOC_AT = /<<(\d+)/y;
+/** The heredoc marked at `i` in `s`: its index in the bodies and the index after its mark, else null. */
+const docMarkAt = (s, i) => {
+  DOC_AT.lastIndex = i;
+  const m = DOC_AT.exec(s);
+  return m ? { index: Number(m[1]), end: DOC_AT.lastIndex } : null;
+};
+/** `command` with each heredoc (to the end of its terminator) replaced by `<<` and a marked index into `bodies`. */
+function stripHeredocs(command, bodies = []) {
+  return command.replace(/<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2(?=\n|$)/g, (_m, _q, _tag, body) => {
+    bodies.push(body);
+    return `<<${DOC_MARK}${bodies.length - 1}${DOC_MARK}`;
+  });
 }
 
 /**
  * Split a Bash/PowerShell command line into segments of words.
- * Quotes group words, heredoc bodies are dropped, backslashes stay literal (Windows paths),
- * and `>`/`>>` targets are collected as redirects. An unquoted `(` where a command starts, and its `)`, end a segment
+ * Quotes group words, heredoc bodies are dropped from the words (each is kept as the `body` of an input redirect),
+ * backslashes stay literal (Windows paths), and `>`/`>>`/`&>` targets are collected as redirects. An unquoted `(` where a command starts, and its `)`, end a segment
  * and are kept as `{ group: '(' | ')' }` markers, so `analyze` can scope a subshell's `cd`. `$(...)` and backticks
  * are crafted spellings, outside what the guards promise to read (agent-wiki SIM 0005).
  */
 export function parseCommand(command) {
-  const s = stripHeredocs(String(command ?? ''));
+  const bodies = [];
+  const s = stripHeredocs(String(command ?? ''), bodies);
   const segments = [];
   let words = [];
   let redirects = [];
@@ -271,6 +286,17 @@ export function parseCommand(command) {
         have = true;
         buf += c;
       }
+    } else if (c === '<' && docMarkAt(s, i)) {
+      // A heredoc: its body is the command's stdin, kept on an input redirect for a guard that reads the script in it.
+      const doc = docMarkAt(s, i);
+      pushWord();
+      redirects.push({ op: '<', target: 'HEREDOC', body: bodies[doc.index] });
+      i = doc.end - 1;
+    } else if (c === '&' && s[i + 1] === '>') {
+      // Bash's `&>` and `&>>` redirect stdout and stderr together: a redirect, not a background step.
+      pushWord();
+      pendingRedirect = s[i + 2] === '>' ? '>>' : '>';
+      i += pendingRedirect.length;
     } else if (c === '>' || (c === '<' && s[i + 1] !== '<')) {
       if (have && /^\d$/.test(buf) && c === '>') {
         buf = '';
