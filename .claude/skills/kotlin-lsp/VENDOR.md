@@ -13,13 +13,14 @@ Upstream commit: `0fbfda5a91f4adc311daca25acc99132f40f0b6e (2026-11-25)`
 - `author` names this repo (upstream: Anthropic support), since the launcher and installer are maintained here.
 - `description` says it starts the repo-pinned 271.3588.0 install.
 
-`kotlin-lsp.mjs`, `launch.mjs` and `install.mjs` are this repo's own code (not upstream): the pinned version and download URLs, the launcher (which leaves `omni-expired.txt` in the install folder when the server reports that its build has expired, and the SessionStart note warns while it is there), and `npx -y pnpm@12.4.1 setup:kotlin-lsp`, which installs into `%LOCALAPPDATA%\omni\kotlin-lsp\<version>` after checking the published SHA-256.
+`kotlin-lsp.mjs`, `launch.mjs` and `install.mjs` are this repo's own code (not upstream): the pinned version and download URLs, the launcher (which leaves `omni-expired.txt` in the install folder when the server reports that its build has expired, and the SessionStart note warns while it is there), and `npx -y pnpm@12.4.1 setup:kotlin-lsp`, which installs into `%LOCALAPPDATA%\omni\kotlin-lsp\<version>` only when the download matches the SHA-256 pinned in `KOTLIN_LSP_SHA256` (and the published one).
 
 ## Bumping the Kotlin server version
 
 1. Grep the repo for the old version and change every live mention; history docs under `docs/` stay as written. The code reads only `KOTLIN_LSP_VERSION` in `kotlin-lsp.mjs`.
-2. Run `npx -y pnpm@12.4.1 setup:kotlin-lsp` (installs the new folder beside the old one; delete old folders by hand) and `node --test .claude/hooks/test/kotlin-lsp.test.mjs`.
-3. Bump `version` in `plugin.json` so Claude Code reloads the plugin.
+2. Record the new hashes: set each architecture's entry in `KOTLIN_LSP_SHA256` beside it from JetBrains' published `<zip>.sha256` at the new version, and check one by hashing the downloaded zip. The installer refuses any other archive.
+3. Run `npx -y pnpm@12.4.1 setup:kotlin-lsp` (installs the new folder beside the old one; delete old folders by hand) and `node --test .claude/hooks/test/kotlin-lsp.test.mjs`.
+4. Bump `version` in `plugin.json` so Claude Code reloads the plugin.
 
 ## Taking a newer upstream manifest
 
