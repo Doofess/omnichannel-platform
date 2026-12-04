@@ -10,6 +10,7 @@ import { HOOKS, isWin, shortPathOf } from './_helpers.mjs';
 
 // Area, worktree and checkout resolution, and the paths that reach the hooks from the environment (TEMP,
 // CLAUDE_PROJECT_DIR) and from tool input (.env files, applied migrations).
+// worktree-create.test.mjs is left out: its real pnpm installs doubled the suite's time; it keeps its normal run.
 const PATH_TESTS = [
   'agent-scope.test.mjs',
   'lib.test.mjs',
@@ -17,7 +18,6 @@ const PATH_TESTS = [
   'guard-files.test.mjs',
   'guard-bash.test.mjs',
   'pre-commit.test.mjs',
-  'worktree-create.test.mjs',
 ].map((f) => path.join(HOOKS, 'test', f));
 
 const spaced = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'with space-')));
