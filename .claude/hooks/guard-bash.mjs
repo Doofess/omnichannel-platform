@@ -1,7 +1,7 @@
 // PreToolUse (Bash|PowerShell|Monitor): block kills by process name, recursive deletes of dangerous targets
 // (recursive-delete.mjs), reads of secret .env files and shell edits of applied migrations.
 import path from 'node:path';
-import { ENV_REASON, absPath, analyze, appliedMigrationReason, commandName, commandsIn, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, runPre, shellScripts, warn } from './lib.mjs';
+import { ENV_REASON, absPath, analyze, appliedMigrationReason, commandName, commandsIn, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, replaceHeredocs, runPre, shellScripts, warn } from './lib.mjs';
 import { deleteReason, mayDelete } from './recursive-delete.mjs';
 
 const KILL_REASON =
@@ -30,8 +30,9 @@ const MIGRATION_TOKEN = /\.sql$/i; // resolved and judged by migrationStatus
 
 /** Remove text that merely mentions a command: heredoc bodies were dropped by the parser; drop -m/--body values here. */
 function killRelevantText(command) {
-  return String(command)
-    .replace(/<<-?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\n|$)/g, ' ')
+  // Guard reason (#302): a heredoc's body is text, but the rest of its opener's line runs (`cat <<'EOF' && pkill node`),
+  // so replaceHeredocs keeps that rest for the kill patterns below.
+  return replaceHeredocs(command, () => ' ')
     .replace(/(?:^|\s)(?:-m|--message|--body|-b|--title|-t)(?:=|\s+)("(?:[^"\\]|\\.)*"|'[^']*')/g, ' ');
 }
 
