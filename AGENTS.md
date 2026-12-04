@@ -4,10 +4,18 @@ The product and engineering rules every coding agent in this repository follows.
 
 ## Where the rules live
 
-- `docs/pilot/README.md` is the controlling first-pilot scope: read it at session start.
+- `docs/pilot/README.md` is the controlling first-pilot scope: the builders (database, api, windows, android) and omni-reviewer read it at session start.
 - `docs/DECISIONS.md` holds the D-rows, the product record. Where a line below cites a D-row, that row holds the rule; read the rows for the area you change.
 - `GLOSSARY.md` holds the domain language: use its terms in code, copy and docs, and its entries name the D-rows behind each term.
-- Before implementation read `README.md`, `docs/PROJECT.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/PERMISSIONS.md` and `docs/INFRASTRUCTURE.md`, and the topic documents named below before working in their area.
+- Before working, read the parts of your area's documents that the ticket touches (by heading), and what the brief points at:
+
+  | Area | Read |
+  |---|---|
+  | database | `docs/DATABASE.md`, `docs/PERMISSIONS.md` |
+  | api | `docs/API.md`, `docs/PERMISSIONS.md`, `docs/pilot/DATA_MODEL_AND_API.md` |
+  | windows, android | `docs/FRONTEND_PLAN.md`, and the flows of the screen you change (`docs/STAFF_MEMBER_FLOWS.md`, `docs/pilot/SCREEN_JOURNEYS.md`) |
+  | setup, docs | none by default |
+
 - Inspect Git status and other sessions' branches before editing; coordinate overlapping files and keep other sessions' work.
 
 ## D-rows
@@ -63,4 +71,4 @@ Each item keeps its requirements in its own document; none of it enters the pilo
 - Plans are spec issues split into tickets (`docs/agents/issue-tracker.md`). Record assumptions there and resolve consequential missing business rules with the user.
 - Use synthetic fixtures and meaningful concurrent-booking, authorization, tenant isolation, transaction rollback, idempotency and timezone tests. Report actual verification, not assumed results.
 - Pair Android changes with the Windows app (D431): a change to `apps/android` gets its counterpart in `apps/desktop` in the same piece of work wherever the same screen or behaviour exists there, within the Windows app's existing layout; the report names what was not paired and why.
-- Work on short-lived task branches; there is no permanent pilot branch. `main` is protected: changes reach it by pull request with the CI `check`.
+- Work on short-lived task branches; there is no permanent pilot branch.

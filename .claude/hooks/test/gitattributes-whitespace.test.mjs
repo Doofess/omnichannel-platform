@@ -1,6 +1,6 @@
-// The repo's .gitattributes lets `git diff --check` pass a CR before the newline in the files the docs rule keeps
-// in CRLF (*.md, *.json), so no agent converts a doc to LF to get past it, and a real trailing space or tab is
-// still reported (#287, sim 0022).
+// The repo's .gitattributes lets `git diff --check` pass a CR before the newline in the *.md and *.json files it
+// keeps byte for byte in CRLF (docs/history and the CRLF docs), so no agent converts one to LF to get past it, and a
+// real trailing space or tab is still reported (#287, sim 0022).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -25,7 +25,7 @@ function check(files) {
 }
 
 describe('.gitattributes: CRLF line endings are not trailing whitespace', () => {
-  for (const rel of ['docs/x.md', 'docs/x.json']) {
+  for (const rel of ['docs/COSTS.md', 'docs/history/x.json']) {
     it(`passes a clean CRLF ${path.extname(rel)} file`, () => {
       const r = check({ [rel]: 'a\r\n\r\nb\r\n' });
       assert.equal(r.status, 0, r.out);

@@ -5,8 +5,8 @@
   "files": [
     {
       "path": ".gitattributes",
-      "bytes": 707,
-      "sha256": "0dde119df5422e5f160a478eff2473087a107e8779ae2511846fcac90f1f46a6"
+      "bytes": 1407,
+      "sha256": "6bd9ebaa7066a185b5539a7f5a2a28f52d713990f3e8ffb0231f5de1dcce788e"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 10947,
-      "sha256": "c78c591e3b12e8e66680b762182409cfb5d7c1f976e3e4c2d56eac1ac0976753"
+      "bytes": 11190,
+      "sha256": "e014c9b6720681d27ddea12a06599d1130fc4cd78df9d35298933adf021bbe43"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 8540,
-      "sha256": "02d244da8151a2daabc0674033ffc26d53c6513a2d32cc38d1dd3925c3e8bf8b"
+      "bytes": 9607,
+      "sha256": "ab74b2846ebab9f0f5e7e18885b954c6ecaf2f3b4d7d50e6d9b8cbf41a729e07"
     },
     {
       "path": "deploy/worker/omni-worker.service",
