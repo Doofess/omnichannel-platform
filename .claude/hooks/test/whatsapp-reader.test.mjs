@@ -26,6 +26,35 @@ const READ_TOOLS = [
   'ping',
 ].map((t) => `mcp__${SERVER}__${t}`);
 
+// The server's other tools, from the same list: each sends a message or changes the Meta account. `authenticate` and
+// `complete_authentication` are Claude Code's sign-in tools for a server that wants OAuth; sign-in goes through `/mcp`.
+const CHANGE_TOOLS = [
+  'whatsapp_biz_send_message',
+  'whatsapp_biz_create_template',
+  'whatsapp_biz_create_template_from_library',
+  'whatsapp_biz_update_template',
+  'whatsapp_biz_delete_template',
+  'whatsapp_biz_manage_templates_archival',
+  'whatsapp_biz_add_phone_number',
+  'whatsapp_biz_register_phone_number',
+  'whatsapp_biz_send_verification_code',
+  'whatsapp_biz_verify_phone_number',
+  'whatsapp_biz_configure_webhooks',
+  'whatsapp_biz_subscribe_webhook',
+  'whatsapp_biz_configure_payments',
+  'whatsapp_biz_publish_app',
+  'whatsapp_biz_verify_business',
+  'whatsapp_biz_system_user_token',
+  'authenticate',
+  'complete_authentication',
+].map((t) => `mcp__${SERVER}__${t}`);
+
+/** The project settings' deny rules. */
+const denyRules = () => JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8')).permissions?.deny ?? [];
+/** Does a deny rule hold `tool`: its exact name, the bare server, or a glob over the name. */
+const denies = (rule, tool) =>
+  rule === tool || rule === `mcp__${SERVER}` || new RegExp(`^${rule.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(tool);
+
 /** The frontmatter block of an agent file, without its `---` fences. */
 function frontmatter(file) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(fs.readFileSync(file, 'utf8'));
@@ -62,6 +91,17 @@ describe('the WhatsApp Business MCP server', () => {
       .filter((f) => f.endsWith('.md') && f !== 'whatsapp-reader.md')
       .filter((f) => /whatsapp_biz|mcp\.facebook\.com/.test(frontmatter(path.join(AGENTS, f))));
     assert.deepEqual(others, []);
+  });
+
+  // Owner, 2026-12-04 (PR #290 review, item 2): a session that still holds the server some other way (a user-scope
+  // `claude mcp add`, an older worktree) must not reach its send or account-changing tools either.
+  it("has every tool either on whatsapp-reader's list or denied in .claude/settings.json, and none both", () => {
+    const reader = listField(frontmatter(READER), 'tools') ?? [];
+    const rules = denyRules();
+    const denied = (tool) => rules.some((r) => denies(r, tool));
+    assert.deepEqual([...READ_TOOLS, ...CHANGE_TOOLS].filter((t) => reader.includes(t) === denied(t)), [], 'tools on both or on neither');
+    assert.deepEqual(CHANGE_TOOLS.filter((t) => !denied(t)), [], 'change tools not denied');
+    assert.deepEqual(READ_TOOLS.filter(denied), [], 'read tools denied, which would take them from whatsapp-reader too');
   });
 });
 
