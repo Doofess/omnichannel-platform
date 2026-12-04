@@ -572,3 +572,32 @@ describe('fix round 3: PowerShell lists, package runners, the refusal texts and 
     }
   });
 });
+
+describe("fix pass #279: the every-session refusal names no role's places (item 2), and an escaped space joins (item 4)", () => {
+  it('tells the lead and test-runner to name a literal path, not about a worktree or scratch folder they may not have', () => {
+    for (const name of [undefined, 'test-runner']) {
+      const r = everySession('rm -rf "$X"', { name });
+      expectDenied(r, `${name ?? 'lead'}: rm -rf "$X"`, /Name the literal path of the folder to delete\./);
+      assert.doesNotMatch(r.reason, /your own worktree|your scratch folder/, name ?? 'lead');
+    }
+  });
+  it('joins a backslash-escaped space in a / path, so a writer may delete in its scratch folder under a spaced temp (item 4)', () => {
+    const spaced = path.join(tmpDir('spaced-'), 'Home Office'); // the owner's temp folder has a space
+    for (const w of ['w1', 'w2']) fs.mkdirSync(path.join(spaced, 'omni-scratch', w, 'probe'), { recursive: true });
+    const extraEnv = { TEMP: spaced, TMP: spaced, TMPDIR: spaced };
+    const escapedIn = (w) => `rm -rf ${path.join(spaced, 'omni-scratch', w, 'probe').replaceAll('\\', '/').replaceAll(' ', '\\ ')}`;
+    const own = escapedIn('w1');
+    expectAllowed(guard('git-guard.mjs', own, { name: 'android', extraEnv }), own);
+    expectAllowed(guard('guard-bash.mjs', own, { extraEnv }), own);
+    expectDenied(guard('git-guard.mjs', escapedIn('w2'), { name: 'android', extraEnv }), escapedIn('w2'), /Home Office[\\/]omni-scratch[\\/]w2/);
+  });
+  it('reads a deleter named with .cmd or .bat as that deleter (item 8)', () => {
+    for (const cmd of ['ls | xargs C:/tools/RM.CMD -rf', 'ls | xargs rmdir.bat -r']) {
+      expectDenied(everySession(cmd), cmd, /computes \(xargs, parallel\)/);
+    }
+  });
+  it("keeps the writer's own places in git-guard's role refusal", () => {
+    const r = guard('git-guard.mjs', `rm -rf "${main}"`, { name: 'android' });
+    expectDenied(r, 'android: rm -rf <main>', /your own worktree .* and your scratch folder/);
+  });
+});

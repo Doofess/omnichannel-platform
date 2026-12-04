@@ -12,6 +12,9 @@ const HOOKS = [
   ['git-guard.mjs (a writer)', 'git-guard.mjs', ['setup-writer']],
   ['agent-scope.mjs', 'agent-scope.mjs', ['setup-writer']],
   ['pre-commit.mjs', 'pre-commit.mjs', []],
+  // The owner's ruling (2026-12-04): the shell and file guards refuse a payload they cannot read, too.
+  ['guard-bash.mjs', 'guard-bash.mjs', []],
+  ['guard-files.mjs', 'guard-files.mjs', []],
 ];
 
 const BAD = [
@@ -43,6 +46,8 @@ describe('fail-closed hooks still pass a well-formed payload', () => {
     ['git-guard.mjs (a writer)', 'git-guard.mjs', ['setup-writer'], { tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: repo }],
     ['agent-scope.mjs', 'agent-scope.mjs', ['setup-writer'], { tool_name: 'Edit', tool_input: { file_path: path.join(repo, '.claude/x.md') }, cwd: repo }],
     ['pre-commit.mjs', 'pre-commit.mjs', [], { tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: repo }],
+    ['guard-bash.mjs', 'guard-bash.mjs', [], { tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: repo }],
+    ['guard-files.mjs', 'guard-files.mjs', [], { tool_name: 'Read', tool_input: { file_path: path.join(repo, '.claude/x.md') }, cwd: repo }],
   ];
   for (const [label, script, args, input] of allowed) {
     it(`${label} passes an ordinary call`, () => {
@@ -50,8 +55,4 @@ describe('fail-closed hooks still pass a well-formed payload', () => {
       assert.equal(decisionOf(r), null, reasonOf(r));
     });
   }
-
-  it('a hook that does not fail closed (guard-bash.mjs) still lets an empty payload through', () => {
-    assert.equal(decisionOf(run(hook('guard-bash.mjs'), null, { stdin: '' })), null);
-  });
 });

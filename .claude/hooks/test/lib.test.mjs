@@ -80,6 +80,26 @@ describe('lib.analyze: ( and ) are command boundaries', () => {
     const [dir] = gitDirs(`cd "${repoB}" ) ; git status`);
     assert.ok(same(dir, repoB), dir);
   });
+  // Spec #279, story 19: a keyword before a cd (`time cd x`) still changes the folder.
+  it('follows a cd after `time`', () => {
+    const [dir] = gitDirs(`time cd "${repoB}" && git commit -am x`);
+    assert.ok(same(dir, repoB), dir);
+  });
+});
+
+describe('lib.commandName: the one program-name normaliser (#279 fix pass, item 8)', () => {
+  for (const [word, name] of [
+    ['git', 'git'],
+    ['C:\\Program Files\\Git\\cmd\\GIT.EXE', 'git'],
+    ['/usr/bin/rm', 'rm'],
+    ['node_modules/.bin/rimraf.CMD', 'rimraf'],
+    ['C:/tools/build.bat', 'build'],
+    ['Remove-Item', 'remove-item'],
+    ['pnpm@12.4.1', 'pnpm@12.4.1'],
+    [undefined, ''],
+  ]) {
+    it(`${word} -> ${name}`, () => assert.equal(lib.commandName(word), name));
+  }
 });
 
 describe('lib.parseCommand: heredocs and &> (#280 re-review, item 7)', () => {

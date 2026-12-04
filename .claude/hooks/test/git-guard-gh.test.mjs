@@ -69,6 +69,24 @@ describe('git-guard, gh: the read-only roles, the merger and the scout write not
   }
 });
 
+// #279 fix pass, item 3: a refusal suggests no route the same role is refused.
+describe('git-guard: a gh read-only role is not told to use gh --body-file', () => {
+  for (const role of GH_READERS) {
+    it(`${role}'s refusals leave out gh --body-file`, () => {
+      for (const cmd of ['gh pr close 5', 'git push --force origin x']) {
+        const r = guard(cmd, { role });
+        assert.equal(decisionOf(r), 'deny', `${role}: ${cmd}`);
+        assert.doesNotMatch(reasonOf(r), /--body-file/, `${role}: ${cmd}`);
+      }
+    });
+  }
+  it('still tells the lead about gh --body-file', () => assert.match(reasonOf(guard('git push --force origin x')), /gh \.\.\. --body-file/));
+  it('tells a read-only role no git commit -F either, and a committing role still', () => {
+    assert.doesNotMatch(reasonOf(guard('git push origin x', { role: 'omni-reviewer' })), /git commit -F/);
+    for (const role of ['merger', 'scout']) assert.match(reasonOf(guard('git push --force origin x', { role })), /git commit -F/, role);
+  });
+});
+
 describe('git-guard, gh: the lead and the writers keep their gh', () => {
   for (const role of [undefined, 'setup-writer', 'api', 'docs-writer']) {
     for (const cmd of ['gh pr close 5', 'gh issue comment 283 --body x', 'gh api -X POST repos/{owner}/{repo}/issues -f title=t', 'timeout 30 bash -c "gh pr close 5"']) {

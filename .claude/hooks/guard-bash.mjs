@@ -1,7 +1,7 @@
 // PreToolUse (Bash|PowerShell|Monitor): block kills by process name, recursive deletes of dangerous targets
 // (recursive-delete.mjs), reads of secret .env files and shell edits of applied migrations.
 import path from 'node:path';
-import { ENV_REASON, absPath, analyze, appliedMigrationReason, commandsIn, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, runPre, shellScripts, warn } from './lib.mjs';
+import { ENV_REASON, absPath, analyze, appliedMigrationReason, commandName, commandsIn, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, runPre, shellScripts, warn } from './lib.mjs';
 import { deleteReason, mayDelete } from './recursive-delete.mjs';
 
 const KILL_REASON =
@@ -309,14 +309,35 @@ function migrationReason(segments, cwd) {
   return null;
 }
 
+// The shells and interpreters that run a script fed to them on stdin.
+const STDIN_RUNNERS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'pwsh', 'powershell', 'pwsh-preview', 'cmd', 'node', 'python', 'python3', 'py', 'perl']);
+
+// Guard reason (#279 fix pass, item 5): `bash <<'EOF'` runs its heredoc's body, so a kill by name there stops every
+// node.exe as a plain one does; the body is judged as a script whenever a word of its command names a shell or an
+// interpreter (`timeout 30 bash <<EOF`), and stays text for any other command (`git commit -F - <<EOF`).
+function fedScripts(command, cwd, depth = 0) {
+  const out = [];
+  for (const s of shellScripts(command, cwd)) {
+    out.push(s);
+    if (depth >= 2) continue;
+    for (const seg of analyze(s.command, s.cwd)) {
+      if (!seg.words.some((w) => STDIN_RUNNERS.has(commandName(w)))) continue;
+      for (const r of seg.redirects) if (r.body !== undefined) out.push(...fedScripts(r.body, seg.dir ?? s.cwd, depth + 1));
+    }
+  }
+  return out;
+}
+
 runPre((input) => {
   const command = input.tool_input?.command;
   if (!command || typeof command !== 'string') return undefined;
   const segments = analyze(command, input.cwd);
   // Guard reason: `powershell -Command "Stop-Process -Name node"` stops every node.exe just as the plain one does.
-  const wrappedKill = shellScripts(command, input.cwd).map((s) => killReason(s.command, analyze(s.command, s.cwd))).find(Boolean);
+  const wrappedKill = fedScripts(command, input.cwd).map((s) => killReason(s.command, analyze(s.command, s.cwd))).find(Boolean);
   return wrappedKill ?? safeDeleteReason(command, input.cwd) ?? envReason(segments) ?? migrationReason(segments, input.cwd ?? process.cwd());
-});
+  // Guard reason (owner, 2026-12-04): an empty, cut-off or tool_input-less payload gives this guard nothing to judge, so it
+  // is refused rather than let through.
+}, { refusePayload: true });
 
 // Guard reason: this hook lets a command through when it crashes, so a crash judging a delete refuses that command instead.
 function safeDeleteReason(command, cwd) {

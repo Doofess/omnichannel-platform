@@ -24,13 +24,16 @@ before(() => {
   git(lead, 'worktree', 'add', '-q', mainWt, 'main');
 });
 
-/** Run the guard as `role` (none: the every-session registration) on `command`, sent by `tool` from `cwd`. */
-function guard(command, { role, tool = 'Bash', cwd = lead, agent = Boolean(role), projectDir = lead } = {}) {
+/**
+ * Run the guard as `role` (none: the every-session registration) on `command`, sent by `tool` from `cwd`. `unnamed`:
+ * the every-session registration on `role`'s payload, as settings.json runs it beside the agent file's named one.
+ */
+function guard(command, { role, tool = 'Bash', cwd = lead, agent = Boolean(role), projectDir = lead, unnamed = false } = {}) {
   const input = { tool_name: tool, tool_input: { command }, cwd };
   if (agent) Object.assign(input, { agent_id: 'a1', agent_type: role ?? 'general-purpose' });
   const env = { ...process.env, CLAUDE_PROJECT_DIR: projectDir };
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [SCRIPT, ...(role ? [role] : [])], { env, windowsHide: true });
+    const child = spawn(process.execPath, [SCRIPT, ...(role && !unnamed ? [role] : [])], { env, windowsHide: true });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => (stdout += d));
@@ -561,6 +564,15 @@ describe("git-guard, every session: the --abort forms discard in the lead's chec
     it(`allows: ${cmd}`, () => allowedEverywhere(cmd, {}));
   }
   it("keeps the merger's own merge --abort in the checkout it merges in", () => allowedEverywhere('git merge --abort', { role: 'merger' }));
+  // settings.json's unnamed registration and the merger's named one both fire on each of its calls (#279 fix pass, item 1).
+  it("keeps the merger's merge --abort under both registrations, named and unnamed", async () => {
+    await allowedEverywhere('git merge --abort', { role: 'merger' });
+    await allowedEverywhere('git merge --abort', { role: 'merger', unnamed: true });
+  });
+  it("still refuses the merger's other --abort forms under the unnamed registration", () =>
+    refusedEverywhere('git rebase --abort', { role: 'merger', unnamed: true }, /--abort.*lead's checkout/));
+  it("still refuses another agent's merge --abort in the lead's checkout under the unnamed registration", () =>
+    refusedEverywhere('git merge --abort', { role: 'omni-reviewer', unnamed: true }, /--abort.*lead's checkout/));
   it("still refuses the merger's merge --abort in a folder it cannot resolve", () =>
     refusedEverywhere('cd "$X" && git merge --abort', { role: 'merger' }, /cannot resolve/));
 });

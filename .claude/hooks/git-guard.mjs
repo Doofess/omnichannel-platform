@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { inArea, ownerOf } from './agent-areas.mjs';
 import { ghWrite } from './gh-reads.mjs';
-import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, analyze, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
+import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, analyze, commandName, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
 import { agentDeleteReason, mayDelete } from './recursive-delete.mjs';
 import { COMMITTING, isGitWord, scriptCommits } from './script-git.mjs';
 
@@ -69,7 +69,6 @@ function gitCalls(command, cwd, depth = 0, preceded = false) {
 // Commands that only read their input and print it, so a pipe from a commit into them writes no file.
 // ForEach-Object and Where-Object stay off it: their script blocks can write a file.
 const FILTERS = new Set(['head', 'tail', 'grep', 'findstr', 'select-string', 'select-object', 'out-null', 'out-host', 'out-string', 'more', 'sort', 'wc', 'measure-object', 'cat']);
-const commandName = (w) => (w ?? '').replaceAll('\\', '/').split('/').pop().toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '');
 
 /**
  * Whether a step of `command` can write a file while a commit in it runs: a background step (`&`), a pipe into
@@ -554,7 +553,6 @@ const SCRIPT_FILE = /\.(?:sh|bash|ps1|m?js|cjs|ts|mts|cts|py|pl)$/i;
 const TEST_FILE = /(?:^|[\\/])(?:test[\\/].+|[^\\/]*[.\-_]test\.[^\\/]+|test[.-][^\\/]+)$/i;
 /** The language a script file is read in, by its extension: 'sh' (shell and PowerShell), 'py', 'perl' or 'js'. */
 const langOf = (file) => (/\.(?:sh|bash|ps1)$/i.test(file) ? 'sh' : /\.py$/i.test(file) ? 'py' : /\.pl$/i.test(file) ? 'perl' : 'js');
-// The options of node, python and perl that take the next word as their value.
 // Node's options that take the next word as their value; a missing one reads its value as the script (fails closed).
 const NODE_VALUED = new RegExp(
   '^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions|--env-file|--env-file-if-exists|--input-type|' +
@@ -739,6 +737,7 @@ function scriptProblem(command, cwd) {
     for (let i = 0; i < segs.length; i += 1) {
       const found = scriptOf(segs[i], segs[i - 1]?.op === '|');
       if (!found) continue;
+      // Guard reason: a pipe's script exists only when the command runs, so whether it commits can't be read beforehand.
       if (found.piped) return 'a script read from a pipe, which the guard cannot read to tell whether it commits; run the script file by its path';
       const dir = segs[i].dir;
       if (found.module !== undefined) {
@@ -755,6 +754,7 @@ function scriptProblem(command, cwd) {
           if (at === null) continue; // a folder with nothing to run
           text = fs.readFileSync(at, 'utf8');
         } catch {
+          // Guard reason: a script that can't be read before it runs (missing yet, a variable name) may commit unseen.
           return `the script ${found.file}, which could not be read, so whether it commits can't be told`;
         }
       }
@@ -862,6 +862,7 @@ function writerProblem(call, ctx) {
   // in part, so a writer commits, merges, picks, reverts and rebases as its own plain call.
   if (call.wrapped && COMMITTING.has(call.sub)) return `git ${call.sub} run by another shell or xargs; ${PLAIN_CALL}`;
   const swapped = COMMITTING.has(call.sub) ? configSwaps(call.settings) : [];
+  // Guard reason (#280 re-review, item 4; CONFIG_SWAPS): a hook or fsmonitor they name runs inside the commit, after the check.
   if (swapped.length) {
     return `git ${call.sub} with ${swapped.join(', ')}, which can run a program of your choosing or other git config while it commits, unseen by this guard; run it without them`;
   }
@@ -961,7 +962,11 @@ runPre(
     if (scripted) return refusal(name, scripted, WHY.writer);
     if (!/git/i.test(command)) return undefined;
     const ownDir = input.cwd ? topLevel(input.cwd) : null;
-    const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir, role, name, concurrent: concurrentWrite(command) };
+    // Guard reason (#279 fix pass, item 1): settings.json's unnamed run fires on a subagent's calls too, and Claude Code
+    // names the subagent in the payload's agent_type, so the every-session rules take its role from there (the
+    // merger's own merge --abort); the role's own list is still judged only by the agent file's named run.
+    const payloadRole = !name && Object.hasOwn(ROLE_OF, input.agent_type ?? '') ? ROLE_OF[input.agent_type] : undefined;
+    const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir, role: role ?? payloadRole, name, concurrent: concurrentWrite(command) };
     for (const call of gitCalls(command, input.cwd)) {
       if (name && !role) return refusal(name, `this agent has no git role in git-guard.mjs (ROLE_OF), so git is refused rather than run unchecked`);
       const problem = role ? roleProblem(role, call, ctx) : everySession(call, ctx);
@@ -975,9 +980,9 @@ runPre(
 );
 
 function refusal(who, problem, why) {
-  return (
-    `Refused by git-guard (${who}): ${problem}.${why ? ` Why: ${why}.` : ''} ` +
-    'If that was text and not a command, write it with the file tool (`git commit -F <file>`, `gh ... --body-file`). ' +
-    'If you need the command itself, report it; do not route around the guard.'
-  );
+  // A refusal suggests only routes the same agent may take (#279 fix pass, item 3): a read-only role commits nothing,
+  // and a gh read-only role's `gh ... --body-file` is itself refused.
+  const routes = [ROLE_OF[who] === 'reader' ? null : '`git commit -F <file>`', GH_READ_ONLY.has(who) ? null : '`gh ... --body-file`'].filter(Boolean);
+  const asText = routes.length ? `If that was text and not a command, write it with the file tool (${routes.join(', ')}). ` : '';
+  return `Refused by git-guard (${who}): ${problem}.${why ? ` Why: ${why}.` : ''} ${asText}If you need the command itself, report it; do not route around the guard.`;
 }

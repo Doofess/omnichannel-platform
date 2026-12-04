@@ -229,8 +229,10 @@ describe('guard-files: robustness', () => {
     assert.equal(r.status, 0);
     assert.equal(r.stdout, '');
   });
-  it('survives garbage stdin', () => {
+  // The owner's ruling (2026-12-04): a payload it cannot read is refused (fail-closed.test.mjs holds the other forms).
+  it('refuses garbage stdin without crashing', () => {
     const r = run(SCRIPT, 'not json');
-    assert.equal(r.stdout, '');
+    assert.equal(r.status, 0);
+    assert.equal(decisionOf(r), 'deny');
   });
 });
