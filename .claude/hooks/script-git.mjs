@@ -197,31 +197,11 @@ function runsProgram(toks, k, lang) {
   return Boolean(module && PY_CALLS[module]?.has(id));
 }
 
-/**
- * The tokens of the call's arguments, from the name at `k`: up to its closing `)`, or for Perl's `system LIST` up to
- * `;`. A name with no `(` after it (`import { execSync } from ...`) is no call and has none, so the text after it is
- * not read as its arguments.
- */
-function callArgs(toks, k, lang) {
-  const open = toks[k + 1]?.p === '(';
-  if (!open && lang !== 'perl') return [];
-  const args = [];
-  let depth = 0;
-  for (let j = k + 1 + (open ? 1 : 0); j < toks.length; j += 1) {
-    const p = toks[j].p;
-    if (!open && depth === 0 && p === ';') break;
-    if (p === '(' || p === '[' || p === '{') depth += 1;
-    if (p === ')' || p === ']' || p === '}') depth -= 1;
-    if (depth < 0) break; // the call's own `)`, or the end of the block holding a Perl list
-    args.push(toks[j]);
-  }
-  return args;
-}
-
-/** The verb in the argument tokens after a `'git'` word: the first literal word that is not an option, else undefined. */
-function argvVerb(rest) {
+/** The verb after a `'git'` word whose next token is at `k`: the first literal word that is not an option, else undefined. */
+function argvVerb(toks, k) {
   let skip = false;
-  for (const t of rest) {
+  for (; k < toks.length; k += 1) {
+    const t = toks[k];
     if (t.p !== undefined && /^[,[\]()]$/.test(t.p)) continue; // the list's own punctuation
     if (skip) {
       skip = false;
@@ -234,21 +214,36 @@ function argvVerb(rest) {
   return undefined;
 }
 
-/** Whether source code in `lang` runs a committing git verb in a call that runs a program. */
+/**
+ * Whether source code in `lang` runs a committing git verb in a call that runs a program: a string inside the `( ... )`
+ * of such a call, or of Perl's `system LIST` up to its `;`. A name with no `(` after it (`import { execSync } from
+ * ...`) is no call, so the text after it is not read as its arguments. One pass over the tokens, each string judged
+ * once, so calls that never close cost no more than closed ones.
+ */
 export function codeCommits(text, lang, dir) {
   const toks = tokens(text, lang);
+  const frames = []; // each open bracket: true for a call's argument list, false for any other; 'list' for Perl's
+  let inCall = 0; // the open frames that are calls' arguments
+  const close = () => {
+    if (frames.pop()) inCall -= 1;
+  };
   for (let k = 0; k < toks.length; k += 1) {
-    if (toks[k].run && shellCommits(toks[k].s, dir)) return true; // a Perl backtick runs its text
-    if (!runsProgram(toks, k, lang)) continue;
-    const args = callArgs(toks, k, lang);
-    for (let a = 0; a < args.length; a += 1) {
-      const s = args[a].s;
-      if (s === undefined) continue;
-      if (isGitWord(s.trim())) {
-        if (COMMITTING.has(argvVerb(args.slice(a + 1)))) return true;
-      } else if (shellCommits(s, dir)) {
-        return true;
-      }
+    const t = toks[k];
+    if (t.run && shellCommits(t.s, dir)) return true; // a Perl backtick runs its text
+    if (t.p === '(' || t.p === '[' || t.p === '{') {
+      const call = t.p === '(' && k > 0 && runsProgram(toks, k - 1, lang);
+      frames.push(call);
+      if (call) inCall += 1;
+    } else if (t.p === ')' || t.p === ']' || t.p === '}') {
+      while (frames.at(-1) === 'list') close(); // a bracket closing round a Perl list ends it
+      if (frames.length) close();
+    } else if (t.p === ';') {
+      while (frames.at(-1) === 'list') close();
+    } else if (lang === 'perl' && toks[k + 1]?.p !== '(' && runsProgram(toks, k, lang)) {
+      frames.push('list');
+      inCall += 1;
+    } else if (t.s !== undefined && inCall > 0) {
+      if (isGitWord(t.s.trim()) ? COMMITTING.has(argvVerb(toks, k + 1)) : shellCommits(t.s, dir)) return true;
     }
   }
   return false;

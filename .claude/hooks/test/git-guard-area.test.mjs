@@ -372,6 +372,7 @@ describe('git-guard, writers: a commit records only files in the writer\'s area'
       'scripts/p4.py': "import subprocess\nprint(subprocess.check_output(['git', 'status']).decode())\nprint('then run: git commit -am x')\n",
       'scripts/p5.mjs': "import { spawnSync } from 'node:child_process';\nconst r = spawnSync('git', ['status'], { encoding: 'utf8' });\nconsole.log('git commit when ready');\n",
       'scripts/many.mjs': "exec\n'a b'\n".repeat(4000),
+      'scripts/unclosed.mjs': "exec('a', ".repeat(4000), // calls that never close, each holding all the rest
     };
     for (const [f, body] of Object.entries(files)) write(wt, f, body);
     for (const f of Object.keys(files)) {
@@ -379,6 +380,15 @@ describe('git-guard, writers: a commit records only files in the writer\'s area'
       allowed(guard(`${f.endsWith('.py') ? 'python' : 'node'} ${f}`, { role: 'android', cwd: wt, lead }));
       assert.ok(Date.now() - started < 5000, `${f} took ${Date.now() - started} ms`);
     }
+  });
+
+  it("passes a commit whose output PowerShell sends to $null with *>, beside another area's unstaged edit (#280 round 3 with #282)", () => {
+    const { lead, wt } = checkouts();
+    write(wt, 'apps/android/a.kt', 'a2\n');
+    git(wt, 'add', 'apps/android/a.kt');
+    write(wt, 'docs/x.md', 'unstaged docs edit\n');
+    for (const cmd of ['git commit -m x *> $null', 'git commit -m x *>&1 | Out-Null']) allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    refused(guard('git commit -m x *> docs/x.md', { role: 'android', cwd: wt, lead }), /redirect/);
   });
 
   it('reads a script with long runs of git options in linear time (#280 re-review, item 6)', () => {
