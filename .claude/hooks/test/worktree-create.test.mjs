@@ -46,9 +46,13 @@ function leadRepo(files = {}, { lockedWith = { 'package.json': PACKAGE_JSON } } 
   return dir;
 }
 
+// A stand-in OS temp folder, so the writers' scratch folders the hook makes stay out of the real one.
+let temp;
 /** Run the hook as Claude Code does: the payload on stdin, the session's checkout as cwd. */
 function create(cwd, name) {
-  const r = run(SCRIPT, { session_id: 's', cwd, hook_event_name: 'WorktreeCreate', name }, { cwd });
+  temp ??= tmpDir('wc-temp-');
+  const env = { TEMP: temp, TMP: temp, TMPDIR: temp };
+  const r = run(SCRIPT, { session_id: 's', cwd, hook_event_name: 'WorktreeCreate', name }, { cwd, env });
   const lines = r.stdout.split(/\r?\n/).filter((l) => l.trim());
   return { ...r, path: lines.at(-1) ?? '' };
 }
@@ -61,6 +65,15 @@ describe('worktree-create', () => {
     assert.equal(r.path, path.join(repo, '.claude', 'worktrees', 'agent-a1'));
     assert.equal(git(r.path, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'HEAD'));
     assert.equal(git(r.path, 'branch', '--show-current').trim(), 'worktree-agent-a1');
+  });
+
+  it("makes the writer's scratch folder, <OS temp>/omni-scratch/<worktree folder name>, the only temp place its recursive deletes reach (#282)", () => {
+    const repo = leadRepo();
+    const r = create(repo, 'agent-c1');
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.statSync(path.join(temp, 'omni-scratch', 'agent-c1')).isDirectory(), 'the scratch folder was not made');
+    const again = create(repo, 'agent-c1');
+    assert.equal(again.status, 0, again.stderr);
   });
 
   it('installs the dependencies before it returns', () => {

@@ -1,11 +1,31 @@
 // Recursive deletes of dangerous targets (#282). guard-bash.mjs runs the every-session rules for every shell command;
 // git-guard.mjs, which each roster agent's frontmatter runs with the agent's name, adds that agent's own-places rule.
-// Known limits (agent-wiki SIM 0005): a script fed to a shell by a heredoc or a pipe, a script file, and wrappers nested
-// more than 3 deep are not read.
+// Known limits (agent-wiki SIM 0005), not read or not judged:
+// - a script fed to a shell by a heredoc or a pipe, a script file, and wrappers nested more than 3 deep;
+// - a folder holding a repo that git lists as no worktree of this one (`rm -rf holder`, holder/clone/.git): only a
+//   repo's own root is refused;
+// - package runners that run a delete (`pnpm exec rm`, `npx shx rm`, `del-cli`), rimraf aside;
+// - `sh -c` run by find or xargs (`find . -exec sh -c 'rm -rf "$1"' _ {} \;`), and `$(...)` command substitution;
+// - `wsl rm`, and `robocopy /MIR` from an empty folder;
+// - Perl, Ruby and Deno deletes, the Windows Script Host's FileSystemObject (DeleteFolder) and Visual Basic's
+//   FileSystem.DeleteDirectory.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { absPath, analyze, commandsIn, expandBraces, git, mainCheckoutOf, normalizePath, pathKey, shellScripts, topLevel } from './lib.mjs';
+import {
+  absPath,
+  analyze,
+  commandsIn,
+  expandBraces,
+  git,
+  mainCheckoutOf,
+  normalizePath,
+  otherProviderPath,
+  pathKey,
+  shellPath,
+  shellScripts,
+  topLevel,
+} from './lib.mjs';
 
 // The names that delete in Bash, PowerShell (every alias of Remove-Item) and cmd.
 const DELETERS = new Set(['rm', 'remove-item', 'ri', 'del', 'erase', 'rd', 'rmdir']);
@@ -16,7 +36,10 @@ const PS_RECURSE = /^-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?(?::.*)?$/i; // -Recu
 const CMD_SWITCHES = /^(?:\/{1,2}[a-z])+$/i; // `/s`, `/S/Q`, and Git Bash's `//s`, which reaches cmd as `/s`
 const PS_PATH = /^-(?:path|pspath|literalpath|lp)$/i;
 const PS_PATH_GLUED = /^-(?:path|pspath|literalpath|lp):(.*)$/i;
-const PS_VALUED = /^-(?:filter|include|exclude|credential|stream)$/i;
+// Remove-Item's parameters that take a value, which is no target. Guard reason (#282 review 2): PowerShell's common
+// parameters (`-ErrorAction SilentlyContinue`, `-ea 0`, `-ErrorVariable ev`) are among them; a long name may be shortened.
+const PS_VALUED =
+  /^-(?:filter|include|exclude|credential|stream|ea|ev|wa|wv|infa|iv|ov|ob|pv|proga|errora\w*|errorv\w*|warninga\w*|warningv\w*|informationa\w*|informationv\w*|outv\w*|outb\w*|pipelinev\w*|progressa\w*)$/i;
 
 // Guard reason (#282 review): these run the command after them, so `env X=1 rm -rf <dir>` is judged as `rm -rf <dir>`.
 // Each maps to its options that take a value; `timeout` also takes its duration.
@@ -116,6 +139,8 @@ function unknownTarget(target, dir) {
   // Guard reason: a PowerShell expression's value is known only when it runs.
   if (target === null) return "a PowerShell expression (`(Join-Path ...)`, `(Resolve-Path ...)`), whose path this guard can't resolve";
   if (!target.trim()) return 'an empty target';
+  // Guard reason (#282 review 2): a provider path other than FileSystem:: (`Registry::...`) names no folder this guard can place.
+  if (otherProviderPath(target)) return `${target}, a PowerShell provider path this guard can't resolve`;
   // Guard reason: an unset variable expands to nothing, so `rm -rf "$SCRATCH/"*` deletes from the folder above it; a
   // variable-built target can't be judged before it runs, and the owner has lost a backup to one.
   if (VARIABLE.test(target)) return `${target}, a path built from a variable`;
@@ -123,7 +148,7 @@ function unknownTarget(target, dir) {
   if (target.startsWith('~') && !HOME.test(target)) return `${target}, another account's home, which this guard can't resolve`;
   // Guard reason (#282 review): after `cd ~`, `cd -` or `cd $X` the folder is unknown, and judging a relative target in
   // the hook's own folder instead let `cd $SCRATCH && rm -rf *` with SCRATCH unset reach the home folder.
-  if (dir === null && !HOME.test(target) && !path.isAbsolute(normalizePath(target))) {
+  if (dir === null && !HOME.test(target) && !path.isAbsolute(normalizePath(shellPath(target)))) {
     return `${target}, relative to a folder this guard can't know (after a cd to ~, -, a variable or a glob); name the absolute path`;
   }
   return null;
@@ -141,9 +166,12 @@ function globMatches(seg, name) {
 
 const WILD = /[*?[]/;
 
-/** A target as an absolute path, `~` as the home folder and Git Bash's `/tmp` as the OS temp folder; globs kept. */
+/**
+ * A target as an absolute path, read as a Windows shell reads it (shellPath: no FileSystem:: prefix, no trailing dots or
+ * spaces), `~` as the home folder and Git Bash's `/tmp` as the OS temp folder; globs kept.
+ */
 function resolveTarget(target, dir) {
-  let t = target.replace(HOME, () => os.homedir());
+  let t = shellPath(target).replace(HOME, () => os.homedir());
   if (process.platform === 'win32') t = t.replace(/^\/tmp(?=$|\/)/, () => os.tmpdir());
   return absPath(t, dir);
 }
@@ -276,16 +304,54 @@ const DOTNET_DELETE = /^\[(?:system\.)?io\.directory\]::delete\(/i;
  * in a script file (`node clean.mjs`) is not read.
  */
 function inlineDelete(found, cmd) {
+  const line = [found.name, ...found.args].join(' ');
   // `[IO.Directory]::Delete('C:\x', $true)`: the second argument is the recursive overload.
-  if (DOTNET_DELETE.test(found.name) && [found.name, ...found.args].join(' ').includes(',')) return '.NET\'s [IO.Directory]::Delete(<path>, $true)';
-  const code = (flags) => cmd.args[cmd.args.findIndex((a) => flags.test(a)) + 1] ?? '';
-  if (NODES.has(cmd.name)) {
-    const js = code(/^(?:-e|--eval|-p|--print)$/);
-    if (/\b(?:rm|rmdir)(?:Sync)?\s*\(/.test(js) && /recursive/.test(js)) return `${cmd.name} -e with a recursive fs.rm`;
-  }
-  if (PYTHONS.has(cmd.name) && /\brmtree\b/.test(code(/^-c$/))) return `${cmd.name} -c with shutil.rmtree`;
+  if (DOTNET_DELETE.test(found.name) && line.includes(',')) return '.NET\'s [IO.Directory]::Delete(<path>, $true)';
+  // Guard reason (#282 review 2): `(Get-Item X).Delete($true)`, `[IO.DirectoryInfo]::new(X).Delete($true)` and
+  // `$d.Delete($true)` call DirectoryInfo's recursive Delete on a folder object.
+  if (/\.delete\(/i.test(found.name) && /\.delete\(\s*\$true\s*\)/i.test(line)) return 'PowerShell\'s .Delete($true) on a folder object';
+  const js = NODES.has(cmd.name) ? inlineCode(cmd) : '';
+  if (/\b(?:rm|rmdir)(?:Sync)?\s*\(/.test(js) && /recursive/.test(js)) return `${cmd.name} -e with a recursive fs.rm`;
+  if (PYTHONS.has(cmd.name) && /\brmtree\b/.test(inlineCode(cmd))) return `${cmd.name} -c with shutil.rmtree`;
   if (cmd.name === 'rimraf' || (PACKAGE_RUNNERS.has(cmd.name) && cmd.args.some((a) => /^rimraf(?:@|$)/i.test(a)))) return 'rimraf';
   return null;
+}
+
+/**
+ * The code a node or python command runs inline, or ''. Guard reason (#282 review 2): the flags combine (`node -pe`,
+ * `python -Ic`), and node takes `--eval=<code>` glued.
+ */
+function inlineCode(cmd) {
+  const node = NODES.has(cmd.name);
+  const flag = node ? /^(?:-[a-z]*[ep]|--eval|--print)$/i : PYTHONS.has(cmd.name) ? /^-[bBdEhiIOqsSuvx]*c$/ : null;
+  if (!flag) return '';
+  for (let k = 0; k < cmd.args.length; k += 1) {
+    const glued = node ? /^--(?:eval|print)=([\s\S]*)$/.exec(cmd.args[k]) : null;
+    if (glued) return glued[1];
+    if (flag.test(cmd.args[k])) return cmd.args[k + 1] ?? '';
+  }
+  return '';
+}
+
+// Calls that hand a command to a shell or to a program: child_process's, and os.system, os.popen and subprocess's.
+const SHELL_OUT = /\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync|system|popen|run|call|check_call|check_output|Popen|getoutput|getstatusoutput)\s*\(/g;
+const STRING_LITERAL = /(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
+
+/**
+ * The commands inline code shells out to, as command lines. Guard reason (#282 review 2): `execSync('rm -rf <dir>')`
+ * and `os.system('rm -rf <dir>')` delete as the shell line would, so that line is judged like any other. A first
+ * string with a space is the line itself; otherwise the strings are its words (`spawnSync('rm', ['-rf', dir])`).
+ */
+function shellOuts(code) {
+  const lines = [];
+  for (const m of code.matchAll(SHELL_OUT)) {
+    let end = m.index + m[0].length; // past the call's closing bracket
+    for (let depth = 1; end < code.length && depth; end += 1) depth += code[end] === '(' ? 1 : code[end] === ')' ? -1 : 0;
+    const strings = [...code.slice(m.index + m[0].length, end).matchAll(STRING_LITERAL)].map((s) => s[2]);
+    if (!strings.length) continue;
+    lines.push(/\s/.test(strings[0]) ? strings[0] : strings.map((s) => (/\s/.test(s) ? `"${s}"` : s)).join(' '));
+  }
+  return lines;
 }
 
 const SHIELD = '\u0001';
@@ -298,8 +364,11 @@ function commandsOf(words) {
   return commandsIn(shielded).map((c) => ({ name: c.name, args: c.args.map((a) => (a.startsWith(SHIELD) ? a.slice(1) : a)) }));
 }
 
-/** Every recursive delete in `command`, wrapped shells and prefixes included, as `{ targets, dir }` or `{ computed }`. */
-function recursiveDeletes(command, cwd) {
+/**
+ * Every recursive delete in `command`, wrapped shells, prefixes and inline code's shell-outs included, as
+ * `{ targets, dir, find }`, `{ computed }` or `{ interpreter }`.
+ */
+function recursiveDeletes(command, cwd, depth = 0) {
   const out = [];
   for (const script of shellScripts(command, cwd)) {
     for (const seg of analyze(script.command, script.cwd)) {
@@ -312,13 +381,14 @@ function recursiveDeletes(command, cwd) {
           out.push({ interpreter: inline });
           continue;
         }
+        if (depth < 2) for (const line of shellOuts(inlineCode(cmd))) out.push(...recursiveDeletes(line, seg.dir, depth + 1));
         if (DELETERS.has(cmd.name)) {
           if (isRecursive(cmd.name, cmd.args)) out.push({ targets: targetsOf(cmd.name, cmd.args), dir: seg.dir });
           continue;
         }
         if (cmd.name === 'find') {
           const starts = findDeleteStarts(cmd.args);
-          if (starts) out.push({ targets: starts, dir: seg.dir });
+          if (starts) out.push({ targets: starts, dir: seg.dir, find: true });
           continue;
         }
         // `xargs rm -rf`, `parallel rm -rf`: the delete's own words are this command's arguments.
@@ -332,7 +402,7 @@ function recursiveDeletes(command, cwd) {
 }
 
 // Quotes are dropped first, so `r''m` and `"rm"` read as rm.
-const DELETE_WORD = /(?:^|[^\w-])(?:rm|rd|rmdir|del|erase|ri|remove-item|find|rimraf)(?:\.exe|\/[a-z])?(?![\w-])|rmtree|rm(?:dir)?sync|\brm\s*\(|directory\]::delete/i;
+const DELETE_WORD = /(?:^|[^\w-])(?:rm|rd|rmdir|del|erase|ri|remove-item|find|rimraf)(?:\.exe|\/[a-z])?(?![\w-])|rmtree|rm(?:dir)?sync|\brm\s*\(|directory\]::delete|\.delete\(\s*\$true/i;
 /** Whether `command` (or a script it wraps) names a delete: the hooks judge only those, so a crash can't stop the rest. */
 export const mayDelete = (command, cwd) => shellScripts(command, cwd).some((s) => DELETE_WORD.test(s.command.replace(/["']/g, '')));
 
@@ -343,6 +413,16 @@ const refusal = (problem) =>
 const interpreterRefusal = (what) =>
   `Refused by the recursive-delete guard: ${what} deletes recursively inside interpreter code, which this guard can't judge. ` +
   `Use a plain recursive delete of a literal path instead (\`rm -rf <path>\`, \`Remove-Item -Recurse <path>\`), which it can. ${AFTER}`;
+
+/**
+ * Why a find that deletes is refused for starting at `t`, or null. Guard reason (#282 review 2): find from a checkout's
+ * root walks its .git as well, so it is refused there, with a reason that points at a subfolder.
+ */
+function findFromRoot(del, t) {
+  if (!del.find || WILD.test(t)) return null;
+  const abs = resolveTarget(t, del.dir);
+  return fs.existsSync(path.join(abs, '.git')) ? `${abs} by find: find from a checkout root also walks its .git, so start it from a subfolder` : null;
+}
 
 /** The every-session verdict on `command` run from `cwd`: a refusal, or null. */
 export function deleteReason(command, cwd) {
@@ -355,7 +435,7 @@ export function deleteReason(command, cwd) {
     // Guard reason: with no target named, the targets come from a pipe, which this guard can't read.
     if (!del.targets.length) return refusal('no target named (its targets come from a pipe, or it is empty), which this guard cannot judge');
     for (const t of del.targets) {
-      const unknown = unknownTarget(t, del.dir);
+      const unknown = unknownTarget(t, del.dir) ?? findFromRoot(del, t);
       if (unknown) return refusal(unknown);
       places ??= protectedPlaces(cwd);
       // Guard reason (#282 review): without git the checkouts and worktrees can't be found, so nothing is judged safe.
@@ -368,8 +448,9 @@ export function deleteReason(command, cwd) {
 }
 
 // Guard reason (owner's rulings, 2026-12-04): each roster agent recursively deletes only in its own places, so a slip
-// can't reach another agent's worktree or scratch, the owner's files or the shared temp folder. Writers: their worktree
-// and their scratch folder; the merger and the read-only roles: inside the OS temp folder. The lead is not named here.
+// can't reach another agent's worktree or scratch, the owner's files or the shared temp folder. Writers (the scout too,
+// by the lead's decision): their worktree and their scratch folder; the merger and the read-only roles: inside the OS
+// temp folder, but not its claude or omni-scratch folders (TEMP_OFF_LIMITS). The lead is not named here.
 const DELETE_PLACES = {
   android: 'writer',
   windows: 'writer',
@@ -377,12 +458,16 @@ const DELETE_PLACES = {
   database: 'writer',
   'setup-writer': 'writer',
   'docs-writer': 'writer',
+  scout: 'writer',
   merger: 'temp',
   'omni-reviewer': 'temp',
   'test-runner': 'temp',
   'live-checker': 'temp',
-  scout: 'temp',
 };
+
+// Guard reason (owner's ruling, 2026-12-04): <temp>/claude/ holds the sessions' scratchpads and <temp>/omni-scratch/
+// the writers' scratch folders, so the temp-only roles delete in neither.
+const TEMP_OFF_LIMITS = ['claude', 'omni-scratch'];
 
 /**
  * A writer's scratch folder: `<OS temp>/omni-scratch/<its worktree's folder name>/`. It is derived from the worktree,
@@ -410,19 +495,20 @@ export function agentDeleteReason(name, command, cwd) {
   // Guard reason: without git this guard can't find the writer's worktree, so it refuses rather than guess.
   if (role === 'writer' && !gitWorks()) return refusal("any target: git can't run here, so this guard can't find your worktree");
   const temp = pathKey(os.tmpdir());
+  const offLimits = TEMP_OFF_LIMITS.map((n) => pathKey(path.join(os.tmpdir(), n)));
   const own = role === 'writer' ? ownWorktree(cwd) : null;
   const ownKey = own ? pathKey(own) : null;
   const scratch = own ? pathKey(scratchFolderOf(own)) : null;
   const where =
     role === 'writer'
       ? `your own worktree (${own ?? 'none: you are not in one'}) and your scratch folder (${own ? scratchFolderOf(own) : 'none'})`
-      : `the OS temp folder (${os.tmpdir()}), the only place ${name} deletes`;
+      : `the OS temp folder (${os.tmpdir()}) outside its ${TEMP_OFF_LIMITS.join(' and ')} folders, the only place ${name} deletes`;
   for (const del of dels) {
     if (del.interpreter) return interpreterRefusal(del.interpreter);
     // Guard reason: stdin or an empty pipe supplies these targets, which this guard can't place.
     if (del.computed || !del.targets.length) return refusal('targets this guard cannot see');
     for (const t of del.targets) {
-      const problem = unknownTarget(t, del.dir);
+      const problem = unknownTarget(t, del.dir) ?? findFromRoot(del, t);
       if (problem) return refusal(problem);
       const abs = resolveTarget(t, del.dir);
       const glob = WILD.test(t);
@@ -431,7 +517,7 @@ export function agentDeleteReason(name, command, cwd) {
       const inPlace =
         role === 'writer'
           ? (ownKey && (glob ? within(key, ownKey) : strictlyIn(key, ownKey))) || (scratch && within(key, scratch))
-          : strictlyIn(key, temp);
+          : strictlyIn(key, temp) && !offLimits.some((o) => within(key, o));
       if (!inPlace) return refusal(`${t}, outside ${where}`);
     }
   }

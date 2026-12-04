@@ -23,6 +23,8 @@ before(() => {
   fs.mkdirSync(path.join(temp, 't282', 'x'), { recursive: true });
   fs.mkdirSync(path.join(temp, 'omni-scratch', 'w1', 'x'), { recursive: true }); // the writer's scratch folder
   fs.mkdirSync(path.join(temp, 'omni-scratch', 'w2', 'x'), { recursive: true }); // another writer's
+  fs.mkdirSync(path.join(temp, 'omni-scratch', 'w1x', 'x'), { recursive: true }); // a writer whose name starts with w1
+  fs.mkdirSync(path.join(home, 'projects', 'old'), { recursive: true });
 });
 
 /** Run `script` (with `name` as its argument, as an agent's frontmatter does) on `command` from `cwd`. */
@@ -209,8 +211,10 @@ describe('recursive delete by role: each named agent only in its own places', ()
     ];
     expectAll(allowed, (cmd, tool) => asAgent('api', cmd, tool), { deny: false });
   });
-  it('allows the merger and the read-only roles only inside the OS temp folder', () => {
-    for (const name of ['merger', 'omni-reviewer', 'test-runner', 'live-checker', 'scout']) {
+  // Owner's ruling (2026-12-04, narrowing ruling 1): strictly inside the OS temp folder, but never under <temp>/claude/
+  // (the sessions' scratchpads) or <temp>/omni-scratch/ (the writers' scratch).
+  it('allows the merger and the read-only roles only inside the OS temp folder, outside its claude and omni-scratch folders', () => {
+    for (const name of ['merger', 'omni-reviewer', 'test-runner', 'live-checker']) {
       const run = (cmd, tool) => asAgent(name, cmd, tool);
       const denied = [
         ['Bash', 'rm -rf node_modules', OUTSIDE],
@@ -218,10 +222,32 @@ describe('recursive delete by role: each named agent only in its own places', ()
         ['Bash', `rm -rf "${posix(main)}/apps/x"`, OUTSIDE],
         ['Bash', `rm -rf "${posix(temp)}"`, OUTSIDE],
         ['Bash', `rm -rf "${posix(temp)}"/*`, OUTSIDE],
+        ['Bash', `rm -rf "${scratch()}/x"`, OUTSIDE],
+        ['Bash', `rm -rf "${posix(temp)}/omni-scratch"`, OUTSIDE],
+        ['Bash', `rm -rf "${posix(temp)}/claude"`, OUTSIDE],
+        ['PowerShell', `Remove-Item -Recurse -Force "${path.join(temp, 'claude', 's', '1', 'scratchpad', 'x')}"`, OUTSIDE],
+        ['Bash', `rm -rf "${posix(temp)}/claude/"*`, OUTSIDE],
       ];
       expectAll(denied, run, { deny: true });
-      expectAll([['Bash', `rm -rf "${posix(temp)}/t282/x"`], ['Bash', `rm -rf "${scratch()}/x"`]], run, { deny: false });
+      expectAll([['Bash', `rm -rf "${posix(temp)}/t282/x"`], ['Bash', `rm -rf "${posix(temp)}/claudette/x"`]], run, { deny: false });
     }
+  });
+  // Lead's decision (2026-12-04): the scout deletes as a writer does, in its own worktree and its own scratch folder.
+  it('keeps the scout to its own worktree and scratch folder, as a writer', () => {
+    const run = (cmd, tool) => asAgent('scout', cmd, tool);
+    expectAll([['Bash', 'rm -rf node_modules'], ['Bash', `rm -rf "${scratch()}/x"`]], run, { deny: false });
+    expectAll([['Bash', `rm -rf "${posix(temp)}/t282/x"`, OUTSIDE], ['Bash', `rm -rf "${posix(temp)}/omni-scratch/w2/x"`, OUTSIDE]], run, { deny: true });
+  });
+  it("keeps a writer out of a scratch folder whose name only starts with its own (w1 against w1x)", () => {
+    const run = (cmd, tool) => asAgent('api', cmd, tool);
+    const denied = [
+      ['Bash', `rm -rf "${posix(temp)}/omni-scratch/w1x/x"`, OUTSIDE],
+      ['Bash', `rm -rf "${posix(temp)}/omni-scratch/w1x"`, OUTSIDE],
+      ['Bash', `rm -rf "${posix(temp)}/omni-scratch/"w1*`, OUTSIDE],
+      ['Bash', `rm -rf "${scratch()}/../w1x"`, OUTSIDE],
+    ];
+    expectAll(denied, run, { deny: true });
+    expectAll([['Bash', `rm -rf "${scratch()}/x"`]], run, { deny: false });
   });
   it('leaves the lead to the every-session rules, and refuses a name with no delete places', () => {
     const cmd = `rm -rf "${posix(main)}/apps/x"`;
@@ -333,17 +359,21 @@ describe('fix round 1: a glob is judged by what it can match', () => {
   });
 });
 
+// Fix round 2, item 7: find from a checkout root is refused because it walks the checkout's .git as well.
+const FIND_ROOT = /find from a checkout root also walks its \.git, so start it from a subfolder/;
+
 describe('fix round 1: find, judged by its start folders, and interpreter deletes', () => {
   const posix = (p) => p.replaceAll('\\', '/');
   const run = (cmd, tool) => everySession(cmd, { tool });
   it('denies find -delete or -exec/-execdir with a delete from a protected start, or an unknown one', () => {
     const denied = [
-      ['Bash', `find "${posix(main)}" -delete`, /main checkout/i],
+      ['Bash', `find "${posix(main)}" -delete`, FIND_ROOT],
       ['Bash', 'find ~/.claude -delete', /\.claude/],
-      ['Bash', 'find . -delete', /checkout|\.git/i],
-      ['Bash', 'find -delete', /checkout|\.git/i],
+      ['Bash', 'find . -delete', FIND_ROOT],
+      ['Bash', 'find -delete', FIND_ROOT],
       ['Bash', 'find ~/.claude -mindepth 1 -exec rm -f {} +', /\.claude/],
-      ['Bash', 'find -L . -name dist -execdir rm -rf {} +', /checkout|\.git/i],
+      ['Bash', 'find -L . -name dist -execdir rm -rf {} +', FIND_ROOT],
+      ['Bash', 'find . -name dist -exec rm -rf {} +', FIND_ROOT],
       ['Bash', 'find "$X" -name "*.tmp" -delete', /variable/i],
     ];
     expectAll(denied, run, { deny: true });
@@ -383,6 +413,94 @@ describe('fix round 1: find, judged by its start folders, and interpreter delete
       ['PowerShell', `[IO.Directory]::Delete('${temp}\\t282\\x')`],
       ['Bash', 'git commit -q -m "shutil.rmtree and rimraf are refused"'],
       ['Bash', 'npx -y pnpm@12.4.1 test:hooks'],
+    ];
+    expectAll(allowed, run, { deny: false });
+  });
+});
+
+describe('fix round 2: path spellings, spaced cd, common parameters and interpreter forms', () => {
+  const posix = (p) => p.replaceAll('\\', '/');
+  const run = (cmd, tool) => everySession(cmd, { tool });
+  // Item 1: cmd and PowerShell drop a path part's trailing dots and spaces, and read a FileSystem:: provider path.
+  it('denies a protected place spelled with trailing dots or spaces (Windows)', (t) => {
+    if (!isWin) return t.skip('Windows path rule');
+    const denied = [
+      ['PowerShell', `Remove-Item -Recurse -Force '${main}.'`, /main checkout/i],
+      ['PowerShell', `Remove-Item -Recurse -Force "${main}. ."`, /main checkout/i],
+      ['PowerShell', `cmd /c rd /s /q "${main}..."`, /main checkout/i],
+      ['PowerShell', 'Remove-Item -Recurse -Force "~\\.claude."', /\.claude/],
+      ['PowerShell', `Remove-Item -Recurse -Force '${main}\\.git.'`, /\.git/],
+      ['PowerShell', `Remove-Item -Recurse -Force "${main}\\.claude\\worktrees\\w1 "`, /checkout/i],
+      ['PowerShell', `Set-Location "${main}."; Remove-Item -Recurse -Force .`, /main checkout/i],
+    ];
+    expectAll(denied, run, { deny: true });
+    expectAll([['PowerShell', `Remove-Item -Recurse -Force "${wt}\\apps\\x."`]], run, { deny: false });
+  });
+  it('denies a protected place behind a FileSystem:: provider prefix, and refuses any other provider path', () => {
+    const denied = [
+      ['PowerShell', `Remove-Item -Recurse -Force 'Microsoft.PowerShell.Core\\FileSystem::${main}'`, /main checkout/i],
+      ['PowerShell', `Remove-Item -Recurse -Force 'FileSystem::${main}'`, /main checkout/i],
+      ['PowerShell', `Remove-Item -Recurse -Force -LiteralPath 'FileSystem::${home}\\.claude'`, /\.claude/],
+      ['PowerShell', 'Remove-Item -Recurse -Force Registry::HKEY_CURRENT_USER\\Software\\x', /provider/i],
+    ];
+    expectAll(denied, run, { deny: true });
+    expectAll([['PowerShell', `Remove-Item -Recurse -Force 'FileSystem::${path.join(temp, 't282', 'x')}'`]], run, { deny: false });
+    const writer = (cmd, tool) => guard('git-guard.mjs', cmd, { tool, name: 'api' });
+    expectAll([['PowerShell', `Remove-Item -Recurse -Force 'FileSystem::${main}\\apps\\x'`, /outside/i]], writer, { deny: true });
+    expectAll([['PowerShell', `Remove-Item -Recurse -Force 'FileSystem::${wt}\\apps\\x'`]], writer, { deny: false });
+  });
+  // Item 2: cmd's cd takes the rest of its line as one folder; other shells fail a cd with two words.
+  it("judges cmd's cd /d with a spaced folder as that folder, and a spaced cd elsewhere as an unknown folder", () => {
+    const denied = [
+      ['PowerShell', `cmd /c "cd /d ${home} && rd /s /q .claude"`, /\.claude/],
+      ['Bash', `cmd //c "cd /d ${home} && rd /s /q .claude"`, /\.claude/],
+      ['Bash', `cd ${posix(home)} && rm -rf .claude`, /folder this guard can't know/i],
+      ['PowerShell', `cd ${home}; Remove-Item -Recurse .claude`, /folder this guard can't know/i],
+    ];
+    expectAll(denied, run, { deny: true });
+    const allowed = [
+      ['PowerShell', `cmd /c "cd /d ${home} && rd /s /q projects\\old"`],
+      // A block's closing brace after the folder is no second word.
+      ['PowerShell', `if ($true) { cd "${temp}" }; Remove-Item -Recurse t282\\x`],
+    ];
+    expectAll(allowed, run, { deny: false });
+  });
+  // Item 6: PowerShell's common parameters take a value, which is no target.
+  it("reads PowerShell's common parameters and their values as no target", () => {
+    const merger = (cmd, tool) => guard('git-guard.mjs', cmd, { tool, name: 'merger' });
+    const x = path.join(temp, 't282', 'x');
+    const allowed = [
+      ['PowerShell', `Remove-Item -Recurse -Force "${x}" -ErrorAction SilentlyContinue`],
+      ['PowerShell', `Remove-Item -Recurse -Force "${x}" -ea 0`],
+      ['PowerShell', `Remove-Item -Recurse "${x}" -ErrorVariable ev -WarningAction Ignore`],
+      ['PowerShell', `Remove-Item -Recurse "${x}" -ev err -wa 0 -OutVariable o -InformationAction Ignore`],
+      ['PowerShell', `Remove-Item -Recurse "${x}" -ErrorA Stop`],
+    ];
+    expectAll(allowed, merger, { deny: false });
+    expectAll([['PowerShell', `Remove-Item -Recurse -ErrorAction Stop "${main}"`, /main checkout/i]], run, { deny: true });
+  });
+  // Item 8: the cheap interpreter forms of ruling 3.
+  it('denies combined interpreter flags, .Delete($true) on a folder object, and judges a shell-out by its inner command', () => {
+    const PLAIN = /plain recursive delete/i;
+    const denied = [
+      ['Bash', `node -pe "require('fs').rmSync('apps/x',{recursive:true})"`, PLAIN],
+      ['Bash', `node --eval="require('fs').rmSync('apps/x',{recursive:true})"`, PLAIN],
+      ['Bash', `python -Ic "import shutil; shutil.rmtree('apps/x')"`, PLAIN],
+      ['PowerShell', `(Get-Item '${temp}\\t282\\x').Delete($true)`, PLAIN],
+      ['PowerShell', `[System.IO.DirectoryInfo]::new('${temp}\\t282\\x').Delete($true)`, PLAIN],
+      ['PowerShell', `$d = Get-Item '${temp}\\t282\\x'; $d.Delete($true)`, PLAIN],
+      // A string command splits at spaces as its shell would, so these name a place without one.
+      ['Bash', `node -e "require('child_process').execSync('rm -rf ~/.claude')"`, /\.claude/],
+      ['Bash', `node -e "require('child_process').spawnSync('rm', ['-rf', '${posix(main)}'])"`, /main checkout/i],
+      ['Bash', `python -c "import os; os.system('rm -rf ~/.claude')"`, /\.claude/],
+      ['Bash', `python3 -c "import subprocess; subprocess.run(['rm', '-rf', '${posix(main)}'])"`, /main checkout/i],
+    ];
+    expectAll(denied, run, { deny: true });
+    const allowed = [
+      ['Bash', `node -e "require('child_process').execSync('rm -rf apps/x/dist', { stdio: 'inherit' })"`],
+      ['Bash', `python -c "import os; os.system('rm -rf apps/x/dist')"`],
+      ['PowerShell', '(Get-Item apps\\x\\b.txt).Delete()'],
+      ['Bash', 'git commit -q -m "(Get-Item x).Delete($true) is refused"'],
     ];
     expectAll(allowed, run, { deny: false });
   });

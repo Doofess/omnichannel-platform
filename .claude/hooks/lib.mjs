@@ -87,6 +87,21 @@ export function absPath(p, base) {
   return path.resolve(normalizePath(base ?? process.cwd()), normalizePath(p));
 }
 
+// Guard reason (#282 review 2): cmd and PowerShell read `C:\repo.` and `C:\repo. .` as C:\repo, and PowerShell reads
+// `FileSystem::C:\repo` as C:\repo, so a shell's path is judged as they read it, not as Node's file calls would.
+const FS_PROVIDER = /^(?:Microsoft\.PowerShell\.Core\\)?FileSystem::/i;
+/** A path a shell names, as Windows shells read it: no FileSystem:: prefix, and on Windows no part's trailing dots or spaces. */
+export function shellPath(p) {
+  if (typeof p !== 'string') return p;
+  const s = p.replace(FS_PROVIDER, '');
+  if (process.platform !== 'win32') return s;
+  // A part left empty (`...`, `. .`) names the folder it is in, as `.` does.
+  return s.split(/([\\/])/).map((part, i) => (i % 2 || part === '.' || part === '..' ? part : part.replace(/[. ]+$/, ''))).join('');
+}
+
+/** Is `p` a PowerShell provider path other than the file system's (`Registry::...`, `Env::...`)? */
+export const otherProviderPath = (p) => typeof p === 'string' && shellPath(p).includes('::');
+
 export const toPosix = (p) => p.replaceAll('\\', '/');
 
 /**
@@ -331,21 +346,33 @@ function splitKeywords(seg) {
 
 // Guard reason (#274): `~`, `-`, a bare `cd` and a variable or glob name a folder this parser cannot know, so the folder
 // becomes unknown (null) and git-guard refuses a git write there rather than judge it in the folder it guessed.
-const unresolvable = (t) => t === null || t === '-' || t.startsWith('~') || /[$%`*?]/.test(t);
+const unresolvable = (t) => t === null || t === '-' || t.startsWith('~') || /[$%`*?]/.test(t) || otherProviderPath(t);
 /** `target` resolved from `base`; null (unknown) when the target is unresolvable, or relative to an unknown base. */
 function resolveFrom(target, base) {
   if (unresolvable(target)) return null;
-  if (base === null && !path.isAbsolute(normalizePath(target))) return null;
-  return absPath(target, base);
+  const t = shellPath(target);
+  if (base === null && !path.isAbsolute(normalizePath(t))) return null;
+  return absPath(t, base);
 }
 
-/** The folder a `cd`-like command's arguments name, or null when none is named. */
+/** The folder a `cd`-like command's arguments name: null when none is named, false when it can't be known. */
 function cdTarget(args) {
+  let cmdDrive = false;
   for (let k = 0; k < args.length; k += 1) {
     if (/^-(path|literalpath)$/i.test(args[k])) return args[k + 1] ?? null;
     // cmd's `cd /d <dir>`: `/d` also changes drive. In Git Bash `/d` alone is the D: drive, so only a following word makes it cmd's.
-    if (/^\/d$/i.test(args[k]) && k + 1 < args.length) continue;
-    if (!args[k].startsWith('-')) return args[k];
+    if (/^\/d$/i.test(args[k]) && k + 1 < args.length) {
+      cmdDrive = true;
+      continue;
+    }
+    if (args[k].startsWith('-')) continue;
+    const more = args.slice(k + 1);
+    const end = more.findIndex((a) => a.startsWith('-')); // PowerShell's parameters after the folder (`-ErrorAction Stop`)
+    const words = (end < 0 ? more : more.slice(0, end)).filter((a) => !/^[)}]+$/.test(a)); // a block's closing `}` or `)`
+    if (!words.length) return args[k];
+    // Guard reason (#282 review 2): cmd's cd takes the rest of its line as one folder (`cd /d C:\Users\Home Office`),
+    // while Bash and PowerShell fail a cd given two words, so only cmd's `/d` form is joined and any other is unknown.
+    return cmdDrive ? [args[k], ...words].join(' ') : false;
   }
   return null;
 }
@@ -393,7 +420,8 @@ export function analyze(command, cwd) {
       const t = cdTarget(words.slice(1));
       if (PUSHES.has(name)) pushed.push(dir);
       // Push-Location with no folder pushes and stays; a bare cd or pushd goes home or swaps folders (unknown).
-      if (!(t === null && name === 'push-location')) dir = resolveFrom(t, dir);
+      if (t === false) dir = null;
+      else if (!(t === null && name === 'push-location')) dir = resolveFrom(t, dir);
       info.dir = dir;
     } else if (POPS.has(name)) {
       // Guard reason (#274): popd returns to the folder pushd left; with nothing pushed in this command, or with an

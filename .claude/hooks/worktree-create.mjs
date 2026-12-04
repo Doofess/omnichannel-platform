@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { git, mainCheckoutOf, pathKey, readInput, topLevel, worktreeBranch } from './lib.mjs';
+import { scratchFolderOf } from './recursive-delete.mjs';
 
 function fail(message) {
   process.stderr.write(`[worktree-create] ${message}\n`);
@@ -48,6 +49,10 @@ if (!reopen) {
   const add = git(['worktree', 'add', '-q', ...args], { cwd: source });
   if (!add.ok) fail(`git worktree add failed: ${add.stderr}`);
 }
+
+// The writer's scratch folder, the one temp place its recursive deletes may reach (recursive-delete.mjs), made here so
+// its agent file can name it as ready.
+fs.mkdirSync(scratchFolderOf(dir), { recursive: true });
 
 // .worktreeinclude: Claude Code skips it once a WorktreeCreate hook exists, so the hook copies its files (the local settings among them).
 // As in Claude Code, a listed file is copied only when git ignores it, so a tracked file keeps its committed text.
