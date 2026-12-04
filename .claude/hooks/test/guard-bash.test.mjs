@@ -158,6 +158,9 @@ describe('guard-bash: a selection by name that feeds a kill', () => {
     ['PowerShell', 'Get-Process node | % Kill'],
     ['Bash', 'cmd //c "for /f \\"tokens=2\\" %p in (\'tasklist ^| findstr node\') do taskkill /PID %p /F"'],
     ['Bash', 'powershell -Command "Get-Process node | ForEach-Object { Stop-Process -Id $_.Id }"'],
+    // PR #290 review, item 4: beside a by-name listing, only the shell's own job ($!) or itself ($PID) is exempt.
+    ['Bash', 'ps; kill $pid'],
+    ['Bash', 'node server.js & sleep 3; ps; kill $! $other'],
   ];
   for (const [tool, cmd] of denied) {
     it(`denies ${tool}: ${cmd}`, () => {
@@ -180,6 +183,10 @@ describe('guard-bash: a selection by name that feeds a kill', () => {
     ['Bash', 'pgrep -fl vite'],
     ['Bash', 'tasklist | findstr node'],
     ['Bash', 'npm run dev & sleep 5; kill $!'],
+    // PR #290 review, item 4: `kill $!` and `Stop-Process -Id $PID` name one process even beside a by-name listing.
+    ['Bash', 'node server.js & sleep 3; ps; kill $!'],
+    ['Bash', 'node server.js & sleep 3; ps; kill -9 $!'],
+    ['PowerShell', 'Start-Sleep 1; Get-Process node; Stop-Process -Id $PID'],
     ['Bash', 'git commit -m "(Get-Process node).Kill() is refused now"'],
   ];
   for (const [tool, cmd] of allowed) {
