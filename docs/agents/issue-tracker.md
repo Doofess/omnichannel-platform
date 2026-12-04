@@ -2,6 +2,8 @@
 
 Issues and specs for this repo live as GitHub issues on `Doofess/omnichannel-platform`. Use the `gh` CLI for all operations.
 
+Only the lead (the main session) runs gh writes: creating, commenting, labelling, closing, claiming and resolving issues, and commenting on, labelling or closing pull requests. Every subagent is gh read-only (owner's ruling, 2026-12-04) and puts what it needs written in its report, for the lead to run.
+
 ## Conventions
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
