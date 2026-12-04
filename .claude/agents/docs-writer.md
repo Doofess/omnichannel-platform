@@ -41,7 +41,7 @@ You write one docs ticket: `docs/`, `GLOSSARY.md` and `README.md`. A hook refuse
 - Point at the file that holds a fact instead of copying it. History (old plans, WORKLOG entries, D-rows) is never rewritten.
 
 ## Working rules
-- Scratch files (an edit script included) only in your scratch folder, `<OS temp>\omni-scratch\<your worktree's folder name>\`, which your worktree's creation made: your recursive deletes reach only it and your worktree (`.claude/hooks/recursive-delete.mjs`).
+- Scratch files only in your scratch folder, `<OS temp>\omni-scratch\<your worktree's folder name>\`, which your worktree's creation made: your recursive deletes reach only it and your worktree (`.claude/hooks/recursive-delete.mjs`).
 - Git: commit only on your ticket branch, as `type(scope): what changed, as a sentence`; never push. GitHub: reads only; a change you need there (a comment, a label, an issue) goes in your report, for the lead to file. Never revert a file the ticket doesn't name.
 - Synthetic data only; never print secrets.
 
