@@ -5,8 +5,8 @@
   "files": [
     {
       "path": ".gitattributes",
-      "bytes": 707,
-      "sha256": "0dde119df5422e5f160a478eff2473087a107e8779ae2511846fcac90f1f46a6"
+      "bytes": 1407,
+      "sha256": "6bd9ebaa7066a185b5539a7f5a2a28f52d713990f3e8ffb0231f5de1dcce788e"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 8540,
-      "sha256": "02d244da8151a2daabc0674033ffc26d53c6513a2d32cc38d1dd3925c3e8bf8b"
+      "bytes": 8954,
+      "sha256": "2aa5bd4c98b0c1d408991cf9b376bd73ca1cd5576fe400bff54e642d18ad3bcb"
     },
     {
       "path": "deploy/worker/omni-worker.service",

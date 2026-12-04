@@ -11,7 +11,7 @@
 //   (`['sudo', 'gh', ...]`);
 // - a script file written and then run (`bash x.sh`, `node x.js`, `source x`), or a shell reading a file on stdin;
 // - the token read from gh's own files (`cat "$APPDATA/GitHub CLI/hosts.yml"`) rather than asked of gh.
-import { analyze, commandName, parseCommand, shellScripts } from './lib.mjs';
+import { analyze, commandName, parseCommand, replaceHeredocs, shellScripts } from './lib.mjs';
 
 // The gh reads, by command group: each group's subcommands that only read. The subcommand must follow its group
 // directly: an option between them (`gh pr -R view close`) could take the next word as its value, so that is refused.
@@ -176,8 +176,9 @@ function textCalls(text) {
   return calls;
 }
 
-// Heredocs: `<<EOF` or `<<'EOF'`, the rest of its line, and the body up to the closing delimiter.
-const HEREDOC = /(<<-?\s*(['"]?)([A-Za-z_]\w*)\2)([^\n]*)\n([\s\S]*?)\n[ \t]*\3(?=\n|$)/g;
+// What a heredoc's opener and body leave in the text read here (lib.mjs's replaceHeredocs keeps the opener line's
+// rest): a stdin redirect, so the shell it feeds still reads stdin, and no `<<` a later pass could take for an opener.
+const HEREDOC_STDIN = '< HEREDOC';
 
 /** `text` cut at `&&`, `||`, `;` and newlines into pipelines, and each at `|` into stages, outside quotes and blocks. */
 function pipelines(text) {
@@ -262,7 +263,7 @@ function codeOf({ name, words }) {
 /** The texts a shell or interpreter in `command` may run as code. */
 function textsRun(command, cwd) {
   const texts = [];
-  for (const stages of pipelines(command.replace(HEREDOC, '$1$4'))) {
+  for (const stages of pipelines(replaceHeredocs(command, () => HEREDOC_STDIN))) {
     stages.forEach((stage, n) => {
       for (const seg of analyze(stage, cwd)) {
         const runner = runnerOf(seg);
@@ -328,9 +329,9 @@ function substitutions(text, quoted = true) {
 /** The substitution bodies a shell runs in `text`, heredoc bodies included. */
 function substituted(text) {
   const bodies = [];
-  const line = text.replace(HEREDOC, (...m) => {
-    if (!m[2]) bodies.push(...substitutions(m[5], false));
-    return m[1] + m[4];
+  const line = replaceHeredocs(text, ({ quoted, body }) => {
+    if (!quoted) bodies.push(...substitutions(body, false));
+    return HEREDOC_STDIN;
   });
   return [...substitutions(line), ...bodies];
 }

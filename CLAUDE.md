@@ -20,7 +20,7 @@ The owner types the phases of Matt Pocock's chain for each slice: `/mattpocock-s
 6. `test-runner` runs CI's checks on the integration branch.
 7. One pull request per spec, closing its issues as `docs/agents/issue-tracker.md` (How work closes) says, then the `pre-merge-review` skill and the merge it prescribes (`environment.md`).
 
-- Fix rounds resume the same builder in its worktree.
+- Fix rounds resume the same builder in its worktree, and re-reviews the same reviewer, for at most two fix rounds. From the third (or sooner, when its context is large) a fresh agent of the same area takes over, its brief naming the old branch, the findings and the scratch files.
 - Before saying done, fixed or passing, quote the check's output from this turn.
 - Bugs and failures: `mattpocock-skills:diagnosing-bugs` first.
 
@@ -44,7 +44,7 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 | `whatsapp-reader` | reads the WhatsApp Business account (templates and their review status, phone numbers, onboarding state); the only holder of the WhatsApp server, with its read tools only (`tools.md`) |
 
 - Run three to four at once. Each writer (each agent with an area in Ticket routing) works in its own worktree, so parallel tickets never share files; the local Supabase stack and the Android gate wait for machine-wide slots (`scripts/lock/slot.mjs`).
-- Hooks enforce each agent's edit area (`.claude/hooks/agent-areas.mjs`) and, in `git-guard.mjs`, its git verbs, the read-only roles' gh calls, its recursive-delete places and the files a writer's commit records, failing closed.
+- Hooks enforce each agent's edit area (`.claude/hooks/agent-areas.mjs`) and, in `git-guard.mjs`, its git verbs, its gh calls (reads only: the lead files GitHub changes), its recursive-delete places and the files a writer's commit records, failing closed.
 - The roster sets its own model: leave `model` off its dispatches, except to raise it for one hard task (a concurrency path, a tricky bug), since a `model` on the call replaces theirs. Set `model` on every other Agent call: `Explore` (Haiku) for searches and reading, and `Plan` or `general-purpose` with the model the work needs.
 - `merger`, `test-runner`, `live-checker`, `scout` and `whatsapp-reader` skip `CLAUDE.md`, and `Explore` and `Plan` load neither it nor the rules: give them what they need.
 - Check every report against its diff.
@@ -52,7 +52,7 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 ## Worktrees
 
 - Claude Code makes every worktree (a writer's, or EnterWorktree's) through the `WorktreeCreate` hook, `.claude/hooks/worktree-create.mjs`: under the main checkout's `.claude/worktrees/`, from the caller's HEAD, with the `.worktreeinclude` files copied and dependencies installed.
-- Nothing removes those worktrees: once the spec's fix pass is done and its pull request is ready, remove each with `git worktree remove <path>` (each is about 300 MB), then its scratch folder, `%TEMP%\omni-scratch\<worktree folder>\`, by that path written out in full.
+- Nothing removes those worktrees: once the spec's fix pass is done and its pull request is ready, remove each with `git worktree remove <path>` (each is about 300 MB), then its scratch folder, `%TEMP%\omni-scratch\<worktree folder>\`, and the spec's flow scratch folders, `%TEMP%\omni-flow\<job>\`, each by its path written out in full.
 - In a worktree session, git runs as plain single commands from the worktree root, never aimed at the main checkout or a sibling worktree. Anything longer goes in a script file.
 - A brief names repo-relative paths, which resolve inside the writer's own worktree, never absolute paths into the main checkout or another worktree: the area hook refuses a writer's edits there.
 
@@ -61,7 +61,7 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 - `.claude/rules/tools.md` lists what is switched on, where it loads and its known limits.
 - Once per PC: `npx -y pnpm@12.4.1 setup:kotlin-lsp`, `npx -y pnpm@12.4.1 setup:android` (`environment.md`), and `"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false` in `.claude/settings.local.json`. Once per clone: claude-setup's `install.ps1 -Project <clone>`, for Matt Pocock's plugin. The SessionStart note warns when one is missing.
 - Language servers advise; `pnpm typecheck`, the tests and the Android gate decide when they disagree.
-- Edit files with Edit and Write; docs keep their line endings (`docs.md`).
+- Editing docs: `.claude/rules/docs.md`.
 - Keep output small: quiet flags, `tail`, only failures; read long docs by heading with `offset` and `limit`.
 - Read-only side work (wide searches, long reads, web research) can go to Antigravity through `agy-ask`.
 
@@ -81,7 +81,7 @@ Single-context: one root `GLOSSARY.md`; decisions are the D-rows in `docs/DECISI
 
 ### Ticket routing
 
-One builder's area per ticket, named under the ticket's `## Area`. A vertical feature splits into at most four tickets, `database` → `api` → `windows` → `android`, linked by "blocked by", so the schema and contract settle before the apps use them. A D431 pair is two tickets, the Windows one first (it adds the copy), the Android one blocked by it. A builder needing a change outside its area (copy, a generated file) names it in its report for the lead to route. The areas are the area hook's (`.claude/hooks/agent-areas.mjs`, generated output in its `GENERATED`):
+One builder's area per ticket, named under the ticket's `## Area`. A vertical feature splits into at most four tickets, `database` → `api` → `windows` → `android`, linked by "blocked by", so the schema and contract settle before the apps use them. A D431 pair is two tickets, the Windows one first (it adds the copy), the Android one blocked by it. Tickets that only share a file get no "blocked by" edge: they run in parallel, and each settles its conflict at its tip merge. A builder needing a change outside its area (copy, a generated file) names it in its report for the lead to route. The areas are the area hook's (`.claude/hooks/agent-areas.mjs`, generated output in its `GENERATED`):
 
 - `database`: `supabase/`, `tests/integration/`.
 - `api`: `apps/api/`, and `packages/` booking-domain, api-contract, api-client, member-import and branch-setup; in `apps/android/`, only the Kotlin models `openapi:kotlin` writes.
