@@ -24,7 +24,7 @@ hooks:
       hooks:
         - type: command
           command: node
-          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "live-checker"]
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs", "git-guard", "live-checker"]
           timeout: 10
           onFailure: block
 ---
