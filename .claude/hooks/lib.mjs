@@ -371,6 +371,80 @@ export function resolveRepo(command, cwd) {
   return topLevel(last) ?? topLevel(cwd);
 }
 
+// ---------- wrapper shells ----------
+
+const POSIX_SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
+const PWSH = new Set(['pwsh', 'powershell', 'pwsh-preview']);
+const START = new Set(['start-process', 'saps', 'start']);
+// powershell.exe accepts any unambiguous prefix of -Command (`-c` … `-Command`), with `-` or `/`.
+const PS_COMMAND = /^[-/]c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i;
+const PS_ENCODED = /^[-/](?:e|ec|en\w*)$/i; // -EncodedCommand and its prefixes: base64 of UTF-16LE text
+const PS_FILE = /^[-/](?:f|fi|fil|file)$/i;
+const PS_VALUED = /^[-/](?:ex\w*|ep|w|wi\w*|wd|wo\w*|config\w*|of|ou\w*|if|inp\w*|settingsfile|psconsolefile|v|ver\w*)$/i;
+const START_VALUED = /^-(?:verb|windowstyle|wo\w*|wd|redirectstandard\w*|rs[eio]|cred\w*|environment)$/i;
+
+/** The script one segment hands to a wrapper shell, or null. */
+function wrappedScript({ name, words }) {
+  const args = words.slice(1);
+  if (POSIX_SHELLS.has(name)) {
+    // `bash -c '<script>'`, `bash -lc '<script>'`: the word after the option holding `c` is the script.
+    const k = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
+    return k >= 0 && k + 1 < args.length ? args[k + 1] : null;
+  }
+  if (PWSH.has(name)) {
+    for (let k = 0; k < args.length; k += 1) {
+      const a = args[k];
+      if (PS_COMMAND.test(a)) return args.slice(k + 1).join(' '); // the rest of the line is the command
+      if (PS_ENCODED.test(a)) return args[k + 1] ? Buffer.from(args[k + 1], 'base64').toString('utf16le') : null;
+      if (PS_FILE.test(a)) return null; // a script file: its text is not on the line
+      if (PS_VALUED.test(a)) k += 1;
+      else if (!/^[-/]/.test(a)) return name === 'powershell' ? args.slice(k).join(' ') : null; // Windows PowerShell's default is -Command, pwsh's is -File
+    }
+    return null;
+  }
+  if (name === 'cmd') {
+    // `cmd /c <line>`, `cmd //c` from Git Bash, `/k` keeps the window but runs the line all the same.
+    const k = args.findIndex((a) => /^[/-]{1,2}[ck]$/i.test(a));
+    return k >= 0 ? args.slice(k + 1).join(' ') : null;
+  }
+  if (START.has(name)) {
+    // Start-Process <file> [<argument list>]: the list is a PowerShell array (`'/IM','node.exe'`) or one string.
+    let file = null;
+    const list = [];
+    for (let k = 0; k < args.length; k += 1) {
+      const a = args[k];
+      if (/^-(?:filepath|path|fp)$/i.test(a)) file = args[(k += 1)] ?? file;
+      else if (/^-(?:argumentlist|args|al)$/i.test(a)) list.push(args[(k += 1)] ?? '');
+      else if (START_VALUED.test(a)) k += 1;
+      else if (/^-/.test(a)) continue; // a switch: -Wait, -NoNewWindow, -PassThru
+      else if (a === '' && name === 'start' && file === null) continue; // cmd's `start "" <program>`: the empty title
+      else if (file === null) file = a;
+      else list.push(a);
+    }
+    return file ? [file, ...list.flatMap((l) => l.split(','))].join(' ') : null;
+  }
+  if (name === 'eval') return args.join(' ');
+  return null;
+}
+
+// Guard reason: wrapping a refused command in another shell is the obvious next try after a refusal, so a guard judges
+// the wrapped script as well (`bash -c`, `pwsh -c|-Command`, `cmd /c`, `Start-Process`, `eval`, nested up to 3 deep).
+const WRAP_DEPTH = 3;
+
+/**
+ * Every script `command` runs, as `{ command, cwd }`: the command itself first, then the script each wrapper shell in it
+ * is handed, nested wrappers included. A guard runs its checks on each one.
+ */
+export function shellScripts(command, cwd, depth = 0) {
+  const out = [{ command: String(command ?? ''), cwd }];
+  if (depth >= WRAP_DEPTH) return out;
+  for (const seg of analyze(command, cwd)) {
+    const inner = wrappedScript(seg);
+    if (inner && inner.trim()) out.push(...shellScripts(inner, seg.dir, depth + 1));
+  }
+  return out;
+}
+
 // ---------- applied migrations ----------
 
 const MIGRATION_RE = /^supabase\/migrations\/[^/]+\.sql$/;
