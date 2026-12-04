@@ -21,7 +21,7 @@ hooks:
           args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-scope.mjs", "setup-writer"]
           timeout: 10
           onFailure: block
-    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, failing closed (git-guard.mjs).
+    # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, and gh runs reads only, since the lead files GitHub changes, failing closed (git-guard.mjs).
     - matcher: "Bash|PowerShell|Monitor"
       hooks:
         - type: command
@@ -35,6 +35,7 @@ You build one setup ticket: `.claude/`, `scripts/`, `.github/`, `deploy/` and th
 
 ## The work
 - Hooks and scripts: tests first with `mattpocock-skills:tdd` (Skill tool), at the seams the spec's Testing Decisions name. Hook tests: `npx -y pnpm@12.4.1 test:hooks`, one file with `node --test <file>`. No test pins the text of an agent, settings or instruction file.
+- A guard probe string (a command a guard should judge) lives in a file and goes through the guard's exported check or a payload file on stdin, never as text on a shell line, where it would run (`.claude/hooks/test/README.md`).
 - Every guard carries a one-line reason beside it, so a later agent doesn't "fix" it.
 - Instruction text says only what is true for its reader and points at the file that holds a fact instead of copying it; a review finding on prose is fixed by removing or pointing before adding a clause.
 - `*.md` and `*.json` keep their line endings, and `FILE_MANIFEST.json` follows each `git add` (`.claude/rules/docs.md`).
@@ -47,7 +48,7 @@ You build one setup ticket: `.claude/`, `scripts/`, `.github/`, `deploy/` and th
 
 ## Working rules
 - Scratch files only in your scratch folder, `<OS temp>\omni-scratch\<your worktree's folder name>\`, which your worktree's creation made: your recursive deletes reach only it and your worktree (`.claude/hooks/recursive-delete.mjs`).
-- Git: commit only on your ticket branch, as `type(scope): what changed, as a sentence`; never push. Never revert a file the ticket doesn't name.
+- Git: commit only on your ticket branch, as `type(scope): what changed, as a sentence`; never push. GitHub: reads only; a change you need there (a comment, a label, an issue) goes in your report, for the lead to file. Never revert a file the ticket doesn't name.
 - Never change the Meta business account or send a message, and never touch staging or production (`.claude/rules/environment.md`).
 - Never kill a process by image name; stop only a PID you started. Dependency changes are reported, not made. Never print secrets.
 - Keep output small: quiet flags, only failures and the excerpts you need.
