@@ -126,10 +126,111 @@ function selectionKill(segments) {
   return cmds.some(selectsByName) && cmds.some(killsUnnamedPid);
 }
 
+// Guard reason (#286): a search tool's pattern is text to find, so `rg -n "\.env" scripts` reads no secret; only the
+// words it reads as files are judged. Only options known to take a value are listed: a switch listed here would hand
+// the pattern slot to the next word, so a file operand such as `.env` would go unjudged.
+const GREP_SHORT_VALUED = 'ABCDdefm';
+const GREP_LONG_VALUED = /^--(?:regexp|file|max-count|after-context|before-context|context|devices|directories|label|include|exclude|exclude-from|exclude-dir|binary-files|group-separator)$/;
+const RG_SHORT_VALUED = 'ABCdEefgjMmrTt';
+const RG_LONG_VALUED = /^--(?:regexp|file|glob|iglob|type|type-not|type-add|type-clear|replace|max-count|max-depth|context|after-context|before-context|sort|sortr|colors|color|encoding|engine|pre|pre-glob|threads|max-filesize|max-columns|path-separator|ignore-file|context-separator)$/;
+// The option values a grep-like tool reads as a file (a pattern file) or as a filter on the files it reads.
+const GREP_FILE_SHORT = 'fg';
+const GREP_FILE_LONG = /^--(?:file|glob|iglob|include)$/;
+
+/** The words grep, egrep, fgrep or rg reads as files or file globs: its operands but the pattern, and -f/-g/--include values. */
+function grepFileWords(name, args) {
+  const shortValued = name === 'rg' ? RG_SHORT_VALUED : GREP_SHORT_VALUED;
+  const longValued = name === 'rg' ? RG_LONG_VALUED : GREP_LONG_VALUED;
+  const files = [];
+  const operands = [];
+  let patternGiven = false;
+  let endOfOptions = false;
+  for (let k = 0; k < args.length; k += 1) {
+    const a = args[k];
+    if (endOfOptions || !/^-./.test(a)) operands.push(a);
+    else if (a === '--') endOfOptions = true;
+    else if (a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      const opt = eq === -1 ? a : a.slice(0, eq);
+      const value = eq === -1 ? (longValued.test(opt) ? args[(k += 1)] : undefined) : a.slice(eq + 1);
+      if (opt === '--regexp' || opt === '--file') patternGiven = true;
+      if (GREP_FILE_LONG.test(opt)) files.push(value);
+    } else {
+      // A cluster of short options (`-rn`, `-A2`, `-ne KEY`): the first valued letter takes the rest, or the next word.
+      for (let j = 1; j < a.length; j += 1) {
+        if (!shortValued.includes(a[j])) continue;
+        const value = j + 1 < a.length ? a.slice(j + 1) : args[(k += 1)];
+        if (a[j] === 'e' || a[j] === 'f') patternGiven = true;
+        if (GREP_FILE_SHORT.includes(a[j])) files.push(value);
+        break;
+      }
+    }
+  }
+  return [...files, ...(patternGiven ? operands : operands.slice(1))].filter((w) => w !== undefined);
+}
+
+/** The words findstr reads as files: its operands but the search strings (unless /c: or /g: gives them), and /g:, /f: files. */
+function findstrFileWords(args) {
+  const files = [];
+  const operands = [];
+  let patternGiven = false;
+  for (const a of args) {
+    const m = /^[/-]{1,2}(?:([cgfda]):(.*)|[a-z]+)$/i.exec(a);
+    if (!m) operands.push(a);
+    else if (m[1]) {
+      const letter = m[1].toLowerCase();
+      if (letter === 'c' || letter === 'g') patternGiven = true;
+      if (letter === 'g' || letter === 'f') files.push(m[2]);
+    }
+  }
+  return [...files, ...(patternGiven ? operands : operands.slice(1))];
+}
+
+const SLS_PARAMS = ['pattern', 'path', 'literalpath', 'pspath', 'lp', 'inputobject', 'encoding', 'context', 'include', 'exclude', 'culture',
+  'simplematch', 'casesensitive', 'allmatches', 'notmatch', 'quiet', 'list', 'noemphasis', 'raw'];
+const SLS_VALUED = new Set(['pattern', 'path', 'literalpath', 'pspath', 'lp', 'inputobject', 'encoding', 'context', 'include', 'exclude', 'culture']);
+const SLS_FILES = new Set(['path', 'literalpath', 'pspath', 'lp', 'include']);
+/** A Select-String parameter's full name from what was typed (a name, an alias or an unambiguous prefix), else null. */
+function slsParam(typed) {
+  const t = typed.toLowerCase();
+  if (SLS_PARAMS.includes(t)) return t;
+  const hits = SLS_PARAMS.filter((p) => p.startsWith(t));
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/** The words Select-String reads as files: -Path, -LiteralPath and -Include values, and the operands after the pattern. */
+function selectStringFileWords(args) {
+  const files = [];
+  const operands = [];
+  let patternGiven = false;
+  for (let k = 0; k < args.length; k += 1) {
+    const m = /^-([a-z]+)(?::(.*))?$/i.exec(args[k]);
+    const param = m ? slsParam(m[1]) : null;
+    if (!m) operands.push(args[k]);
+    else if (param && SLS_VALUED.has(param)) {
+      const value = m[2] ?? args[(k += 1)];
+      if (param === 'pattern') patternGiven = true;
+      if (SLS_FILES.has(param)) files.push(value);
+    }
+  }
+  // Positionally, the first operand is the pattern unless -Pattern named it; the rest are paths.
+  return [...files, ...(patternGiven ? operands : operands.slice(1))].filter((w) => w !== undefined);
+}
+
+/** The words a reader reads as files or file globs. */
+function readWords(seg) {
+  const args = seg.words.slice(1);
+  if (['grep', 'egrep', 'fgrep', 'rg'].includes(seg.name)) return grepFileWords(seg.name, args);
+  if (seg.name === 'findstr') return findstrFileWords(args);
+  if (seg.name === 'select-string' || seg.name === 'sls') return selectStringFileWords(args);
+  return args;
+}
+
 function envReason(segments) {
   for (const seg of segments) {
     if (!READERS.has(seg.name)) continue;
-    const bad = seg.words.slice(1).find((w) => {
+    // Guard reason (#286): PowerShell's `Get-Content (Join-Path $PWD '.env')` keeps the brackets and quotes on the word.
+    const bad = readWords(seg).map((word) => word.replace(/^[('"]+|[)'"]+$/g, '')).find((w) => {
       if (w.startsWith('-')) return false;
       // A wildcard word (`.env*`) is judged by what it can expand to; shell globs skip a leading dot.
       if (/[*?[{]/.test(w)) return globMayMatchBlockedEnv(w, { dotfiles: false });
@@ -218,8 +319,9 @@ function migrationReason(segments, cwd) {
       if (hit) return hit;
       continue;
     }
+    // Guard reason (#286): GNU sed's `-i<suffix>` (`-i.bak`) takes the rest of the word as the backup suffix and still edits in place.
     const inPlace =
-      (seg.name === 'sed' && seg.words.some((w) => /^(-[a-zA-Z]*i[a-zA-Z]*|--in-place(=.*)?)$/.test(w))) ||
+      (seg.name === 'sed' && seg.words.some((w) => /^(-[a-zA-Z]*i.*|--in-place(=.*)?)$/.test(w))) ||
       (seg.name === 'perl' && seg.words.some((w) => /^-[a-zA-Z]*i[a-zA-Z.]*$/.test(w)));
     const gitMutation = seg.git && ['rm', 'mv'].includes(seg.git.sub);
     if (!(MUTATORS.has(seg.name) || inPlace || gitMutation)) continue;

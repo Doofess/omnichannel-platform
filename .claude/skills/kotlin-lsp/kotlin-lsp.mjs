@@ -1,15 +1,38 @@
-// Shared by launch.mjs and install.mjs: where the pinned Kotlin language server lives and how to start it.
-import { spawn } from 'node:child_process';
+// Shared by launch.mjs and install.mjs: where the pinned Kotlin language server lives, how to install it and how to
+// start it.
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 export const KOTLIN_LSP_VERSION = '271.3588.0';
 
+// The SHA-256 of each Windows build at KOTLIN_LSP_VERSION, from JetBrains' published <zip>.sha256 files and the zips
+// hashed on download (2026-12-04). The installer accepts only these: a swapped archive could be served with a
+// matching .sha256 from the same server (#277). A version bump records the new ones (VENDOR.md).
+export const KOTLIN_LSP_SHA256 = {
+  AMD64: 'ef08ed2c0453e34a99214e6f1185de300c83a11971ad232762cad745f37f46ec',
+  ARM64: '854479efc0dca4b79812f44259fce14933346f990cb1187e8edc3ed914590fdd',
+};
+
+/** 'AMD64' or 'ARM64' for a processor architecture JetBrains builds for on Windows, else null. */
+function windowsArch(arch) {
+  const a = String(arch).toUpperCase();
+  return a === 'AMD64' || a === 'X64' ? 'AMD64' : a === 'ARM64' ? 'ARM64' : null;
+}
+
+/** The pinned SHA-256 of the KOTLIN_LSP_VERSION build for this architecture, or null when there is none. */
+export function pinnedSha256(arch) {
+  return KOTLIN_LSP_SHA256[windowsArch(arch)] ?? null;
+}
+
 /** Download URLs for a Windows build, or null when JetBrains ships none for this architecture. */
 export function kotlinLspUrls(version, arch) {
-  const a = String(arch).toUpperCase();
-  const suffix = a === 'AMD64' || a === 'X64' ? '' : a === 'ARM64' ? '-aarch64' : null;
-  if (suffix === null) return null;
+  const a = windowsArch(arch);
+  if (a === null) return null;
+  const suffix = a === 'ARM64' ? '-aarch64' : '';
   const zip = `https://download.jetbrains.com/language-server/kotlin-server/${version}/kotlin-server-${version}${suffix}.win.zip`;
   return { zip, sha256: `${zip}.sha256` };
 }
@@ -34,6 +57,77 @@ export function installDir(env = process.env, version = KOTLIN_LSP_VERSION) {
 export function moveIntoPlace(stage, target) {
   fs.rmSync(target, { recursive: true, force: true });
   fs.renameSync(stage, target);
+}
+
+async function get(url) {
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error(`GET ${url} failed: HTTP ${res.status}`);
+  return res;
+}
+
+async function download(url, file, log) {
+  const res = await get(url);
+  const total = Number(res.headers.get('content-length')) || 0;
+  const hash = createHash('sha256');
+  let seen = 0;
+  let nextMark = 10;
+  const body = Readable.fromWeb(res.body);
+  body.on('data', (chunk) => {
+    hash.update(chunk);
+    seen += chunk.length;
+    if (total && (seen / total) * 100 >= nextMark) {
+      log(`  downloaded ${nextMark}%`);
+      nextMark += 10;
+    }
+  });
+  await pipeline(body, fs.createWriteStream(file));
+  return hash.digest('hex');
+}
+
+function tarCommand() {
+  // Windows' own bsdtar reads zip; a GNU tar earlier on PATH (Git Bash) does not.
+  const sys = path.join(process.env.SystemRoot || 'C:/Windows', 'System32', 'tar.exe');
+  return fs.existsSync(sys) ? sys : 'tar';
+}
+
+/**
+ * Downloads `urls.zip` into a scratch folder beside `target`, checks its SHA-256 against `pinned` (and the served
+ * `.sha256`), extracts it with tar, checks the archive, then moves it into place, so nothing is left half-installed.
+ * Throws, with nothing installed, on any failure.
+ */
+export async function installServer({ urls, pinned, target, version = KOTLIN_LSP_VERSION, log = console.log }) {
+  // No pin, no install: the served .sha256 alone can't tell a swapped archive from the reviewed one (#277).
+  if (!/^[0-9a-f]{64}$/.test(String(pinned))) throw new Error(`Kotlin LSP ${version} has no pinned SHA-256 for this build; nothing was installed`);
+  const parent = path.dirname(target);
+  fs.mkdirSync(parent, { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(parent, '.install-'));
+  try {
+    const zipPath = path.join(tmp, 'kotlin-lsp.zip');
+    const want = sha256FromText(await (await get(urls.sha256)).text());
+    if (!want) throw new Error(`could not read a SHA-256 from ${urls.sha256}`);
+    log(`Downloading ${urls.zip}`);
+    const got = await download(urls.zip, zipPath, log);
+    // The pin decides; a matching served .sha256 is no proof, since the same server could swap both (#277).
+    if (got !== pinned) {
+      throw new Error(`Kotlin LSP ${version} download does not match its pinned SHA-256 (pinned: ${pinned}, downloaded: ${got}); nothing was installed`);
+    }
+    // Second check: the server's own .sha256 still has to agree.
+    if (got !== want) {
+      throw new Error(`Kotlin LSP ${version} download failed its SHA-256 check (published: ${want}, downloaded: ${got}); nothing was installed`);
+    }
+    const stage = path.join(tmp, 'extract');
+    fs.mkdirSync(stage);
+    const r = spawnSync(tarCommand(), ['-xf', zipPath, '-C', stage], { encoding: 'utf8', windowsHide: true });
+    if (r.status !== 0) throw new Error(`extracting the archive failed: ${r.stderr || r.error?.message}`);
+    for (const need of ['product-info.json', path.join('bin', 'intellij-server.exe')]) {
+      if (!fs.existsSync(path.join(stage, need))) {
+        throw new Error(`Kotlin LSP ${version} archive is incomplete (no ${need}); nothing was installed`);
+      }
+    }
+    moveIntoPlace(stage, target);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 /** The command line of claude-setup's old kotlin-lsp.cmd shim: `"<dir>\bin\intellij-server.exe" %*`. */
