@@ -142,7 +142,6 @@ describe("git-guard, every session: no discards in the lead's checkout", PARALLE
     'git switch other',
     'git checkout other',
     'git checkout -b fresh',
-    'git merge --abort',
     'git rm --cached a.txt',
     // PR #240 round-2 finding 7: with --cached, rm touches only the index, forced or not.
     'git rm --cached -f a.txt',
@@ -471,4 +470,98 @@ describe('git-guard, every session: worktree remove --force, checkout-index -f a
     it(`allows: ${cmd}`, () => allowedEverywhere(cmd, {}));
   }
   it("allows a subagent's forced checkout-index in its own worktree", () => allowedEverywhere('git checkout-index -a -f', { cwd: wt, agent: true }));
+});
+
+describe('git-guard: a cd after a keyword, Push-Location and popd move git too (#274, item 1)', PARALLEL, () => {
+  const sub = { cwd: wt, agent: true }; // a subagent in its worktree, aiming at the lead's checkout
+  for (const cmd of [
+    () => `Push-Location "${lead}"; git reset --hard`,
+    () => `if [ -d "${lead}" ]; then cd "${lead}" && git reset --hard; fi`,
+    () => `while true; do cd "${lead}"; git reset --hard; break; done`,
+    () => `{ cd "${lead}"; git reset --hard; }`,
+    () => `true || ! cd "${lead}"; git reset --hard`,
+    () => `if (Test-Path x) { cd "${lead}"; git reset --hard }`,
+    () => `if (Test-Path x) { } else { Set-Location "${lead}"; git reset --hard }`,
+    () => `cmd /c "cd /d \\"${lead}\\" && git reset --hard"`,
+  ]) {
+    it(`refuses: ${cmd.toString().replace(/^\(\) => /, '')}`, () => refusedEverywhere(cmd(), sub, /lead's checkout/));
+  }
+  it("refuses the android writer's Push-Location to the lead's checkout and commit", () =>
+    refusedEverywhere(`Push-Location "${lead}"; git commit -m x`, { role: 'android', cwd: wt }, /own worktree/));
+  for (const cmd of [
+    () => `pushd "${wt}" && popd && git reset --hard`,
+    () => `Push-Location "${wt}"; Pop-Location; git reset --hard`,
+  ]) {
+    it(`refuses, back in the lead's checkout after the pop: ${cmd.toString().replace(/^\(\) => /, '')}`, () => refusedEverywhere(cmd(), {}, /lead's checkout/));
+  }
+  for (const cmd of [
+    () => `Push-Location "${wt}"; git commit -m x`,
+    () => `if [ -d docs ]; then cd "${wt}" && git commit -m x; fi`,
+  ]) {
+    it(`allows a writer in its own worktree: ${cmd.toString().replace(/^\(\) => /, '')}`, () => allowedEverywhere(cmd(), { role: 'android', cwd: wt }));
+  }
+  it('allows a subagent back in its own worktree after the pop', () =>
+    allowedEverywhere(`Push-Location "${lead}"; Pop-Location; git reset --hard`, sub));
+});
+
+describe('git-guard: a cd to a folder it cannot resolve makes git writes there refused (#274, item 1)', PARALLEL, () => {
+  const sub = { cwd: wt, agent: true };
+  for (const cmd of [
+    'cd ~ && git reset --hard',
+    'cd ~/x && git reset --hard',
+    'cd - && git reset --hard',
+    'cd && git reset --hard',
+    'cd "$CHECKOUT" && git reset --hard',
+    'cd ${CHECKOUT}/x && git clean -fd',
+    'Set-Location $env:CHECKOUT; git reset --hard',
+    'cd %CHECKOUT% && git reset --hard',
+    'popd && git reset --hard',
+    'cd ~ && git -C sub reset --hard',
+    'bash -c "cd ~ && git reset --hard"',
+  ]) {
+    it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, sub, /cannot resolve/));
+  }
+  for (const [cmd, role] of [
+    ['cd "$CHECKOUT" && git commit -m x', 'android'],
+    ['cd ~ && git add -A', 'setup-writer'],
+    ['cd "$CHECKOUT" && git merge --no-ff t1-ticket', 'merger'],
+  ]) {
+    it(`refuses ${role}: ${cmd}`, () => refusedEverywhere(cmd, { role, cwd: role === 'merger' ? lead : wt }, /cannot resolve/));
+  }
+  for (const [cmd, opts] of [
+    ['cd ~ && git status', sub],
+    ['cd "$CHECKOUT" && git log --oneline -1', { role: 'android', cwd: wt }],
+    [`cd ~ && git -C "${wt}" reset --hard`, sub],
+    [`cd "$X"; cd "${wt}"; git commit -m x`, { role: 'android', cwd: wt }],
+  ]) {
+    it(`allows: ${cmd} (${opts.role ?? 'subagent'})`, () => allowedEverywhere(cmd, opts));
+  }
+});
+
+describe("git-guard, every session: the --abort forms discard in the lead's checkout (#274, item 2)", PARALLEL, () => {
+  for (const cmd of ['git merge --abort', 'git rebase --abort', 'git cherry-pick --abort', 'git revert --abort', 'git am --abort']) {
+    it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, {}, /--abort.*lead's checkout/));
+    it(`allows a subagent's ${cmd} in its own worktree`, () => allowedEverywhere(cmd, { cwd: wt, agent: true }));
+  }
+  for (const cmd of ['git merge --continue', 'git rebase --continue', 'git cherry-pick --continue', 'git merge other']) {
+    it(`allows: ${cmd}`, () => allowedEverywhere(cmd, {}));
+  }
+  it("keeps the merger's own merge --abort in the checkout it merges in", () => allowedEverywhere('git merge --abort', { role: 'merger' }));
+  it("still refuses the merger's merge --abort in a folder it cannot resolve", () =>
+    refusedEverywhere('cd "$X" && git merge --abort', { role: 'merger' }, /cannot resolve/));
+});
+
+describe("git-guard, scout: its agent file's branch step passes (#274, item 3)", PARALLEL, () => {
+  it('allows the scout to create its branch from a base, then commit', () =>
+    allowedEverywhere('git switch -c r1-note integ && git commit -m "docs(research): a note"', { role: 'scout', cwd: wt }));
+  it('refuses the scout a switch to a branch that already exists', () => refusedEverywhere('git switch other', { role: 'scout', cwd: wt }, /other/));
+});
+
+describe("git-guard, every session: a checkout with no operands is not a path checkout (#274, item 4)", PARALLEL, () => {
+  for (const cmd of ['git checkout', 'git checkout -q', 'git checkout --detach', 'git checkout --detach -q']) {
+    it(`allows in the lead's checkout: ${cmd}`, () => allowedEverywhere(cmd, {}));
+  }
+  for (const cmd of ['git checkout -f', 'git checkout --force', 'git checkout -fq', 'git checkout --detach -f', 'git checkout --']) {
+    it(`refuses in the lead's checkout: ${cmd}`, () => refusedEverywhere(cmd, {}, /lead's checkout/));
+  }
 });
