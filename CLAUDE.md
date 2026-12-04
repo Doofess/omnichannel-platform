@@ -52,7 +52,7 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 ## Worktrees
 
 - Claude Code makes every worktree (a writer's, or EnterWorktree's) through the `WorktreeCreate` hook, `.claude/hooks/worktree-create.mjs`: under the main checkout's `.claude/worktrees/`, from the caller's HEAD, with the `.worktreeinclude` files copied and dependencies installed.
-- Nothing removes those worktrees: once the spec's fix pass is done and its pull request is ready, remove each with `git worktree remove <path>` (each is about 300 MB), then its scratch folder, `%TEMP%\omni-scratch\<worktree folder>\`, and the spec's flow scratch folders, `%TEMP%\omni-flow\<job>\`, each by its path written out in full.
+- Nothing removes those worktrees: once the spec's fix pass is done and its pull request is ready, remove each (about 300 MB) with `node scripts/worktree/remove.mjs <path> <integration branch>`, which also deletes the worktree's branch once the integration branch contains it, then its scratch folder, `%TEMP%\omni-scratch\<worktree folder>\`, and the spec's flow scratch folders, `%TEMP%\omni-flow\<job>\`, each by its path written out in full.
 - In a worktree session, git runs as plain single commands from the worktree root, never aimed at the main checkout or a sibling worktree. Anything longer goes in a script file.
 - A brief names repo-relative paths, which resolve inside the writer's own worktree, never absolute paths into the main checkout or another worktree: the area hook refuses a writer's edits there.
 

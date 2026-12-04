@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 8954,
-      "sha256": "2aa5bd4c98b0c1d408991cf9b376bd73ca1cd5576fe400bff54e642d18ad3bcb"
+      "bytes": 9062,
+      "sha256": "9916258d1053bd06a0e30a0b50262b42cc7839e88fd8a759e74e2e72d028a35d"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 2621,
-      "sha256": "db812c310e8e67fb97cb7b3d946d2544ae09745bb29e1409f47d22b4ff2585f0"
+      "bytes": 2639,
+      "sha256": "924a46045c36c764cdc1962566ce134077c6f62771c1cf52a26550f43c7e6f5a"
     },
     {
       "path": "packages/booking-domain/package.json",
