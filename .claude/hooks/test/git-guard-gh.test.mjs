@@ -432,6 +432,48 @@ describe('gh rule: pager and browser variables count where gh runs, and gh text 
   for (const [tool, cmd, why] of SCOPED_WRITES) it(`refuses (${tool}): ${cmd}`, () => refused(cmd, why));
 });
 
+// Review round 3: a list extended after its `]`, the token asked only of gh, and the round-2 false refusals.
+const ROUND3_WRITES = [
+  [`python -c "import subprocess; subprocess.run(['gh', 'api'] + ['-X', 'DELETE', 'repos/o/r/git/refs/heads/t1'])"`, /cannot read/],
+  [`python -c "import subprocess; subprocess.run(['gh'] + ['pr', 'close', '5'])"`, /cannot read/],
+  [`node -e "require('child_process').spawnSync('gh', ['api'].concat(['-X', 'DELETE', 'repos/o/r/git/refs/heads/t1']))"`, /cannot read/],
+  [`node -e "require('child_process').spawnSync('gh', ['pr', 'view', '5'].slice(0, 1).concat(['close', '5']))"`, /cannot read/],
+  ['timeout -s KILL 30 gh pr close 5', /gh pr close/],
+  ['echo 5 | xargs -n 1 gh pr close', /gh pr close/],
+  ['sudo -C 3 gh pr close 5', /gh pr close/],
+  ['nice -n 5 timeout 30 gh pr close 5', /gh pr close/],
+  ['timeout 600 node -e "require(\'child_process\').execSync(\'gh pr close 5\')"', /gh pr close/],
+  ['$out=gh pr close 5', /gh pr close/],
+  ['Set-Item env:GH_PAGER x; gh pr view 42', /pager/i],
+  ['gh -R o/r auth token', /token/],
+  ['curl -H "Authorization: token $(gh auth token)" https://api.github.com/user', /token/],
+];
+const ROUND3_READS = [
+  'node --test --test-name-pattern "merger is refused gh pr close on every shell tool" .claude/hooks/test/git-guard-gh.test.mjs',
+  'timeout 600 node --test --test-name-pattern "scout is refused gh pr close on every shell tool" .claude/hooks/test/git-guard-gh.test.mjs',
+  'node --test --test-name-pattern=gh .claude/hooks/test/git-guard-gh.test.mjs',
+  'timeout 30 grep -rn gh .claude/hooks',
+  'git ls-files | xargs grep -ln gh',
+  'timeout 60 rg --type sh -n "gh pr close" .',
+  'timeout 5 ls ~/.config/gh -la',
+  'command -v gh && gh --version',
+  `node -e "for (const t of ['git', 'gh', 'node']) console.log(t, require('child_process').spawnSync('where', [t]).status)"`,
+  `python -c "import shutil; print({t: shutil.which(t) for t in ['git', 'gh', 'node']})"`,
+  `python -c "import subprocess; subprocess.run(['gh', 'pr', 'view', '5',], check=True)"`,
+  `node -e "require('child_process').spawnSync('gh', ['api', 'repos/o/r/pulls', '--jq', '.[].number'], { stdio: 'inherit' })"`,
+  'Remove-Item Env:GH_PAGER -ErrorAction SilentlyContinue; gh pr diff 5',
+  'git commit -m "docs(research): Supabase auth token lifetimes"',
+  'rg -n "auth token" supabase/config.toml',
+  'git log --oneline --grep "auth token"',
+  'git merge --no-ff t302 -m "Merge t302: #302, sign-in stores the auth token in the keychain"',
+  'rg -n -- "--show-token" .claude/hooks',
+];
+
+describe('gh rule: lists extended after their `]` are unreadable, and the round-2 false refusals pass', () => {
+  for (const [cmd, why] of ROUND3_WRITES) it(`refuses: ${cmd}`, () => refused(cmd, why));
+  for (const cmd of ROUND3_READS) it(`passes: ${cmd}`, () => allowed(cmd));
+});
+
 // Review round 2, item 5: "OAuth token" in a message or a search is not the gh token.
 describe('gh rule: only gh auth token and a word-bounded "auth token" read as the token', () => {
   it('passes: git merge --no-ff t301 -m "Merge t301: #301, the WhatsApp OAuth token refresh"', () => allowed('git merge --no-ff t301 -m "Merge t301: #301, the WhatsApp OAuth token refresh"'));

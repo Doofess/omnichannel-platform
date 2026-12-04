@@ -7,6 +7,8 @@
 // - gh nested deeper than three wrappers, prefix commands or substitutions;
 // - a program git reads from its config files (`diff.external`, `core.fsmonitor`, an alias) rather than the command;
 // - a renamed or copied gh (`cp gh hub.exe && ./hub.exe pr close 5`);
+// - gh in interpreter code as a template literal, by a path with a space, or after a prefix inside an argument list
+//   (`['sudo', 'gh', ...]`);
 // - a script file written and then run (`bash x.sh`, `node x.js`, `source x`), or a shell reading a file on stdin;
 // - the token read from gh's own files (`cat "$APPDATA/GitHub CLI/hosts.yml"`) rather than asked of gh.
 import { analyze, parseCommand, shellScripts } from './lib.mjs';
@@ -39,8 +41,56 @@ const PREFIXES = new Set([
 // Words after which the next word runs as a command: a script block, a PowerShell assignment, the call operator,
 // `find -exec`, `pnpm exec` and `pnpm dlx`.
 const RUNS_NEXT = new Set(['{', '=', '&', '.', '-exec', '-execdir', '-ok', '-okdir', 'exec', 'dlx']);
-// gh glued to what runs it: `[void](gh`, `$(gh`, `` `gh ``, `{gh`, `$out=gh`.
-const GLUED_GH = /[=(`{]gh(?:\.exe)?$/i;
+// gh glued to what runs it: `[void](gh`, `$(gh`, `` `gh ``, `{gh`, `$out=gh`. Review 3: `=` runs gh only in a PowerShell
+// assignment; in an option (`--test-name-pattern=gh`) it is a value.
+const GLUED_GH = /(?:^\$[\w:{}]*=|[(`{])gh(?:\.exe)?$/i;
+
+// Prefix options that take the next word as their value (`timeout -s KILL 30 gh`, `xargs -I {} gh`, `nice -n 5 gh`).
+const PREFIX_VALUED = new Set([
+  'timeout -s', 'timeout --signal', 'timeout -k', 'timeout --kill-after', 'xargs -I', 'xargs -L', 'xargs -n', 'xargs -P',
+  'xargs -s', 'xargs -d', 'xargs -E', 'xargs -a', 'env -u', 'env -C', 'env -S', 'nice -n', 'sudo -u', 'sudo -g',
+  'sudo -C', 'sudo -h', 'sudo -p', 'ionice -c', 'ionice -n', 'ionice -p', 'taskset -c', 'exec -a', 'wsl -d', 'wsl -u',
+  'wsl --distribution', 'wsl --user', 'npx -p', 'npx --package', 'pnpm -C', 'pnpm --dir', 'pnpm --filter',
+  'stdbuf -i', 'stdbuf -o', 'stdbuf -e',
+]);
+// A prefix's positional argument before the command: timeout's duration, nice's and taskset's numbers and masks.
+const PREFIX_OPERAND = /^(?:\d+(?:\.\d+)?[smhd]?|0x[\da-f]+)$/i;
+
+/**
+ * The indices of the words a prefix chain runs as its command (`timeout 30 gh ...`, `env X=1 nice -n 5 gh ...`): the
+ * first word after the prefixes, their options, assignments and operands. Guard reason (review 3): only that word runs,
+ * so `timeout 30 grep -rn gh` is a search; an option this list doesn't know may take the next word as its value, so
+ * the word after that counts as well.
+ */
+function prefixCommands(words) {
+  const out = [];
+  let i = 0;
+  while (i < words.length && PREFIXES.has(baseName(words[i]))) {
+    const p = baseName(words[i]);
+    i += 1;
+    if (['pnpm', 'npm', 'yarn'].includes(p) && /^(?:exec|dlx|x)$/.test(words[i] ?? '')) i += 1;
+    let unknownOption = false;
+    while (i < words.length) {
+      const w = words[i];
+      if (w === '--') {
+        i += 1;
+        break;
+      }
+      if (w.startsWith('-') && w.length > 1) {
+        const known = PREFIX_VALUED.has(`${p} ${w}`);
+        unknownOption = !known && !w.includes('=');
+        i += known ? 2 : 1;
+      } else if (/^[A-Za-z_]\w*=/.test(w) || (PREFIX_OPERAND.test(w) && ['timeout', 'nice', 'taskset'].includes(p))) {
+        unknownOption = false;
+        i += 1;
+      } else break;
+    }
+    if (i < words.length) out.push(i);
+    if (unknownOption && i + 1 < words.length) out.push(i + 1);
+    if (!PREFIXES.has(baseName(words[i] ?? ''))) break;
+  }
+  return out;
+}
 
 /** A segment's words with a Bash escaped space joined back (`/c/Program\ Files/GitHub\ CLI/gh` is one word). */
 function joinEscapedSpaces(words) {
@@ -64,9 +114,10 @@ function callsIn(seg) {
   if (!words.length) return [];
   const calls = isGhWord(words[0]) ? [tidy(words.slice(1))] : [];
   if (seg.git) return calls;
+  const byPrefix = PREFIXES.has(seg.name) ? prefixCommands(words) : [];
   // A block later in the same segment (`if ($?) { gh pr view 5 } else { gh pr close 5 }`) runs its own gh.
   words.forEach((w, i) => {
-    const runs = i > 0 && isGhWord(w) && (PREFIXES.has(seg.name) || RUNS_NEXT.has(words[i - 1].toLowerCase()));
+    const runs = i > 0 && isGhWord(w) && (byPrefix.includes(i) || RUNS_NEXT.has(words[i - 1].toLowerCase()));
     if (runs || GLUED_GH.test(w)) calls.push(tidy(words.slice(i + 1)));
   });
   return calls;
@@ -87,8 +138,10 @@ const GH_LITERAL = /(['"])(?:[^'"\s]*[\\/])?gh(?:\.exe)?\1/gi;
 const UNREADABLE = ['\0unreadable'];
 const UNREADABLE_WHY = 'gh handed to an interpreter with arguments this guard cannot read (a variable or an expression); give the reads as literal strings';
 
-/** The gh argument list that follows a `'gh'` literal at `at` in `text`: its strings, [] for none, or UNREADABLE. */
+/** The gh argument list after a `'gh'` literal at `at` in `text`: its strings, [] for none, UNREADABLE, or null for data. */
 function argList(text, at, len) {
+  // Review 3: a `'gh'` later in a list (`['git', 'gh', 'node']`) is data, not a program.
+  if (/,\s*$/.test(text.slice(0, at))) return null;
   const inList = /\[\s*$/.test(text.slice(0, at));
   let rest = text.slice(at + len);
   if (!inList) {
@@ -107,7 +160,9 @@ function argList(text, at, len) {
     args.push(m[2]);
     pos = item.lastIndex;
   }
-  return /^\s*,?\s*\]/.test(rest.slice(pos)) ? args : UNREADABLE;
+  // Guard reason (review 3): after its `]` the call must close or take options; a list extended there
+  // (`['gh', 'api'] + ['-X', 'DELETE', ...]`, `.concat(...)`) holds arguments this reading doesn't see.
+  return /^\s*,?\s*\]\s*[),]/.test(rest.slice(pos)) ? args : UNREADABLE;
 }
 
 // Guard reason (#283 review): a shell or interpreter runs gh text it is fed, as `gh ...` text or as an argument list
@@ -115,7 +170,10 @@ function argList(text, at, len) {
 function textCalls(text) {
   const calls = [];
   for (const m of text.matchAll(GH_IN_TEXT)) calls.push(m[1].trim().split(/\s+/).filter(Boolean));
-  for (const m of text.matchAll(GH_LITERAL)) calls.push(argList(text, m.index, m[0].length));
+  for (const m of text.matchAll(GH_LITERAL)) {
+    const args = argList(text, m.index, m[0].length);
+    if (args) calls.push(args);
+  }
   return calls;
 }
 
@@ -165,8 +223,39 @@ function pipelines(text) {
   return out;
 }
 
-/** Whether a segment runs text it is given: a shell or interpreter, or a prefix command in front of one. */
-const runsText = (seg) => RUNS_TEXT.has(seg.name) || (PREFIXES.has(seg.name) && seg.words.slice(1).some((w) => RUNS_TEXT.has(baseName(w))));
+/** The shell or interpreter a segment runs, as { name, words }: its own command, or the one after its prefix chain. */
+function runnerOf(seg) {
+  if (RUNS_TEXT.has(seg.name)) return seg;
+  if (!PREFIXES.has(seg.name)) return null;
+  const k = prefixCommands(seg.words).find((i) => RUNS_TEXT.has(baseName(seg.words[i])));
+  return k === undefined ? null : { name: baseName(seg.words[k]), words: seg.words.slice(k) };
+}
+
+// The option before an interpreter's inline code: `node -e`, `python -c`, `perl -e`, `bash -lc`, `php -r`.
+const CODE_FLAG = {
+  node: /^(?:-[a-z]*[ep]|--eval|--print)$/, bun: /^(?:-e|--eval|-p|--print)$/, tsx: /^(?:-e|--eval|-p|--print)$/,
+  'ts-node': /^(?:-e|--eval|-p|--print)$/, deno: /^(?:eval)$/, python: /^-[A-Za-z]*c$/, python3: /^-[A-Za-z]*c$/,
+  py: /^-[A-Za-z]*c$/, pythonw: /^-[A-Za-z]*c$/, perl: /^-[A-Za-z]*[eE]$/, ruby: /^-[A-Za-z]*e$/, php: /^-r$/,
+  bash: /^-[a-zA-Z]*c[a-zA-Z]*$/, sh: /^-[a-zA-Z]*c[a-zA-Z]*$/, zsh: /^-[a-zA-Z]*c[a-zA-Z]*$/,
+  dash: /^-[a-zA-Z]*c[a-zA-Z]*$/, ksh: /^-[a-zA-Z]*c[a-zA-Z]*$/,
+};
+
+// Guard reason (review 3): an interpreter's code is the value of its code option; its other words are a script file
+// and that script's arguments (`node --test --test-name-pattern "... gh pr close ..."`), which are not code.
+/** The inline code a shell or interpreter is given on its command line. */
+function codeOf({ name, words }) {
+  const args = words.slice(1);
+  const flag = CODE_FLAG[name];
+  // PowerShell, cmd, wsl and Invoke-Expression run the rest of their line.
+  if (!flag) return args.join(' ');
+  const code = [];
+  args.forEach((a, i) => {
+    if (flag.test(a) && args[i + 1] !== undefined) code.push(args[i + 1]);
+    const glued = /^--(?:eval|print)=(.*)$/s.exec(a);
+    if (glued) code.push(glued[1]);
+  });
+  return code.join('\n');
+}
 
 // Guard reason (#283 review 2): a shell or interpreter that is piped into or given a heredoc or file on stdin may run
 // any `gh ...` text in the command (`{ echo "gh pr close 5"; } | bash`), so all of it is read; one that is not runs
@@ -177,9 +266,10 @@ function textsRun(command, cwd) {
   for (const stages of pipelines(command.replace(HEREDOC, '$1$4'))) {
     stages.forEach((stage, n) => {
       for (const seg of analyze(stage, cwd)) {
-        if (!runsText(seg)) continue;
+        const runner = runnerOf(seg);
+        if (!runner) continue;
         if (n > 0 || seg.redirects.some((r) => r.op === '<')) texts.push(command);
-        else texts.push(seg.words.slice(1).join(' '));
+        else texts.push(codeOf(runner));
       }
     });
   }
@@ -260,8 +350,8 @@ function scriptsOf(command, cwd, depth = 0) {
     const inner = substituted(s.command).map((body) => ({ command: body, cwd: s.cwd }));
     for (const seg of analyze(s.command, s.cwd)) {
       if (!PREFIXES.has(seg.name)) continue;
-      const k = seg.words.findIndex((w, i) => i > 0 && RUNNERS.has(baseName(w)));
-      if (k > 0) inner.push({ command: seg.words.slice(k).map(quoteWord).join(' '), cwd: seg.dir });
+      const k = prefixCommands(seg.words).find((i) => RUNNERS.has(baseName(seg.words[i])));
+      if (k !== undefined) inner.push({ command: seg.words.slice(k).map(quoteWord).join(' '), cwd: seg.dir });
       // `env -S '<command>'` splits one word into the command it runs.
       const split = seg.name === 'env' ? seg.words.findIndex((w) => w === '-S' || w === '--split-string') : -1;
       if (split > 0 && seg.words[split + 1]) inner.push({ command: seg.words[split + 1], cwd: seg.dir });
@@ -351,10 +441,9 @@ function apiProblem(args) {
   return null;
 }
 
-// Guard reason (#283 review): the token lets any program (curl, Invoke-RestMethod) write to GitHub past this guard, so
-// text that asks gh for it is refused wherever it stands, `$(gh auth token)` and backticks included. "OAuth token" in a
-// message or a search is another token, so `auth` must start a word.
-const ASKS_TOKEN = /\bauth\s+token\b|--show-token/i;
+// Guard reason (#283 review): the token lets any program (curl, Invoke-RestMethod) write to GitHub past this guard, so a
+// gh call that prints it is refused wherever gh runs, `$(gh auth token)` and backticks included. Review 3 (lead): only
+// gh is asked, so "auth token" in a message or a search is text.
 const TOKEN = 'a command that reads the gh token (`gh auth token`, `--show-token`, `-t`), which would let another program write to GitHub';
 /** Whether `gh auth status <args>` prints the token: --show-token, or -t in a short cluster (`-t`, `-at`). */
 const showsToken = (args) => args.some((a) => a.startsWith('--show-token') || /^-[a-zA-Z]*t[a-zA-Z]*$/.test(a));
@@ -374,6 +463,11 @@ const KEYWORDS = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', 
 // Commands that set a variable for the rest of the command line.
 const SETTERS = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 'set']);
 const ASSIGN = /^([A-Za-z_]\w*)=(.*)$/s;
+// PowerShell cmdlets and aliases that remove or read an item: on the Env: drive they set no variable.
+const CLEARS_OR_READS = new Set([
+  'remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir', 'clear-item', 'cli', 'get-item', 'gi', 'get-childitem', 'gci',
+  'ls', 'dir', 'test-path', 'get-content', 'gc', 'cat', 'type', 'echo', 'write-output', 'write-host',
+]);
 
 /**
  * The variables and git settings a script sets: { name, value (null when unknown), runsGh }. runsGh is whether gh runs
@@ -407,7 +501,9 @@ function settings(text, ghRuns) {
       if (ps && ps[2] !== undefined) out.push({ name: ps[1], value: ps[2], runsGh: ghRuns });
       else if (ps && rest[j + 1] === '=') out.push({ name: ps[1], value: rest[j + 2] ?? null, runsGh: ghRuns });
       else if (ps && /^\S*=$/.test(rest[j + 1] ?? '')) out.push({ name: ps[1], value: null, runsGh: ghRuns });
-      const other = !ps && /(?:^|[^$\w{])env:([A-Za-z_]\w*)|SetEnvironmentVariable\(\s*([A-Za-z_]\w*)/i.exec(x);
+      // Review 3: a cmdlet that removes or reads `Env:X` sets nothing (`Remove-Item Env:GH_PAGER`); any other counts.
+      const clears = CLEARS_OR_READS.has(rest[0].toLowerCase());
+      const other = !ps && !clears && /(?:^|[^$\w{])env:([A-Za-z_]\w*)|SetEnvironmentVariable\(\s*([A-Za-z_]\w*)/i.exec(x);
       if (other) out.push({ name: other[1] ?? other[2], value: null, runsGh: ghRuns });
       // git -c <key>=<value>: a program git runs (core.pager, diff.external, an alias), named in a git setting.
       if (x === '-c' && baseName(rest[0]) === 'git' && /^[\w.-]+=/.test(rest[j + 1] ?? '')) out.push({ name: '-c', value: rest[j + 1].replace(/^[^=]*=/, ''), runsGh: ghRuns });
@@ -440,7 +536,6 @@ const WEB = 'gh with --web or -w, which opens the configured browser; read with 
 /** The first gh call in `command` that may write to GitHub, described for a refusal, else null. */
 export function ghWrite(command, cwd) {
   const scripts = scriptsOf(String(command ?? ''), cwd);
-  if (scripts.some((s) => ASKS_TOKEN.test(s.command))) return TOKEN;
   const calls = ghCalls(scripts);
   const program = programProblem(scripts, calls.length > 0);
   if (program) return program;
@@ -448,7 +543,7 @@ export function ghWrite(command, cwd) {
     if (call === UNREADABLE) return UNREADABLE_WHY;
     const args = withoutRepo(call);
     if (asksHelp(args)) continue;
-    if (args[0] === 'auth' && showsToken(args.slice(1))) return TOKEN;
+    if (args[0] === 'auth' && (args[1] === 'token' || showsToken(args.slice(1)))) return TOKEN;
     if (args[0] !== 'api' && opensBrowser(args)) return WEB;
     if (args[0] === 'api') {
       const problem = apiProblem(args.slice(1));
