@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { git, readInput } from './lib.mjs';
+import { findGitleaks, git, GITLEAKS_INSTALL, readInput } from './lib.mjs';
 
 const gitOut = (cwd, args) => {
   const r = git(args, { cwd });
@@ -86,6 +86,20 @@ async function androidWarning(root) {
   } catch {
     return null;
   }
+}
+
+// Without gitleaks the pre-commit hook refuses every commit, and nothing says so before the first one (#291 story 38).
+// It looks where that hook looks (lib.mjs's findGitleaks), so the two can't disagree.
+function gitleaksWarning() {
+  if (findGitleaks()) return null;
+  return `gitleaks is not installed (not on PATH or in WinGet's folder), so the pre-commit hook refuses every commit here: run ${GITLEAKS_INSTALL}.`;
+}
+
+// A fresh clone has no user.email of its own; with none in the global config either, a writer's first commit fails
+// (#291 story 39). Reads the value git commits with, so one set globally counts.
+function identityWarning(cwd) {
+  if ((gitOut(cwd, ['config', '--get', 'user.email']) ?? '').trim()) return null;
+  return 'This clone has no git user.email, so a commit here fails: run git config user.email "<your email>" in the main checkout (its worktrees share it).';
 }
 
 // The pre-merge gate command registered in .claude/settings.json (one source: the warnings follow the registration),
@@ -191,7 +205,7 @@ async function main() {
   const status = gitOut(cwd, ['--no-optional-locks', 'status', '--porcelain']) ?? '';
   const count = status.split(/\r?\n/).filter((l) => l.trim() !== '').length;
   const out = [`Branch ${branch}, ${count} uncommitted files.`];
-  const warnings = [localSettingsWarning(root), await kotlinWarning(), await androidWarning(root), ...gateWarnings(root), pluginWarning(root, mainCheckoutOf(cwd, root))];
+  const warnings = [localSettingsWarning(root), await kotlinWarning(), await androidWarning(root), ...gateWarnings(root), pluginWarning(root, mainCheckoutOf(cwd, root)), gitleaksWarning(), identityWarning(cwd)];
   for (const warning of warnings) if (warning) out.push(warning);
 
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: out.join('\n') } }));
