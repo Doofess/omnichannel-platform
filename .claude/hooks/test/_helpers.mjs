@@ -66,10 +66,10 @@ export function manifestFor(repo, rels, extra = {}) {
   return JSON.stringify({ date: '2026-10-23', scope: 'test', files, ...extra }, null, 2) + '\n';
 }
 
-/** Run a hook script with the hook JSON on stdin. */
-export function run(script, input, { env = {}, cwd } = {}) {
-  const r = spawnSync(process.execPath, [script], {
-    input: JSON.stringify(input),
+/** Run a hook script with the hook JSON on stdin; `stdin` sends raw text instead (an empty or cut-off payload). */
+export function run(script, input, { env = {}, cwd, args = [], stdin } = {}) {
+  const r = spawnSync(process.execPath, [script, ...args], {
+    input: stdin ?? JSON.stringify(input),
     encoding: 'utf8',
     env: { ...process.env, ...env },
     cwd,

@@ -32,12 +32,33 @@ export function warn(message) {
   process.stderr.write(`[hook warning] ${message}\n`);
 }
 
+/** stdin as `{ input }`, or `{ problem }` saying why it is no hook payload (empty, not JSON, not an object, no `tool_input` object). */
+function readPayload() {
+  let value;
+  try {
+    const text = fs.readFileSync(0, 'utf8');
+    if (!text.trim()) return { problem: 'the hook payload is empty' };
+    value = JSON.parse(text);
+  } catch {
+    return { problem: 'the hook payload is not valid JSON' };
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { problem: 'the hook payload is not a JSON object' };
+  if (!value.tool_input || typeof value.tool_input !== 'object') return { problem: 'the hook payload has no tool_input' };
+  return { input: value };
+}
+
 /**
  * Run a PreToolUse handler: fn(input) returns a deny reason (string) or nothing.
- * failClosed: a crash denies instead of letting the tool call through.
+ * failClosed: a crash, or a payload it cannot read, denies instead of letting the tool call through.
  */
 export function runPre(fn, { failClosed = false } = {}) {
-  const input = readInput();
+  let input;
+  if (failClosed) {
+    const read = readPayload();
+    // Guard reason (#286): a cut-off or empty payload gives the guard nothing to judge, so a fail-closed guard refuses it.
+    if (read.problem) return printDeny(`${read.problem}, so this guard cannot judge the call and refuses it. Retry the call; if it repeats, report it.`);
+    input = read.input;
+  } else input = readInput();
   let reason;
   try {
     reason = fn(input);
@@ -562,10 +583,11 @@ export function appliedMigrationReason(rel, ref, unresolved = false) {
 
 // ---------- env files ----------
 
-/** `.env`, `.env.local`, `.env.staging`, ... but not `.env.example`, `.env.*.example`, `.env.op`. */
+/** `.env`, `.env.local`, `.env.staging`, ... but not `.env.example`, `.env.*.example`, `.env.op`, `.env.*.op`. */
 export function isBlockedEnvName(name) {
   if (!/^\.env(\..+)?$/.test(name)) return false;
-  if (name === '.env.op') return false;
+  // `.env.op` and `.env.<anything>.op` hold op:// references only and are tracked (.gitignore's `!.env.*.op`, #286).
+  if (name === '.env.op' || /^\.env\..+\.op$/.test(name)) return false;
   if (name === '.env.example' || /^\.env\..+\.example$/.test(name)) return false;
   return true;
 }
