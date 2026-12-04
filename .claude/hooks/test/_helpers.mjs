@@ -22,8 +22,13 @@ export function cleanup() {
   }
 }
 
+/**
+ * A new temp folder, resolved through links and short names; under HOOKTEST_PATH_FORM (set by path-forms.test.mjs,
+ * which also points TEMP there) it stays in the spelling the OS temp folder has, so the hooks see that form.
+ */
 export function tmpDir(prefix = 'hooktest-') {
-  const d = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  const made1 = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const d = process.env.HOOKTEST_PATH_FORM ? made1 : fs.realpathSync.native(made1);
   made.push(d);
   return d;
 }

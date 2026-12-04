@@ -8,7 +8,9 @@ import { cleanup, git, hook, makeRepo, shortPathOf, tmpDir } from './_helpers.mj
 after(cleanup);
 
 const lib = await import(pathToFileURL(hook('lib.mjs')).href);
-const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+// Compared through the OS's own real path: git names a folder by its long path, a test may hold its 8.3 short one (#288).
+const real = (p) => fs.realpathSync.native(path.resolve(p)).toLowerCase();
+const same = (a, b) => real(a) === real(b);
 
 describe('lib.resolveRepo', () => {
   const repoA = makeRepo({ 'a.txt': 'a\n' });
