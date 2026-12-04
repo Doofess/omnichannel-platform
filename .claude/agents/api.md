@@ -1,6 +1,6 @@
 ---
 name: api
-description: Builder for the Hono API (apps/api with its test/) and the booking-domain, api-contract, api-client, member-import and branch-setup packages; runs the OpenAPI generators. Use for one api ticket at a time; in a vertical feature it goes after database and before the apps, settling the contract. Give it the ticket, the integration branch, the scratch folder and pointers.
+description: Builder for the Hono API (apps/api with its test/) and the booking-domain, api-contract, api-client, member-import and branch-setup packages; runs the OpenAPI generators. Use for one api ticket at a time; in a vertical feature it goes after database and before the apps, settling the contract. Give it the ticket, the integration branch and pointers.
 model: opus
 effort: high
 color: purple

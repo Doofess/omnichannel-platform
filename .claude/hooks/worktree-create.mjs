@@ -51,8 +51,13 @@ if (!reopen) {
 }
 
 // The writer's scratch folder, the one temp place its recursive deletes may reach (recursive-delete.mjs), made here so
-// its agent file can name it as ready.
-fs.mkdirSync(scratchFolderOf(dir), { recursive: true });
+// its agent file can name it as ready. Guard: a folder that can't be made fails the creation (exit 1), naming it.
+const scratch = scratchFolderOf(dir);
+try {
+  fs.mkdirSync(scratch, { recursive: true });
+} catch (err) {
+  fail(`could not make the scratch folder ${scratch} (the worktree is kept): ${err.code ?? 'error'}: ${err.message}`);
+}
 
 // .worktreeinclude: Claude Code skips it once a WorktreeCreate hook exists, so the hook copies its files (the local settings among them).
 // As in Claude Code, a listed file is copied only when git ignores it, so a tracked file keeps its committed text.

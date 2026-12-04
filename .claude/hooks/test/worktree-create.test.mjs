@@ -52,9 +52,8 @@ function leadRepo(files = {}, { lockedWith = { 'package.json': PACKAGE_JSON } } 
 // A stand-in OS temp folder, so the writers' scratch folders the hook makes stay out of the real one.
 let temp;
 /** Run the hook as Claude Code does: the payload on stdin, the session's checkout as cwd. */
-function create(cwd, name) {
-  temp ??= tmpDir('wc-temp-');
-  const env = { TEMP: temp, TMP: temp, TMPDIR: temp };
+function create(cwd, name, osTemp = (temp ??= tmpDir('wc-temp-'))) {
+  const env = { TEMP: osTemp, TMP: osTemp, TMPDIR: osTemp };
   const r = run(SCRIPT, { session_id: 's', cwd, hook_event_name: 'WorktreeCreate', name }, { cwd, env });
   const lines = r.stdout.split(/\r?\n/).filter((l) => l.trim());
   return { ...r, path: lines.at(-1) ?? '' };
@@ -77,6 +76,16 @@ describe('worktree-create', () => {
     assert.ok(fs.statSync(path.join(temp, 'omni-scratch', 'agent-c1')).isDirectory(), 'the scratch folder was not made');
     const again = create(repo, 'agent-c1');
     assert.equal(again.status, 0, again.stderr);
+  });
+
+  it('fails the creation, printing no path, with a line naming the scratch folder when it cannot be made', () => {
+    const repo = leadRepo();
+    const blocked = tmpDir('wc-temp-blocked-');
+    write(blocked, 'omni-scratch', 'a file where the folder goes\n');
+    const r = create(repo, 'agent-c2', blocked);
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout.trim(), '');
+    assert.match(r.stderr, /^\[worktree-create\] .*omni-scratch[\\/]agent-c2.*: E[A-Z]+/m);
   });
 
   it('installs the dependencies before it returns', () => {

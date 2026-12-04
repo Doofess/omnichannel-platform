@@ -285,14 +285,17 @@ export function parseCommand(command) {
         buf += c;
       }
     } else if (c === '>' || (c === '<' && s[i + 1] !== '<')) {
-      if (have && /^\d$/.test(buf) && c === '>') {
+      // Guard reason (#282 review 3): PowerShell's `*>` (every stream) is a redirect like `2>`, so its `*` is no word;
+      // the op keeps the `*` (`*>`), and recursive-delete judges that `*` where Bash would read it as a glob.
+      const star = have && buf === '*' && c === '>';
+      if (have && (/^\d$/.test(buf) || star) && c === '>') {
         buf = '';
         have = false;
       }
       pushWord();
-      let op = c;
+      let op = star ? '*>' : c;
       if (c === '>' && s[i + 1] === '>') {
-        op = '>>';
+        op = star ? '*>>' : '>>';
         i += 1;
       }
       if (s[i + 1] === '&') i += 1;
@@ -356,7 +359,14 @@ function resolveFrom(target, base) {
 }
 
 /** The folder a `cd`-like command's arguments name: null when none is named, false when it can't be known. */
-function cdTarget(args) {
+function cdTarget(words) {
+  // Git Bash's `cd C:/Users/Home\ Office`: a `/` path's trailing `\` escapes the space, so it continues into the next word.
+  const args = [];
+  for (const w of words) {
+    const last = args.at(-1);
+    if (last !== undefined && /\/.*\\$/.test(last) && !w.startsWith('-')) args[args.length - 1] = `${last.slice(0, -1)} ${w}`;
+    else args.push(w);
+  }
   let cmdDrive = false;
   for (let k = 0; k < args.length; k += 1) {
     if (/^-(path|literalpath)$/i.test(args[k])) return args[k + 1] ?? null;

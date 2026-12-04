@@ -1,6 +1,6 @@
 ---
 name: docs-writer
-description: Writer for the product records - docs/ (D-rows in docs/DECISIONS.md included), GLOSSARY.md and README.md. Use for one docs ticket at a time. Give it the ticket, the integration branch, the scratch folder and pointers.
+description: Writer for the product records - docs/ (D-rows in docs/DECISIONS.md included), GLOSSARY.md and README.md. Use for one docs ticket at a time. Give it the ticket, the integration branch and pointers.
 model: sonnet
 effort: medium
 color: cyan

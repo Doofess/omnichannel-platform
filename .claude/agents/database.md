@@ -1,6 +1,6 @@
 ---
 name: database
-description: Builder for the database - Supabase (migrations, RLS, config) and the database tests in tests/integration. Use for one database ticket at a time; in a vertical feature it goes first, before api. Give it the ticket, the integration branch, the scratch folder and pointers.
+description: Builder for the database - Supabase (migrations, RLS, config) and the database tests in tests/integration. Use for one database ticket at a time; in a vertical feature it goes first, before api. Give it the ticket, the integration branch and pointers.
 model: opus
 effort: high
 color: orange

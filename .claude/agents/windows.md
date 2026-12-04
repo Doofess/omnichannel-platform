@@ -1,6 +1,6 @@
 ---
 name: windows
-description: Builder for the Windows staff app (Electron, React) in apps/desktop, packages/client-core and packages/strings (the Hebrew and English catalogs); runs the Kotlin strings generator. Use for one windows ticket at a time; in a D431 pair it goes first and adds the copy. Give it the ticket, the integration branch, the scratch folder and pointers.
+description: Builder for the Windows staff app (Electron, React) in apps/desktop, packages/client-core and packages/strings (the Hebrew and English catalogs); runs the Kotlin strings generator. Use for one windows ticket at a time; in a D431 pair it goes first and adds the copy. Give it the ticket, the integration branch and pointers.
 model: sonnet
 effort: high
 color: blue

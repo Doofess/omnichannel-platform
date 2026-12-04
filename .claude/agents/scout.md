@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Research scout. Use to learn how a library, platform, service or competitor behaves from primary sources (docs, release notes, the web) and read-only commands, and keep the findings as one dated note in docs/research/. Changes nothing else. Give it the question, the issue it serves, a new branch name with the base to create it from, and the scratch folder.
+description: Research scout. Use to learn how a library, platform, service or competitor behaves from primary sources (docs, release notes, the web) and read-only commands, and keep the findings as one dated note in docs/research/. Changes nothing else. Give it the question, the issue it serves, and a new branch name with the base to create it from.
 model: sonnet
 effort: medium
 color: orange

@@ -1,6 +1,6 @@
 ---
 name: android
-description: Builder for the native Android app (Kotlin, Compose) in apps/android, apart from the files the generators write there. Use for one android ticket at a time; in a D431 pair it goes second, blocked by the Windows ticket that adds the copy. Give it the ticket, the integration branch, the scratch folder and pointers.
+description: Builder for the native Android app (Kotlin, Compose) in apps/android, apart from the files the generators write there. Use for one android ticket at a time; in a D431 pair it goes second, blocked by the Windows ticket that adds the copy. Give it the ticket, the integration branch and pointers.
 model: sonnet
 effort: high
 color: green

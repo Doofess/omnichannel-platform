@@ -6,6 +6,7 @@
 //   repo's own root is refused;
 // - package runners that run a delete (`pnpm exec rm`, `npx shx rm`, `del-cli`), rimraf aside;
 // - `sh -c` run by find or xargs (`find . -exec sh -c 'rm -rf "$1"' _ {} \;`), and `$(...)` command substitution;
+// - Bash's `rm -rf dist *>&1`, read as PowerShell's redirect, so its `*` is not judged;
 // - `wsl rm`, and `robocopy /MIR` from an empty folder;
 // - Perl, Ruby and Deno deletes, the Windows Script Host's FileSystemObject (DeleteFolder) and Visual Basic's
 //   FileSystem.DeleteDirectory.
@@ -94,19 +95,28 @@ const LITERAL_GROUP = /^@?\(([^()]*[\\/:.,][^()]*)\)$/;
  * expression (`(Join-Path a b)`) is a null target: this guard can't resolve it.
  */
 function targetsOf(name, args) {
+  // Guard reason (#282 review 3): PowerShell's `dist, build` and `@("dist", "build")` reach the parser as `dist,` and
+  // `build`, so a word ending in a comma continues into the next; read apart, they gave an empty target.
+  const words = [];
+  for (const a of args) {
+    if (words.length && words.at(-1).endsWith(',') && !a.startsWith('-')) words[words.length - 1] += a;
+    else words.push(a);
+  }
   const items = [];
-  for (let i = 0; i < args.length; i += 1) {
-    const a = args[i];
+  for (let i = 0; i < words.length; i += 1) {
+    const a = words[i];
     if (/^@?\(/.test(a)) {
       let j = i;
-      while (!/\)$/.test(args[j]) && j + 1 < args.length) j += 1;
+      while (!/\)$/.test(words[j]) && j + 1 < words.length) j += 1;
       const m = j === i ? LITERAL_GROUP.exec(a) : null;
       items.push(m ? { list: m[1] } : { expr: true });
       i = j;
     } else items.push(a);
   }
   const out = [];
-  const add = (t) => out.push(...(t === null ? [null] : expandBraces(t).flatMap((x) => x.split(','))));
+  // A comma list's empty piece (`dist,` at the end) is no target; a lone empty word (`rm -rf ""`) still is.
+  const pieces = (x) => (x.includes(',') ? x.split(',').filter(Boolean) : [x]);
+  const add = (t) => out.push(...(t === null ? [null] : expandBraces(t).flatMap(pieces)));
   for (let i = 0; i < items.length; i += 1) {
     const a = items[i];
     let m;
@@ -149,7 +159,7 @@ function unknownTarget(target, dir) {
   // Guard reason (#282 review): after `cd ~`, `cd -` or `cd $X` the folder is unknown, and judging a relative target in
   // the hook's own folder instead let `cd $SCRATCH && rm -rf *` with SCRATCH unset reach the home folder.
   if (dir === null && !HOME.test(target) && !path.isAbsolute(normalizePath(shellPath(target)))) {
-    return `${target}, relative to a folder this guard can't know (after a cd to ~, -, a variable or a glob); name the absolute path`;
+    return `${target}, relative to a folder this guard can't know (after a cd to ~, -, a variable or a glob, or a \`cd\` whose folder has a space and no quotes); name the absolute path`;
   }
   return null;
 }
@@ -292,6 +302,54 @@ function findDeleteStarts(args) {
   return deletes ? (starts.length ? starts.flatMap(expandBraces) : ['.']) : null;
 }
 
+const FIND_NAME_TEST = /^-i?name$/;
+const FIND_PATH_TEST = /^-i?(?:path|wholename|regex)$/;
+/**
+ * What a find that deletes keeps to: `named` when every match passes a -name or -path test (no `-o` or `!` around
+ * one), and `canMatchGit` when such a test can match a `.git`. Used for a find from a worktree root (find.root below).
+ */
+function findTests(args) {
+  const values = [];
+  let canMatchGit = false;
+  args.forEach((a, k) => {
+    const v = args[k + 1] ?? '';
+    if (FIND_NAME_TEST.test(a)) canMatchGit ||= globMatches(v, '.git');
+    else if (FIND_PATH_TEST.test(a)) canMatchGit ||= /regex/.test(a) ? safeRegexMatches(v, './.git') : globMatches(v, './.git');
+    else return;
+    values.push(v);
+  });
+  const named = values.length > 0 && !args.some((a) => /^(?:-o|-or|!|-not)$/.test(a));
+  return { named, canMatchGit };
+}
+
+/** Does find's -regex `re` match the whole of `p`? An unreadable one may match anything. */
+function safeRegexMatches(re, p) {
+  try {
+    return new RegExp(`^(?:${re})$`).test(p);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Why a find that deletes is refused for starting at the checkout root `abs`, or null when it is no checkout root.
+ * Guard reasons (#282 review 2 and 3, lead's decision): a root whose .git is a folder (the main checkout) is refused,
+ * since find walks into it; from a worktree root (its .git a file) a find passes only when a -name or -path test keeps
+ * what it deletes and no such test can match the .git file.
+ */
+function findRootProblem(del, abs) {
+  let git;
+  try {
+    git = fs.statSync(path.join(abs, '.git'));
+  } catch {
+    return null; // no checkout root
+  }
+  if (git.isDirectory()) return `${abs} by find: find from a checkout root also walks its .git, so start it from a subfolder`;
+  if (!del.tests.named) return `${abs} by find, which names no -name or -path test, so from a checkout root it deletes the whole checkout, its .git file too`;
+  if (del.tests.canMatchGit) return `${abs} by find, with a test that can match .git, the checkout's link to its repo`;
+  return null;
+}
+
 const NODES = new Set(['node', 'nodejs', 'bun']);
 const PYTHONS = new Set(['python', 'python3', 'py', 'pythonw']);
 const PACKAGE_RUNNERS = new Set(['npx', 'pnpx', 'bunx', 'pnpm', 'npm', 'yarn']);
@@ -313,8 +371,33 @@ function inlineDelete(found, cmd) {
   const js = NODES.has(cmd.name) ? inlineCode(cmd) : '';
   if (/\b(?:rm|rmdir)(?:Sync)?\s*\(/.test(js) && /recursive/.test(js)) return `${cmd.name} -e with a recursive fs.rm`;
   if (PYTHONS.has(cmd.name) && /\brmtree\b/.test(inlineCode(cmd))) return `${cmd.name} -c with shutil.rmtree`;
-  if (cmd.name === 'rimraf' || (PACKAGE_RUNNERS.has(cmd.name) && cmd.args.some((a) => /^rimraf(?:@|$)/i.test(a)))) return 'rimraf';
+  if (cmd.name === 'rimraf' || runnerProgram(cmd) === 'rimraf') return 'rimraf';
   return null;
+}
+
+const RUNNER_SUBCOMMANDS = new Set(['exec', 'dlx', 'x']); // pnpm, npm and yarn's verbs that run a package's program
+/**
+ * The program a package runner runs (`npx -y rimraf@5 x`, `pnpm exec rimraf x`, `npx pnpm@12 dlx rimraf x`: rimraf),
+ * else its verb or null. Guard reason (#282 review 3): `pnpm why rimraf` and `npm view rimraf` only name the package.
+ */
+function runnerProgram(cmd) {
+  let name = cmd.name;
+  let args = cmd.args;
+  for (let n = 0; n < 4 && PACKAGE_RUNNERS.has(name); n += 1) {
+    let k = 0;
+    const skipOptions = () => {
+      while (k < args.length && args[k].startsWith('-')) k += /^(?:-p|--package)$/.test(args[k]) ? 2 : 1; // npx -p <pkg>
+    };
+    skipOptions();
+    if (!['npx', 'pnpx', 'bunx'].includes(name) && RUNNER_SUBCOMMANDS.has(args[k])) {
+      k += 1;
+      skipOptions();
+    }
+    if (k >= args.length) return null;
+    name = args[k].toLowerCase().replace(/(?<=.)@.*$/, ''); // `rimraf@5`, `pnpm@12.4.1`; a scope's leading @ stays
+    args = args.slice(k + 1);
+  }
+  return name;
 }
 
 /**
@@ -383,12 +466,16 @@ function recursiveDeletes(command, cwd, depth = 0) {
         }
         if (depth < 2) for (const line of shellOuts(inlineCode(cmd))) out.push(...recursiveDeletes(line, seg.dir, depth + 1));
         if (DELETERS.has(cmd.name)) {
-          if (isRecursive(cmd.name, cmd.args)) out.push({ targets: targetsOf(cmd.name, cmd.args), dir: seg.dir });
+          // Guard reason (#282 review 3): in Bash `rm -rf dist *>/dev/null` deletes `*` too; the parser read `*>` as
+          // PowerShell's redirect, so `*` is judged again unless the redirect is PowerShell's own (`*> $null`, `*>&1`).
+          const star = seg.redirects.some((r) => r.op.startsWith('*') && !/^(?:\$null|\d)$/i.test(r.target));
+          const args = star ? [...cmd.args, '*'] : cmd.args;
+          if (isRecursive(cmd.name, args)) out.push({ targets: targetsOf(cmd.name, args), dir: seg.dir });
           continue;
         }
         if (cmd.name === 'find') {
           const starts = findDeleteStarts(cmd.args);
-          if (starts) out.push({ targets: starts, dir: seg.dir, find: true });
+          if (starts) out.push({ targets: starts, dir: seg.dir, find: true, tests: findTests(cmd.args) });
           continue;
         }
         // `xargs rm -rf`, `parallel rm -rf`: the delete's own words are this command's arguments.
@@ -407,21 +494,34 @@ const DELETE_WORD = /(?:^|[^\w-])(?:rm|rd|rmdir|del|erase|ri|remove-item|find|ri
 export const mayDelete = (command, cwd) => shellScripts(command, cwd).some((s) => DELETE_WORD.test(s.command.replace(/["']/g, '')));
 
 const AFTER = 'If you need this delete itself, report it; do not route around the guard.';
-const refusal = (problem) =>
-  `Refused by the recursive-delete guard: a recursive delete of ${problem}. ` +
-  `Name the literal path of a folder inside your own worktree or your scratch folder. ${AFTER}`;
+const WRITER_PLACES = 'inside your own worktree or your scratch folder';
+const TEMP_PLACES = 'inside the OS temp folder, outside its claude and omni-scratch folders';
+const refusal = (problem, places = WRITER_PLACES) =>
+  `Refused by the recursive-delete guard: a recursive delete of ${problem}. Name the literal path of a folder ${places}. ${AFTER}`;
 const interpreterRefusal = (what) =>
   `Refused by the recursive-delete guard: ${what} deletes recursively inside interpreter code, which this guard can't judge. ` +
   `Use a plain recursive delete of a literal path instead (\`rm -rf <path>\`, \`Remove-Item -Recurse <path>\`), which it can. ${AFTER}`;
 
-/**
- * Why a find that deletes is refused for starting at `t`, or null. Guard reason (#282 review 2): find from a checkout's
- * root walks its .git as well, so it is refused there, with a reason that points at a subfolder.
- */
-function findFromRoot(del, t) {
+/** The checkout root a find that deletes starts at (`t` resolved), or null when `t` is a glob or no checkout root. */
+function findRoot(del, t) {
   if (!del.find || WILD.test(t)) return null;
   const abs = resolveTarget(t, del.dir);
-  return fs.existsSync(path.join(abs, '.git')) ? `${abs} by find: find from a checkout root also walks its .git, so start it from a subfolder` : null;
+  return fs.existsSync(path.join(abs, '.git')) ? abs : null;
+}
+
+/**
+ * The every-session judgement of a find that deletes from `t`. From a worktree root that findRootProblem passes, the
+ * find deletes only named matches inside it, never the root itself, so only a protected place the root holds or is
+ * inside of refuses it.
+ */
+function judgeFind(del, t, places) {
+  const root = findRoot(del, t);
+  if (!root) return judgeEverySession(t, del.dir, places);
+  const problem = findRootProblem(del, root);
+  if (problem) return problem;
+  const key = pathKey(root);
+  for (const p of places) if ((p.key !== key && within(p.key, key)) || (p.inside && within(key, p.key))) return `${root}, which holds ${p.what}`;
+  return null;
 }
 
 /** The every-session verdict on `command` run from `cwd`: a refusal, or null. */
@@ -435,12 +535,12 @@ export function deleteReason(command, cwd) {
     // Guard reason: with no target named, the targets come from a pipe, which this guard can't read.
     if (!del.targets.length) return refusal('no target named (its targets come from a pipe, or it is empty), which this guard cannot judge');
     for (const t of del.targets) {
-      const unknown = unknownTarget(t, del.dir) ?? findFromRoot(del, t);
+      const unknown = unknownTarget(t, del.dir);
       if (unknown) return refusal(unknown);
       places ??= protectedPlaces(cwd);
       // Guard reason (#282 review): without git the checkouts and worktrees can't be found, so nothing is judged safe.
       if (places === null) return refusal(`${t}: git can't run here, so this guard can't tell where the checkouts are`);
-      const problem = judgeEverySession(t, del.dir, places);
+      const problem = del.find ? judgeFind(del, t, places) : judgeEverySession(t, del.dir, places);
       if (problem) return refusal(problem);
     }
   }
@@ -503,22 +603,26 @@ export function agentDeleteReason(name, command, cwd) {
     role === 'writer'
       ? `your own worktree (${own ?? 'none: you are not in one'}) and your scratch folder (${own ? scratchFolderOf(own) : 'none'})`
       : `the OS temp folder (${os.tmpdir()}) outside its ${TEMP_OFF_LIMITS.join(' and ')} folders, the only place ${name} deletes`;
+  // Guard reason (#282 review 3): a temp-only role has no worktree or scratch folder, so its refusals name its own place.
+  const places = role === 'writer' ? WRITER_PLACES : TEMP_PLACES;
   for (const del of dels) {
     if (del.interpreter) return interpreterRefusal(del.interpreter);
     // Guard reason: stdin or an empty pipe supplies these targets, which this guard can't place.
-    if (del.computed || !del.targets.length) return refusal('targets this guard cannot see');
+    if (del.computed || !del.targets.length) return refusal('targets this guard cannot see', places);
     for (const t of del.targets) {
-      const problem = unknownTarget(t, del.dir) ?? findFromRoot(del, t);
-      if (problem) return refusal(problem);
+      const root = findRoot(del, t);
+      const problem = unknownTarget(t, del.dir) ?? (root && findRootProblem(del, root));
+      if (problem) return refusal(problem, places);
       const abs = resolveTarget(t, del.dir);
       const glob = WILD.test(t);
       const key = pathKey(glob ? globBase(abs) : abs);
-      // A glob's matches are inside its folder, so that folder may be the place itself; never the temp folder's root.
+      // A glob's matches, and a passing find's (judgeFind), are inside its folder, so that folder may be the place
+      // itself; never the temp folder's root.
       const inPlace =
         role === 'writer'
-          ? (ownKey && (glob ? within(key, ownKey) : strictlyIn(key, ownKey))) || (scratch && within(key, scratch))
+          ? (ownKey && (glob || root ? within(key, ownKey) : strictlyIn(key, ownKey))) || (scratch && within(key, scratch))
           : strictlyIn(key, temp) && !offLimits.some((o) => within(key, o));
-      if (!inPlace) return refusal(`${t}, outside ${where}`);
+      if (!inPlace) return refusal(`${t}, outside ${where}`, places);
     }
   }
   return null;

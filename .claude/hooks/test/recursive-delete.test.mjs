@@ -158,7 +158,7 @@ describe('recursive delete, every session: wrapped shells and computed targets',
     // Guard reason (decided for xargs, which #281 left open): stdin supplies the targets, which this guard can't read.
     ['Bash', 'ls -d */ | xargs rm -rf', /another command/i],
     ['Bash', 'find . -name node_modules -prune | xargs -0 rm -r', /another command/i],
-    ['Bash', 'find . -name dist -exec rm -rf {} +', /checkout|\.git/i],
+    ['Bash', 'find . -exec rm -rf {} +', /checkout|\.git/i],
   ];
   for (const [tool, cmd, why] of denied) {
     it(`denies ${tool}: ${cmd}`, () => expectDenied(everySession(cmd, { tool }), cmd, why));
@@ -361,6 +361,7 @@ describe('fix round 1: a glob is judged by what it can match', () => {
 
 // Fix round 2, item 7: find from a checkout root is refused because it walks the checkout's .git as well.
 const FIND_ROOT = /find from a checkout root also walks its \.git, so start it from a subfolder/;
+const FIND_NO_TEST = /names no -name or -path test/;
 
 describe('fix round 1: find, judged by its start folders, and interpreter deletes', () => {
   const posix = (p) => p.replaceAll('\\', '/');
@@ -369,14 +370,26 @@ describe('fix round 1: find, judged by its start folders, and interpreter delete
     const denied = [
       ['Bash', `find "${posix(main)}" -delete`, FIND_ROOT],
       ['Bash', 'find ~/.claude -delete', /\.claude/],
-      ['Bash', 'find . -delete', FIND_ROOT],
-      ['Bash', 'find -delete', FIND_ROOT],
+      ['Bash', `find "${posix(main)}" -name "*.orig" -delete`, FIND_ROOT],
+      // Lead's decision (round 3): from a worktree root (its .git a file) only a find that names what it deletes passes.
+      ['Bash', 'find . -delete', FIND_NO_TEST],
+      ['Bash', 'find -delete', FIND_NO_TEST],
+      ['Bash', 'find . -type f -delete', FIND_NO_TEST],
+      ['Bash', 'find . -name x -o -delete', FIND_NO_TEST],
+      ['Bash', 'find . -name ".g*" -delete', /can match \.git/],
       ['Bash', 'find ~/.claude -mindepth 1 -exec rm -f {} +', /\.claude/],
-      ['Bash', 'find -L . -name dist -execdir rm -rf {} +', FIND_ROOT],
-      ['Bash', 'find . -name dist -exec rm -rf {} +', FIND_ROOT],
       ['Bash', 'find "$X" -name "*.tmp" -delete', /variable/i],
     ];
     expectAll(denied, run, { deny: true });
+  });
+  it("allows a find that names what it deletes from a worktree root, whose .git is a file (lead's decision, round 3)", () => {
+    const allowed = [
+      ['Bash', 'find . -name "*.orig" -delete'],
+      ['Bash', 'find -L . -name dist -execdir rm -rf {} +'],
+      ['Bash', 'find . -name dist -exec rm -rf {} +'],
+    ];
+    expectAll(allowed, run, { deny: false });
+    expectAll(allowed, (cmd, tool) => guard('git-guard.mjs', cmd, { tool, name: 'api' }), { deny: false });
   });
   it('allows find from an ordinary folder, and find without a delete', () => {
     const allowed = [
@@ -503,5 +516,59 @@ describe('fix round 2: path spellings, spaced cd, common parameters and interpre
       ['Bash', 'git commit -q -m "(Get-Item x).Delete($true) is refused"'],
     ];
     expectAll(allowed, run, { deny: false });
+  });
+});
+
+describe('fix round 3: PowerShell lists, package runners, the refusal texts and redirects', () => {
+  const run = (cmd, tool) => everySession(cmd, { tool });
+  // Item 1: a PowerShell list written with a space after each comma is one list, with no empty target in it.
+  it('reads a PowerShell list with spaces after its commas, and a simple @(...) of literals, as its items', () => {
+    const allowed = [
+      ['PowerShell', 'Remove-Item -Recurse -Force dist, build -ErrorAction SilentlyContinue'],
+      ['PowerShell', 'Remove-Item "dist", "build" -Recurse -Force'],
+      ['PowerShell', 'Remove-Item -Path dist, build -Recurse -Force'],
+      ['PowerShell', 'Remove-Item @("dist", "build") -Recurse -Force'],
+      ['PowerShell', 'Remove-Item -Recurse -Force apps\\x\\dist,'],
+    ];
+    expectAll(allowed, run, { deny: false });
+    const denied = [
+      ['PowerShell', `Remove-Item -Recurse -Force dist, '${main}'`, /main checkout/i],
+      ['PowerShell', 'Remove-Item -Recurse -Force dist, .git', /\.git/],
+      ['PowerShell', 'Remove-Item @("dist", ".git") -Recurse', /\.git/],
+      ['PowerShell', 'Remove-Item @("dist", (Join-Path a b)) -Recurse', /can't resolve/i],
+      ['Bash', 'rm -rf ""', /empty/i],
+    ];
+    expectAll(denied, run, { deny: true });
+  });
+  // Item 2: rimraf is refused only as the program a package runner runs.
+  it('refuses rimraf only as the program a package runner runs', () => {
+    const allowed = [
+      ['Bash', 'npx -y pnpm@12.4.1 why rimraf'],
+      ['Bash', 'npm view rimraf version'],
+      ['PowerShell', 'npx -y pnpm@12.4.1 add -D rimraf'],
+    ];
+    expectAll(allowed, run, { deny: false });
+    const denied = ['npx rimraf apps/x', 'npx -y rimraf@5 apps/x', 'pnpm exec rimraf apps/x', 'pnpm dlx rimraf apps/x', 'npx -y pnpm@12.4.1 exec rimraf apps/x', 'npm exec -- rimraf apps/x'];
+    expectAll(denied.map((c) => ['Bash', c, /plain recursive delete/i]), run, { deny: true });
+  });
+  // Item 5: the unknown-folder reason names the unquoted spaced cd; PowerShell's `*>` is a redirect, and keeps the `*` of a delete.
+  it('names a cd whose folder has a space and no quotes in the unknown-folder reason', () => {
+    expectAll([['Bash', `cd ${home} && rm -rf .claude`, /a `cd` whose folder has a space and no quotes/]], run, { deny: true });
+  });
+  it('reads `*> $null` and `*>&1` as redirects, and still judges the `*` of a Bash delete written `*>`', () => {
+    const allowed = [
+      ['PowerShell', `cd "${wt}\\apps" *> $null; Remove-Item -Recurse -Force x\\dist`],
+      ['PowerShell', `cd "${wt}\\apps" *>&1; Remove-Item -Recurse -Force x\\dist`],
+    ];
+    expectAll(allowed, run, { deny: false });
+    expectAll([['Bash', 'rm -rf dist *>/dev/null', /checkout|\.git/i]], run, { deny: true });
+  });
+  // Item 6: the temp-only roles are told where they may delete, not about a worktree they don't have.
+  it("tells the merger and the read-only roles their own place in the refusal", () => {
+    for (const name of ['merger', 'omni-reviewer', 'test-runner', 'live-checker']) {
+      const r = guard('git-guard.mjs', 'rm -rf node_modules', { name });
+      expectDenied(r, `${name}: rm -rf node_modules`, /Name the literal path of a folder inside the OS temp folder, outside its claude and omni-scratch folders/);
+      assert.doesNotMatch(r.reason, /your own worktree|your scratch folder/, name);
+    }
   });
 });

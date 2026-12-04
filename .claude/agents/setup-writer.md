@@ -1,6 +1,6 @@
 ---
 name: setup-writer
-description: Writer for the project's setup - .claude/ (agents, hooks, rules, skills, settings), scripts/, .github/, deploy/ and the root config and instruction files (CLAUDE.md, AGENTS.md, package.json, .mcp.json). Use for one setup ticket at a time. Give it the ticket, the integration branch, the scratch folder and pointers.
+description: Writer for the project's setup - .claude/ (agents, hooks, rules, skills, settings), scripts/, .github/, deploy/ and the root config and instruction files (CLAUDE.md, AGENTS.md, package.json, .mcp.json). Use for one setup ticket at a time. Give it the ticket, the integration branch and pointers.
 model: opus
 effort: high
 color: yellow

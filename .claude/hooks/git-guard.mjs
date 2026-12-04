@@ -224,7 +224,8 @@ function everySession(call, ctx) {
 }
 const DISCARD_VERBS = new Set(['checkout', 'restore', 'reset', 'clean', 'stash', 'switch', 'rm', 'checkout-index', 'read-tree', 'merge', 'rebase', 'cherry-pick', 'revert', 'am']);
 const UNRESOLVED =
-  'a folder git-guard cannot resolve (a `cd` to `~`, `-`, a variable or nothing, or a `popd` with nothing pushed); ' +
+  'a folder git-guard cannot resolve (a `cd` to `~`, `-`, a variable or nothing, a `cd` whose folder has a space and no quotes, ' +
+  'or a `popd` with nothing pushed); ' +
   '`cd` to a literal path first';
 
 // ---------- the roles ----------
