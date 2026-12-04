@@ -5,8 +5,8 @@
   "files": [
     {
       "path": ".gitattributes",
-      "bytes": 525,
-      "sha256": "76e3517c7d10551e304f050eb732c945620f0ed93fc7f5fbab2f4681a15c830f"
+      "bytes": 707,
+      "sha256": "0dde119df5422e5f160a478eff2473087a107e8779ae2511846fcac90f1f46a6"
     },
     {
       "path": ".github/workflows/ci.yml",
