@@ -64,7 +64,9 @@ const LISTERS = new Set(['get-process', 'gps', 'ps', 'get-ciminstance', 'gcim', 
 const KILLERS = new Set(['stop-process', 'spps', 'kill', 'taskkill']);
 const CIM_KILLERS = new Set(['remove-ciminstance', 'rcim', 'remove-wmiobject', 'rwmi']); // on a Win32_Process, a terminate
 const METHOD_KILL = /\.(?:kill|terminate)\(/i; // `(Get-Process node).Kill()`, `$_.Terminate()`
-const OWN_PID = /^\$(?:!|pid)$/i; // `kill $!` stops the job this shell started; `$PID` is the shell itself
+// `kill $!` stops the job this shell started; `$PID` is the shell itself. Guard reason (PR #290 review, item 4): only the
+// upper-case `$PID` counts, since Bash's `$pid` is any variable (`ps; kill $pid`), which may hold pids picked by name.
+const OWN_PID = /^\$(?:!|PID)$/;
 
 /** Does this listing pick one literal pid (`Get-Process -Id 1234`, `wmic process where processid=1234`)? */
 function listsOnePid({ name, args }) {
@@ -90,8 +92,10 @@ function killsUnnamedPid(cmd) {
   if (cmd.name === 'wmic') return cmd.args.some((a) => /^(?:delete|terminate)$/i.test(a));
   if (cmd.name === 'xargs') return cmd.args.some((a) => KILLERS.has(a.toLowerCase())); // the pids come from stdin
   if (!KILLERS.has(cmd.name)) return false;
-  const literal = cmd.args.some((a) => /^\d+(?:,\d+)*$/.test(a));
-  return !literal || cmd.args.some((a) => /[$%]/.test(a) && !OWN_PID.test(a));
+  // Guard reason (PR #290 review, item 4): the shell's own job or itself is named as surely as a literal pid, so
+  // `kill $!` beside a `ps` passes; any other variable may hold pids a by-name listing chose.
+  const named = cmd.args.some((a) => /^\d+(?:,\d+)*$/.test(a) || OWN_PID.test(a));
+  return !named || cmd.args.some((a) => /[$%]/.test(a) && !OWN_PID.test(a));
 }
 
 // Guard reason: `Get-Process node | ForEach-Object { Stop-Process -Id $_.Id }` follows the by-pid hint and still stops
