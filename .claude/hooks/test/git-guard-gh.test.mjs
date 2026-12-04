@@ -474,8 +474,8 @@ describe('gh rule: lists extended after their `]` are unreadable, and the round-
   for (const cmd of ROUND3_READS) it(`passes: ${cmd}`, () => allowed(cmd));
 });
 
-// Review round 2, item 5: "OAuth token" in a message or a search is not the gh token.
-describe('gh rule: only gh auth token and a word-bounded "auth token" read as the token', () => {
+// Review rounds 2 and 3: "auth token" outside a gh call, in a message or a search, is not the gh token.
+describe('gh rule: only a gh call reads the token; "auth token" elsewhere is text', () => {
   it('passes: git merge --no-ff t301 -m "Merge t301: #301, the WhatsApp OAuth token refresh"', () => allowed('git merge --no-ff t301 -m "Merge t301: #301, the WhatsApp OAuth token refresh"'));
   it('passes: rg -n "OAuth token" supabase/config.toml', () => allowed('rg -n "OAuth token" supabase/config.toml'));
   it('refuses: timeout 5 gh auth token', () => refused('timeout 5 gh auth token', /token/));
