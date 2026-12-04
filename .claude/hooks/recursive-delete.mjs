@@ -232,7 +232,7 @@ function globOnDisk(abs) {
 /** Does each wildcard or literal part of the glob key `pattern` match the same part of `parts`, for `n` parts? */
 const partsMatch = (pattern, parts, n) => pattern.slice(0, n).every((p, i) => (WILD.test(p) ? globMatches(p, parts[i]) : p === parts[i]));
 
-const within = (key, outer) => key === outer || key.startsWith(outer.endsWith('/') ? outer : `${outer}/`);
+export const within = (key, outer) => key === outer || key.startsWith(outer.endsWith('/') ? outer : `${outer}/`);
 
 let gitRuns;
 const gitWorks = () => (gitRuns ??= !git(['--version']).error);
@@ -592,6 +592,12 @@ function ownWorktree(cwd) {
   const others = [mainCheckoutOf(cwd), topLevel(process.env.CLAUDE_PROJECT_DIR)].filter(Boolean).map(pathKey);
   return others.includes(pathKey(top)) ? null : top;
 }
+
+/** The scratch folder of the writer working in `cwd`, else null (no worktree of its own). git-guard's scratch git uses it. */
+export const ownScratchFolder = (cwd) => {
+  const own = ownWorktree(cwd);
+  return own ? scratchFolderOf(own) : null;
+};
 
 const strictlyIn = (key, outer) => key !== outer && within(key, outer);
 
