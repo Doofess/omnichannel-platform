@@ -40,4 +40,6 @@ runPre((input) => {
     }
   }
   return undefined;
-});
+  // Guard reason (owner, 2026-12-04): an empty, cut-off or tool_input-less payload gives this guard nothing to judge, so it
+  // is refused rather than let through.
+}, { refusePayload: true });

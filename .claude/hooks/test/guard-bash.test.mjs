@@ -108,6 +108,31 @@ describe('guard-bash: kills by name inside a wrapper shell', () => {
   }
 });
 
+// #279 fix pass, item 5: a shell fed a heredoc runs its body, so the body is judged as a script.
+describe('guard-bash: kills by name in a heredoc fed to a shell', () => {
+  const denied = [
+    ['Bash', "bash <<'EOF'\ntaskkill //IM node.exe //F\nEOF"],
+    ['Bash', "powershell -NoProfile -Command - <<'EOF'\nStop-Process -Name node -Force\nEOF"],
+    ['Bash', "timeout 30 sh <<EOF\necho x\npkill node\nEOF"],
+    ['Bash', "bash <<'EOF'\nbash -c \"killall node\"\nEOF"],
+  ];
+  for (const [tool, cmd] of denied) {
+    it(`denies ${tool}: ${cmd.replaceAll('\n', ' / ')}`, () => {
+      const r = bash(cmd, tool);
+      assert.equal(decisionOf(r), 'deny');
+      assert.match(reasonOf(r), /stop the specific PID/i);
+    });
+  }
+  const allowed = [
+    ['Bash', "bash <<'EOF'\ntaskkill //PID 1234 //F\nEOF"],
+    ['Bash', "git commit -F - <<'EOF'\nstop using taskkill /IM node.exe\nEOF"],
+    ['Bash', "cat > notes.txt <<'EOF'\npkill node is refused\nEOF"],
+  ];
+  for (const [tool, cmd] of allowed) {
+    it(`allows ${tool}: ${cmd.replaceAll('\n', ' / ')}`, () => assert.equal(decisionOf(bash(cmd, tool)), null));
+  }
+});
+
 describe('guard-bash: a selection by name that feeds a kill', () => {
   const denied = [
     ['PowerShell', 'Get-Process node | Stop-Process'],

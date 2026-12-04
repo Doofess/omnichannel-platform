@@ -16,6 +16,7 @@ import path from 'node:path';
 import {
   absPath,
   analyze,
+  commandName,
   commandsIn,
   expandBraces,
   git,
@@ -56,7 +57,6 @@ const PREFIXES = {
   '.': null, // PowerShell's dot-source operator runs the command in the current scope
 };
 
-const nameOf = (word) => path.basename(String(word).replaceAll('\\', '/')).toLowerCase().replace(/\.exe$/, '');
 
 /** The command a prefix runs, as `{ name, args }`, with cmd's glued switches (`rd/s/q`) split off; null if none. */
 function unwrap(cmd) {
@@ -64,8 +64,8 @@ function unwrap(cmd) {
   let args = cmd.args;
   // `time -p rm`: the parser drops the `time` keyword and leaves its options where the command name was.
   while (raw.startsWith('-') && args.length) [raw, ...args] = args;
-  for (let n = 0; n < 8 && Object.hasOwn(PREFIXES, nameOf(raw)); n += 1) {
-    const prefix = nameOf(raw);
+  for (let n = 0; n < 8 && Object.hasOwn(PREFIXES, commandName(raw)); n += 1) {
+    const prefix = commandName(raw);
     let k = 0;
     while (k < args.length && (args[k].startsWith('-') || (prefix === 'env' && /^[A-Za-z_]\w*=/.test(args[k])))) {
       if (PREFIXES[prefix]?.test(args[k])) k += 1;
@@ -78,7 +78,7 @@ function unwrap(cmd) {
   }
   const glued = /^(rd|rmdir|del|erase)((?:\/[a-z])+)$/i.exec(raw);
   if (glued) return { name: glued[1].toLowerCase(), args: [glued[2], ...args] };
-  return { name: nameOf(raw), args };
+  return { name: commandName(raw), args };
 }
 
 function isRecursive(name, args) {
@@ -131,11 +131,18 @@ function targetsOf(name, args) {
     else if (PS_VALUED.test(a)) i += 1;
     else if (/^-./.test(a) || (CMD_DELETERS.has(name) && CMD_SWITCHES.test(a))) continue;
     else {
-      add(a);
-      // Git Bash's `Home\ Office`: the parser splits it at the space, so the joined path is judged as well.
+      // Git Bash's `C:/Users/Home\ Office`: in a `/` path a trailing `\` escapes the space, so the parser's pieces are one
+      // path, judged whole (as lib.mjs's cdTarget joins them); elsewhere `\` is a separator, so the pieces are judged too.
       let joined = a;
-      for (let j = i + 1; /\\$/.test(joined) && typeof items[j] === 'string' && !items[j].startsWith('-'); j += 1) joined = `${joined.slice(0, -1)} ${items[j]}`;
-      if (joined !== a) add(joined);
+      let j = i + 1;
+      for (; /\\$/.test(joined) && typeof items[j] === 'string' && !items[j].startsWith('-'); j += 1) joined = `${joined.slice(0, -1)} ${items[j]}`;
+      if (joined !== a && /\/.*\\$/.test(a)) {
+        add(joined);
+        i = j - 1;
+      } else {
+        add(a);
+        if (joined !== a) add(joined);
+      }
     }
   }
   return out;
@@ -298,7 +305,7 @@ function findDeleteStarts(args) {
   const starts = [];
   while (i < args.length && !/^(?:-|\\?\(|!)/.test(args[i])) starts.push(args[(i += 1) - 1]);
   const rest = args.slice(i);
-  const deletes = rest.includes('-delete') || rest.some((a, k) => /^-(?:exec|execdir|ok|okdir)$/.test(a) && DELETERS.has(nameOf(rest[k + 1] ?? '')));
+  const deletes = rest.includes('-delete') || rest.some((a, k) => /^-(?:exec|execdir|ok|okdir)$/.test(a) && DELETERS.has(commandName(rest[k + 1] ?? '')));
   return deletes ? (starts.length ? starts.flatMap(expandBraces) : ['.']) : null;
 }
 
@@ -480,8 +487,8 @@ function recursiveDeletes(command, cwd, depth = 0) {
         }
         // `xargs rm -rf`, `parallel rm -rf`: the delete's own words are this command's arguments.
         if (!COMPUTERS.has(cmd.name)) continue;
-        const k = cmd.args.findIndex((a) => DELETERS.has(nameOf(a)));
-        if (k >= 0 && isRecursive(nameOf(cmd.args[k]), cmd.args.slice(k + 1))) out.push({ computed: true, dir: seg.dir });
+        const k = cmd.args.findIndex((a) => DELETERS.has(commandName(a)));
+        if (k >= 0 && isRecursive(commandName(cmd.args[k]), cmd.args.slice(k + 1))) out.push({ computed: true, dir: seg.dir });
       }
     }
   }
@@ -494,10 +501,12 @@ const DELETE_WORD = /(?:^|[^\w-])(?:rm|rd|rmdir|del|erase|ri|remove-item|find|ri
 export const mayDelete = (command, cwd) => shellScripts(command, cwd).some((s) => DELETE_WORD.test(s.command.replace(/["']/g, '')));
 
 const AFTER = 'If you need this delete itself, report it; do not route around the guard.';
-const WRITER_PLACES = 'inside your own worktree or your scratch folder';
-const TEMP_PLACES = 'inside the OS temp folder, outside its claude and omni-scratch folders';
-const refusal = (problem, places = WRITER_PLACES) =>
-  `Refused by the recursive-delete guard: a recursive delete of ${problem}. Name the literal path of a folder ${places}. ${AFTER}`;
+const WRITER_PLACES = 'a folder inside your own worktree or your scratch folder';
+const TEMP_PLACES = 'a folder inside the OS temp folder, outside its claude and omni-scratch folders';
+// The every-session rules run for the lead and every role alike, so their refusal names no role's places (#279 fix pass).
+const ANY_PLACE = 'the folder to delete';
+const refusal = (problem, places = ANY_PLACE) =>
+  `Refused by the recursive-delete guard: a recursive delete of ${problem}. Name the literal path of ${places}. ${AFTER}`;
 const interpreterRefusal = (what) =>
   `Refused by the recursive-delete guard: ${what} deletes recursively inside interpreter code, which this guard can't judge. ` +
   `Use a plain recursive delete of a literal path instead (\`rm -rf <path>\`, \`Remove-Item -Recurse <path>\`), which it can. ${AFTER}`;
@@ -593,7 +602,7 @@ export function agentDeleteReason(name, command, cwd) {
   // Guard reason: a roster agent missing from DELETE_PLACES has no known places, so its recursive deletes are refused.
   if (!role) return `Refused by the recursive-delete guard: ${name} has no delete places in recursive-delete.mjs (DELETE_PLACES). ${AFTER}`;
   // Guard reason: without git this guard can't find the writer's worktree, so it refuses rather than guess.
-  if (role === 'writer' && !gitWorks()) return refusal("any target: git can't run here, so this guard can't find your worktree");
+  if (role === 'writer' && !gitWorks()) return refusal("any target: git can't run here, so this guard can't find your worktree", WRITER_PLACES);
   const temp = pathKey(os.tmpdir());
   const offLimits = TEMP_OFF_LIMITS.map((n) => pathKey(path.join(os.tmpdir(), n)));
   const own = role === 'writer' ? ownWorktree(cwd) : null;

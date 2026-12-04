@@ -49,11 +49,12 @@ function readPayload() {
 
 /**
  * Run a PreToolUse handler: fn(input) returns a deny reason (string) or nothing.
- * failClosed: a crash, or a payload it cannot read, denies instead of letting the tool call through.
+ * failClosed: a crash, or a payload it cannot read, denies instead of letting the tool call through. refusePayload:
+ * only a payload it cannot read denies (the owner's ruling, 2026-12-04, for guard-bash and guard-files).
  */
-export function runPre(fn, { failClosed = false } = {}) {
+export function runPre(fn, { failClosed = false, refusePayload = failClosed } = {}) {
   let input;
-  if (failClosed) {
+  if (refusePayload) {
     const read = readPayload();
     // Guard reason (#286): a cut-off or empty payload gives the guard nothing to judge, so a fail-closed guard refuses it.
     if (read.problem) return printDeny(`${read.problem}, so this guard cannot judge the call and refuses it. Retry the call; if it repeats, report it.`);
@@ -343,7 +344,8 @@ export function parseCommand(command) {
   return segments;
 }
 
-const baseName = (w) => path.basename(String(w).replaceAll('\\', '/')).toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
+/** A command word's program name, as every guard compares it: its last path part, lowercased, without .exe, .cmd or .bat. */
+export const commandName = (w) => String(w ?? '').replaceAll('\\', '/').split('/').pop().toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '');
 
 export const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl', 'push-location']);
 const PUSHES = new Set(['pushd', 'push-location']);
@@ -448,7 +450,7 @@ export function analyze(command, cwd) {
     let words = seg.words.slice();
     const prefix = [];
     while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) prefix.push(words.shift());
-    const name = words.length ? baseName(words[0]) : '';
+    const name = words.length ? commandName(words[0]) : '';
     const relocatedBy = [...new Set([...exported, ...relocatingVars(prefix)])];
     const info = { ...seg, words, name, dir, git: null, relocatedBy, assignments: prefix };
     // Bash `export GIT_DIR=x`, cmd `set GIT_DIR=x`, PowerShell `$env:GIT_DIR = x`: later git in this command uses it.

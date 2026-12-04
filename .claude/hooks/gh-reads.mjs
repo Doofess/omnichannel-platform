@@ -11,7 +11,7 @@
 //   (`['sudo', 'gh', ...]`);
 // - a script file written and then run (`bash x.sh`, `node x.js`, `source x`), or a shell reading a file on stdin;
 // - the token read from gh's own files (`cat "$APPDATA/GitHub CLI/hosts.yml"`) rather than asked of gh.
-import { analyze, parseCommand, shellScripts } from './lib.mjs';
+import { analyze, commandName, parseCommand, shellScripts } from './lib.mjs';
 
 // The gh reads, by command group: each group's subcommands that only read. The subcommand must follow its group
 // directly: an option between them (`gh pr -R view close`) could take the next word as its value, so that is refused.
@@ -32,7 +32,6 @@ const READS = {
 const ALL_READ = new Set(['search', 'status', 'help', 'version', '--version', '--help', '-h']);
 
 const isGhWord = (w) => /^(?:.*[\\/])?gh(?:\.exe)?$/i.test(w);
-const baseName = (w) => String(w).replaceAll('\\', '/').split('/').pop().toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '');
 // Commands that run the command after them (`xargs gh ...`, `env X=1 gh ...`, `winpty gh ...`, `pnpm exec gh ...`).
 const PREFIXES = new Set([
   'xargs', 'env', 'timeout', 'nohup', 'time', 'command', 'exec', 'npx', 'call', 'winpty', 'sudo', 'nice', 'wsl',
@@ -65,8 +64,8 @@ const PREFIX_OPERAND = /^(?:\d+(?:\.\d+)?[smhd]?|0x[\da-f]+)$/i;
 function prefixCommands(words) {
   const out = [];
   let i = 0;
-  while (i < words.length && PREFIXES.has(baseName(words[i]))) {
-    const p = baseName(words[i]);
+  while (i < words.length && PREFIXES.has(commandName(words[i]))) {
+    const p = commandName(words[i]);
     i += 1;
     if (['pnpm', 'npm', 'yarn'].includes(p) && /^(?:exec|dlx|x)$/.test(words[i] ?? '')) i += 1;
     let unknownOption = false;
@@ -87,7 +86,7 @@ function prefixCommands(words) {
     }
     if (i < words.length) out.push(i);
     if (unknownOption && i + 1 < words.length) out.push(i + 1);
-    if (!PREFIXES.has(baseName(words[i] ?? ''))) break;
+    if (!PREFIXES.has(commandName(words[i] ?? ''))) break;
   }
   return out;
 }
@@ -227,8 +226,8 @@ function pipelines(text) {
 function runnerOf(seg) {
   if (RUNS_TEXT.has(seg.name)) return seg;
   if (!PREFIXES.has(seg.name)) return null;
-  const k = prefixCommands(seg.words).find((i) => RUNS_TEXT.has(baseName(seg.words[i])));
-  return k === undefined ? null : { name: baseName(seg.words[k]), words: seg.words.slice(k) };
+  const k = prefixCommands(seg.words).find((i) => RUNS_TEXT.has(commandName(seg.words[i])));
+  return k === undefined ? null : { name: commandName(seg.words[k]), words: seg.words.slice(k) };
 }
 
 // The option before an interpreter's inline code: `node -e`, `python -c`, `perl -e`, `bash -lc`, `php -r`.
@@ -350,7 +349,7 @@ function scriptsOf(command, cwd, depth = 0) {
     const inner = substituted(s.command).map((body) => ({ command: body, cwd: s.cwd }));
     for (const seg of analyze(s.command, s.cwd)) {
       if (!PREFIXES.has(seg.name)) continue;
-      const k = prefixCommands(seg.words).find((i) => RUNNERS.has(baseName(seg.words[i])));
+      const k = prefixCommands(seg.words).find((i) => RUNNERS.has(commandName(seg.words[i])));
       if (k !== undefined) inner.push({ command: seg.words.slice(k).map(quoteWord).join(' '), cwd: seg.dir });
       // `env -S '<command>'` splits one word into the command it runs.
       const split = seg.name === 'env' ? seg.words.findIndex((w) => w === '-S' || w === '--split-string') : -1;
@@ -483,7 +482,7 @@ function settings(text, ghRuns) {
     while (k < w.length && ASSIGN.test(w[k])) k += 1;
     const local = w.slice(0, k);
     const rest = w.slice(k);
-    if (rest.length && baseName(rest[0]) === 'env') {
+    if (rest.length && commandName(rest[0]) === 'env') {
       for (let j = 1; j < rest.length; j += 1) {
         if (ASSIGN.test(rest[j])) local.push(rest[j]);
         else if (/^-[uCS]$/.test(rest[j])) j += 1;
@@ -506,7 +505,7 @@ function settings(text, ghRuns) {
       const other = !ps && !clears && /(?:^|[^$\w{])env:([A-Za-z_]\w*)|SetEnvironmentVariable\(\s*([A-Za-z_]\w*)/i.exec(x);
       if (other) out.push({ name: other[1] ?? other[2], value: null, runsGh: ghRuns });
       // git -c <key>=<value>: a program git runs (core.pager, diff.external, an alias), named in a git setting.
-      if (x === '-c' && baseName(rest[0]) === 'git' && /^[\w.-]+=/.test(rest[j + 1] ?? '')) out.push({ name: '-c', value: rest[j + 1].replace(/^[^=]*=/, ''), runsGh: ghRuns });
+      if (x === '-c' && commandName(rest[0]) === 'git' && /^[\w.-]+=/.test(rest[j + 1] ?? '')) out.push({ name: '-c', value: rest[j + 1].replace(/^[^=]*=/, ''), runsGh: ghRuns });
     });
   }
   return out;
