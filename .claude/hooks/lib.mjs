@@ -32,19 +32,42 @@ export function warn(message) {
   process.stderr.write(`[hook warning] ${message}\n`);
 }
 
+/** stdin as `{ input }`, or `{ problem }` saying why it is no hook payload (empty, not JSON, not an object, no `tool_input` object). */
+function readPayload() {
+  let value;
+  try {
+    const text = fs.readFileSync(0, 'utf8');
+    if (!text.trim()) return { problem: 'the hook payload is empty' };
+    value = JSON.parse(text);
+  } catch {
+    return { problem: 'the hook payload is not valid JSON' };
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { problem: 'the hook payload is not a JSON object' };
+  if (!value.tool_input || typeof value.tool_input !== 'object') return { problem: 'the hook payload has no tool_input' };
+  return { input: value };
+}
+
 /**
  * Run a PreToolUse handler: fn(input) returns a deny reason (string) or nothing.
- * failClosed: a crash denies instead of letting the tool call through.
+ * failClosed: a crash, or a payload it cannot read, denies instead of letting the tool call through.
  */
 export function runPre(fn, { failClosed = false } = {}) {
-  const input = readInput();
+  let input;
+  if (failClosed) {
+    const read = readPayload();
+    // Guard reason (#286): a cut-off or empty payload gives the guard nothing to judge, so a fail-closed guard refuses it.
+    if (read.problem) return printDeny(`${read.problem}, so this guard cannot judge the call and refuses it. Retry the call; if it repeats, report it.`);
+    input = read.input;
+  } else input = readInput();
   let reason;
   try {
     reason = fn(input);
   } catch (err) {
-    const msg = `hook crashed: ${err && err.message ? err.message : err}`;
-    if (failClosed) reason = `${msg}. Fix .claude/hooks or run the command yourself outside Claude Code.`;
-    else warn(msg);
+    const error = err && err.message ? err.message : err;
+    const hook = path.basename(process.argv[1] ?? 'this hook');
+    // Guard reason (owner, 2026-12-04): a guard that crashes has judged nothing, so a fail-closed one refuses the call.
+    if (failClosed) reason = `${hook} crashed (${error}), so it cannot judge this call and refuses it. Fix it in .claude/hooks (the throw may come from a module it imports) or report it.`;
+    else warn(`${hook} crashed: ${error}`);
   }
   if (reason) printDeny(reason);
 }
@@ -65,6 +88,21 @@ export function normalizePath(p) {
 export function absPath(p, base) {
   return path.resolve(normalizePath(base ?? process.cwd()), normalizePath(p));
 }
+
+// Guard reason (#282 review 2): cmd and PowerShell read `C:\repo.` and `C:\repo. .` as C:\repo, and PowerShell reads
+// `FileSystem::C:\repo` as C:\repo, so a shell's path is judged as they read it, not as Node's file calls would.
+const FS_PROVIDER = /^(?:Microsoft\.PowerShell\.Core\\)?FileSystem::/i;
+/** A path a shell names, as Windows shells read it: no FileSystem:: prefix, and on Windows no part's trailing dots or spaces. */
+export function shellPath(p) {
+  if (typeof p !== 'string') return p;
+  const s = p.replace(FS_PROVIDER, '');
+  if (process.platform !== 'win32') return s;
+  // A part left empty (`...`, `. .`) names the folder it is in, as `.` does.
+  return s.split(/([\\/])/).map((part, i) => (i % 2 || part === '.' || part === '..' ? part : part.replace(/[. ]+$/, ''))).join('');
+}
+
+/** Is `p` a PowerShell provider path other than the file system's (`Registry::...`, `Env::...`)? */
+export const otherProviderPath = (p) => typeof p === 'string' && shellPath(p).includes('::');
 
 export const toPosix = (p) => p.replaceAll('\\', '/');
 
@@ -175,15 +213,30 @@ export function mainCheckoutOf(dir) {
 
 const OPS = ['&&', '||', ';', '|', '&', '\n'];
 
+// Stands for a dropped heredoc in the parsed text, around its body in base64: a private-use character no command holds.
+// The body travels inside the mark, so a wrapper shell's script (`bash -c "python3 <<'PY' ..."`) keeps it when parsed again.
+const DOC_MARK = '\uE000';
+// A whole mark, `<<` then the base64 body between two DOC_MARKs; a stray DOC_MARK in a command is text.
+const DOC_AT = /<<\uE000([A-Za-z0-9+/=]*)\uE000/y;
+/** The heredoc marked at `i` in `s`: its body and the index after its mark, else null. */
+const docMarkAt = (s, i) => {
+  DOC_AT.lastIndex = i;
+  const m = DOC_AT.exec(s);
+  return m ? { body: Buffer.from(m[1], 'base64').toString('utf8'), end: DOC_AT.lastIndex } : null;
+};
+/** `command` with each heredoc (to the end of its terminator) replaced by `<<` and its body, marked. */
 function stripHeredocs(command) {
-  return command.replace(/<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\n|$)/g, '<<HEREDOC');
+  return command.replace(
+    /<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2(?=\n|$)/g,
+    (_m, _q, _tag, body) => `<<${DOC_MARK}${Buffer.from(body, 'utf8').toString('base64')}${DOC_MARK}`,
+  );
 }
 
 /**
  * Split a Bash/PowerShell command line into segments of words.
- * Quotes group words, heredoc bodies are dropped, backslashes stay literal (Windows paths),
- * and `>`/`>>` targets are collected as redirects. An unquoted `(` where a command starts, and its `)`, end a segment
- * and are kept as `{ group: '(' | ')' }` markers, so `analyze` can scope a subshell's `cd`. `$(...)` and backticks
+ * Quotes group words, heredoc bodies are dropped from the words (each is kept as the `body` of an input redirect),
+ * backslashes stay literal (Windows paths), and `>`/`>>`/`&>` targets are collected as redirects. An unquoted `(` where
+ * a command starts, and its `)`, end a segment and are kept as `{ group: '(' | ')' }` markers, so `analyze` can scope a subshell's `cd`. `$(...)` and backticks
  * are crafted spellings, outside what the guards promise to read (agent-wiki SIM 0005).
  */
 export function parseCommand(command) {
@@ -207,9 +260,11 @@ export function parseCommand(command) {
     buf = '';
     have = false;
   };
-  const endSegment = () => {
+  // `op`: the operator that ends the segment (`|`, `&`, `&&`, ...); one after a subshell's `)` goes on that marker.
+  const endSegment = (op = null) => {
     pushWord();
-    if (words.length || redirects.length) segments.push({ words, redirects });
+    if (words.length || redirects.length) segments.push({ words, redirects, op });
+    else if (op && segments.at(-1)?.group === ')') segments.at(-1).op = op;
     words = [];
     redirects = [];
     pendingRedirect = null;
@@ -248,15 +303,29 @@ export function parseCommand(command) {
         have = true;
         buf += c;
       }
+    } else if (c === '<' && docMarkAt(s, i)) {
+      // A heredoc: its body is the command's stdin, kept on an input redirect for a guard that reads the script in it.
+      const doc = docMarkAt(s, i);
+      pushWord();
+      redirects.push({ op: '<', target: 'HEREDOC', body: doc.body });
+      i = doc.end - 1;
+    } else if (c === '&' && s[i + 1] === '>') {
+      // Bash's `&>` and `&>>` redirect stdout and stderr together: a redirect, not a background step.
+      pushWord();
+      pendingRedirect = s[i + 2] === '>' ? '>>' : '>';
+      i += pendingRedirect.length;
     } else if (c === '>' || (c === '<' && s[i + 1] !== '<')) {
-      if (have && /^\d$/.test(buf) && c === '>') {
+      // Guard reason (#282 review 3): PowerShell's `*>` (every stream) is a redirect like `2>`, so its `*` is no word;
+      // the op keeps the `*` (`*>`), and recursive-delete judges that `*` where Bash would read it as a glob.
+      const star = have && buf === '*' && c === '>';
+      if (have && (/^\d$/.test(buf) || star) && c === '>') {
         buf = '';
         have = false;
       }
       pushWord();
-      let op = c;
+      let op = star ? '*>' : c;
       if (c === '>' && s[i + 1] === '>') {
-        op = '>>';
+        op = star ? '*>>' : '>>';
         i += 1;
       }
       if (s[i + 1] === '&') i += 1;
@@ -264,7 +333,7 @@ export function parseCommand(command) {
     } else {
       const op = OPS.find((o) => s.startsWith(o, i));
       if (op) {
-        endSegment();
+        endSegment(op);
         i += op.length - 1;
       } else {
         have = true;
@@ -276,9 +345,78 @@ export function parseCommand(command) {
   return segments;
 }
 
-const baseName = (w) => path.basename(String(w).replaceAll('\\', '/')).toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
+/** A command word's program name, as every guard compares it: its last path part, lowercased, without .exe, .cmd or .bat. */
+export const commandName = (w) => String(w ?? '').replaceAll('\\', '/').split('/').pop().toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '');
 
-const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl']);
+export const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl', 'push-location']);
+const PUSHES = new Set(['pushd', 'push-location']);
+export const POPS = new Set(['popd', 'pop-location']);
+
+// Guard reason (#274): a command after a shell keyword (`then cd x`, `do cd x`, `{ cd x`, `! cd x`, PowerShell's
+// `if (...) { cd x`, `} else { cd x`) still runs, so the keywords are read past to the command name.
+const KEYWORDS = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', 'time', '!', '{', '}', 'try', 'finally']);
+// PowerShell's block statements: the command starts after the `{` that follows their condition.
+const BLOCK_OPENERS = new Set(['if', 'elseif', 'while', 'until', 'for', 'foreach', 'foreach-object', '%', 'catch', 'switch']);
+/**
+ * A parsed segment as the commands it holds: leading keywords dropped, and a block statement's condition
+ * (`foreach ($p in Get-Process node)`) kept as a segment of its own before the block's first command, so the other
+ * guards still read it.
+ */
+function splitKeywords(seg) {
+  const out = [];
+  let w = seg.words;
+  for (let n = 0; n < 16 && w.length; n += 1) {
+    const first = w[0].toLowerCase();
+    const brace = BLOCK_OPENERS.has(first) ? w.indexOf('{') : -1;
+    if (brace > 0) {
+      out.push({ words: w.slice(0, brace), redirects: [] });
+      w = w.slice(brace + 1);
+    } else if (KEYWORDS.has(first)) w = w.slice(1);
+    else break;
+  }
+  out.push({ ...seg, words: w });
+  return out;
+}
+
+// Guard reason (#274): `~`, `-`, a bare `cd` and a variable or glob name a folder this parser cannot know, so the folder
+// becomes unknown (null) and git-guard refuses a git write there rather than judge it in the folder it guessed.
+const unresolvable = (t) => t === null || t === '-' || t.startsWith('~') || /[$%`*?]/.test(t) || otherProviderPath(t);
+/** `target` resolved from `base`; null (unknown) when the target is unresolvable, or relative to an unknown base. */
+function resolveFrom(target, base) {
+  if (unresolvable(target)) return null;
+  const t = shellPath(target);
+  if (base === null && !path.isAbsolute(normalizePath(t))) return null;
+  return absPath(t, base);
+}
+
+/** The folder a `cd`-like command's arguments name: null when none is named, false when it can't be known. */
+function cdTarget(words) {
+  // Git Bash's `cd C:/Users/Home\ Office`: a `/` path's trailing `\` escapes the space, so it continues into the next word.
+  const args = [];
+  for (const w of words) {
+    const last = args.at(-1);
+    if (last !== undefined && /\/.*\\$/.test(last) && !w.startsWith('-')) args[args.length - 1] = `${last.slice(0, -1)} ${w}`;
+    else args.push(w);
+  }
+  let cmdDrive = false;
+  for (let k = 0; k < args.length; k += 1) {
+    if (/^-(path|literalpath)$/i.test(args[k])) return args[k + 1] ?? null;
+    // cmd's `cd /d <dir>`: `/d` also changes drive. In Git Bash `/d` alone is the D: drive, so only a following word makes it cmd's.
+    if (/^\/d$/i.test(args[k]) && k + 1 < args.length) {
+      cmdDrive = true;
+      continue;
+    }
+    if (args[k].startsWith('-')) continue;
+    const more = args.slice(k + 1);
+    const end = more.findIndex((a) => a.startsWith('-')); // PowerShell's parameters after the folder (`-ErrorAction Stop`)
+    const words = (end < 0 ? more : more.slice(0, end)).filter((a) => !/^[)}]+$/.test(a)); // a block's closing `}` or `)`
+    if (!words.length) return args[k];
+    // Guard reason (#282 review 2): cmd's cd takes the rest of its line as one folder (`cd /d C:\Users\Home Office`),
+    // while Bash and PowerShell fail a cd given two words, so only cmd's `/d` form is joined and any other is unknown.
+    return cmdDrive ? [args[k], ...words].join(' ') : false;
+  }
+  return null;
+}
 
 // The variables that make git act on a repo or work tree other than the folder it runs in.
 const RELOCATING_VARS = /^(?:GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR)$/i;
@@ -288,49 +426,56 @@ export const relocatingVars = (words) =>
 
 /**
  * Analyse each segment: effective directory after leading `cd`s, and for git
- * segments the `-C` directory, subcommand and arguments. A `cd` inside `( ... )` lasts until its `)`.
+ * segments the `-C` directory, subcommand and arguments. A `cd` inside `( ... )` lasts until its `)`, and the operator
+ * after that `)` becomes the `op` of the subshell's last segment.
+ * `assignments`: the segment's leading `NAME=value` words.
  * `relocatedBy` (on each segment and its git call) names what points git away from that directory: a `GIT_DIR=`-style
  * prefix, one set by an earlier `export`, `set` or `$env:` in the command, or git's `--git-dir`, `--work-tree` or
  * `-c core.worktree`.
  */
 export function analyze(command, cwd) {
-  let dir = normalizePath(cwd ?? process.cwd());
+  // `cwd` null is an unknown folder (a wrapped script after an unresolvable `cd`); undefined is this process's folder.
+  let dir = cwd === null ? null : normalizePath(cwd ?? process.cwd());
   const out = [];
   const outer = []; // the folder each open `(` returns to
+  const starts = []; // how many segments were out when each open `(` came
+  const pushed = []; // the folders pushd and Push-Location left, for popd and Pop-Location
   const exported = []; // relocating variables an earlier segment set; they last to the command's end (fail closed)
-  for (const seg of parseCommand(command)) {
+  for (const seg of parseCommand(command).flatMap((s) => (s.group ? [s] : splitKeywords(s)))) {
     if (seg.group === '(') {
       outer.push(dir);
+      starts.push(out.length);
       continue;
     }
     if (seg.group === ')') {
       if (outer.length) dir = outer.pop();
+      // Guard reason (PR #290 review, item 1): `(cat x.sh) | bash` pipes the subshell's output into bash, so the `|`
+      // after its `)` goes on the subshell's last command, where a guard asking "is the next command piped into?" looks.
+      const start = starts.pop();
+      if (seg.op && start !== undefined && out.length > start) out.at(-1).op = seg.op;
       continue;
     }
     let words = seg.words.slice();
     const prefix = [];
     while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) prefix.push(words.shift());
-    const name = words.length ? baseName(words[0]) : '';
+    const name = words.length ? commandName(words[0]) : '';
     const relocatedBy = [...new Set([...exported, ...relocatingVars(prefix)])];
-    const info = { ...seg, words, name, dir, git: null, relocatedBy };
+    const info = { ...seg, words, name, dir, git: null, relocatedBy, assignments: prefix };
     // Bash `export GIT_DIR=x`, cmd `set GIT_DIR=x`, PowerShell `$env:GIT_DIR = x`: later git in this command uses it.
     const psVar = /^\$env:([A-Za-z_]\w*)(?:=|$)/i.exec(words[0] ?? '')?.[1];
     if (psVar && RELOCATING_VARS.test(psVar)) exported.push(psVar);
     if (name === 'export' || name === 'set') exported.push(...relocatingVars(words.slice(1)));
     if (CD_COMMANDS.has(name)) {
-      const args = words.slice(1);
-      let t = null;
-      for (let k = 0; k < args.length; k += 1) {
-        if (/^-(path|literalpath)$/i.test(args[k])) {
-          t = args[k + 1] ?? null;
-          break;
-        }
-        if (!args[k].startsWith('-')) {
-          t = args[k];
-          break;
-        }
-      }
-      if (t) dir = absPath(t, dir);
+      const t = cdTarget(words.slice(1));
+      if (PUSHES.has(name)) pushed.push(dir);
+      // Push-Location with no folder pushes and stays; a bare cd or pushd goes home or swaps folders (unknown).
+      if (t === false) dir = null;
+      else if (!(t === null && name === 'push-location')) dir = resolveFrom(t, dir);
+      info.dir = dir;
+    } else if (POPS.has(name)) {
+      // Guard reason (#274): popd returns to the folder pushd left; with nothing pushed in this command, or with an
+      // argument, the folder it lands in is unknown.
+      dir = words.length === 1 && pushed.length ? pushed.pop() : null;
       info.dir = dir;
     } else if (name === 'git') {
       let gdir = dir;
@@ -342,7 +487,7 @@ export function analyze(command, cwd) {
         if (opt) moved.push(opt);
         if ((w === '-c' && /^core\.worktree=/i.test(words[i + 1] ?? '')) || /^--config-env=core\.worktree=/i.test(w)) moved.push('-c core.worktree');
         if (w === '-C') {
-          gdir = absPath(words[i + 1] ?? '.', gdir);
+          gdir = resolveFrom(words[i + 1] ?? '.', gdir);
           i += 2;
         } else if (w === '-c' || w === '--git-dir' || w === '--work-tree' || w === '--namespace' || w === '--exec-path') {
           i += 2;
@@ -359,6 +504,33 @@ export function analyze(command, cwd) {
   return out;
 }
 
+// A word after which a new command starts inside one segment: a script block, a loop, an assignment.
+const STARTS_AFTER = new Set(['{', 'in', '=', 'do', 'then', 'else']);
+
+/** Each command inside a segment's words, as `{ name, args }`: the segment's own and those after `{`, `in`, `=`, `do` or `(`. */
+export function commandsIn(words) {
+  const cmds = [];
+  let cur = null;
+  words.forEach((w, i) => {
+    // cmd's `for ... in ('tasklist ^| findstr node')`: that bracketed script is read as commands of its own. Only after
+    // `in`, so a commit message that starts with `(` stays text.
+    if (/^\(/.test(w) && /\s/.test(w) && String(words[i - 1]).toLowerCase() === 'in') {
+      for (const seg of parseCommand(w)) if (!seg.group) cmds.push(...commandsIn(seg.words));
+      cur = null;
+      return;
+    }
+    if (w === '}') {
+      cur = null;
+      return;
+    }
+    if (i === 0 || /^\(/.test(w) || STARTS_AFTER.has(String(words[i - 1]).toLowerCase())) {
+      cur = { name: w.replace(/^\(+/, '').toLowerCase().replace(/\.exe$/, ''), args: [] };
+      cmds.push(cur);
+    } else if (cur) cur.args.push(w);
+  });
+  return cmds;
+}
+
 /**
  * Absolute git top-level a command targets: honours a leading `cd <dir> &&`,
  * `cd "<dir>" &&` and `git -C <dir>`; otherwise the top-level of `cwd`.
@@ -369,6 +541,84 @@ export function resolveRepo(command, cwd) {
   if (g) return topLevel(g.git.dir) ?? topLevel(cwd);
   const last = segs.length ? segs[segs.length - 1].dir : cwd;
   return topLevel(last) ?? topLevel(cwd);
+}
+
+// ---------- wrapper shells ----------
+
+const POSIX_SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
+const PWSH = new Set(['pwsh', 'powershell', 'pwsh-preview']);
+const START = new Set(['start-process', 'saps', 'start']);
+// powershell.exe accepts any unambiguous prefix of -Command (`-c` … `-Command`), with `-` or `/`.
+export const PS_COMMAND = /^[-/]c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i;
+export const PS_ENCODED = /^[-/](?:e|ec|en\w*)$/i; // -EncodedCommand and its prefixes: base64 of UTF-16LE text
+const PS_FILE = /^[-/](?:f|fi|fil|file)$/i;
+export const PS_VALUED = /^[-/](?:ex\w*|ep|w|wi\w*|wd|wo\w*|config\w*|of|ou\w*|if|inp\w*|settingsfile|psconsolefile|v|ver\w*)$/i;
+const START_VALUED = /^-(?:verb|windowstyle|wo\w*|wd|redirectstandard\w*|rs[eio]|cred\w*|environment)$/i;
+
+// Guard reason (#282): the parser drops quotes, so when several words are rejoined into a script a word holding a space
+// is quoted again, or `cmd /c rd /s /q "C:\Users\Home Office\x"` would be judged as two paths. One word is the script.
+const rejoin = (list) => (list.length === 1 ? list[0] : list.map((w) => (/\s/.test(w) && !/"/.test(w) ? `"${w}"` : w)).join(' '));
+
+/** The script one segment hands to a wrapper shell, or null. */
+function wrappedScript({ name, words }) {
+  const args = words.slice(1);
+  if (POSIX_SHELLS.has(name)) {
+    // `bash -c '<script>'`, `bash -lc '<script>'`: the word after the option holding `c` is the script.
+    const k = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
+    return k >= 0 && k + 1 < args.length ? args[k + 1] : null;
+  }
+  if (PWSH.has(name)) {
+    for (let k = 0; k < args.length; k += 1) {
+      const a = args[k];
+      if (PS_COMMAND.test(a)) return rejoin(args.slice(k + 1)); // the rest of the line is the command
+      if (PS_ENCODED.test(a)) return args[k + 1] ? Buffer.from(args[k + 1], 'base64').toString('utf16le') : null;
+      if (PS_FILE.test(a)) return null; // a script file: its text is not on the line
+      if (PS_VALUED.test(a)) k += 1;
+      else if (!/^[-/]/.test(a)) return name === 'powershell' ? rejoin(args.slice(k)) : null; // Windows PowerShell's default is -Command, pwsh's is -File
+    }
+    return null;
+  }
+  if (name === 'cmd') {
+    // `cmd /c <line>`, `cmd //c` from Git Bash, `/k` keeps the window but runs the line all the same.
+    const k = args.findIndex((a) => /^[/-]{1,2}[ck]$/i.test(a));
+    return k >= 0 ? rejoin(args.slice(k + 1)) : null;
+  }
+  if (START.has(name)) {
+    // Start-Process <file> [<argument list>]: the list is a PowerShell array (`'/IM','node.exe'`) or one string.
+    let file = null;
+    const list = [];
+    for (let k = 0; k < args.length; k += 1) {
+      const a = args[k];
+      if (/^-(?:filepath|path|fp)$/i.test(a)) file = args[(k += 1)] ?? file;
+      else if (/^-(?:argumentlist|args|al)$/i.test(a)) list.push(args[(k += 1)] ?? '');
+      else if (START_VALUED.test(a)) k += 1;
+      else if (/^-/.test(a)) continue; // a switch: -Wait, -NoNewWindow, -PassThru
+      else if (a === '' && name === 'start' && file === null) continue; // cmd's `start "" <program>`: the empty title
+      else if (file === null) file = a;
+      else list.push(a);
+    }
+    return file ? [file, ...list.flatMap((l) => l.split(','))].join(' ') : null;
+  }
+  if (['eval', 'iex', 'invoke-expression'].includes(name)) return rejoin(args); // PowerShell's iex is its eval
+  return null;
+}
+
+// Guard reason: wrapping a refused command in another shell is the obvious next try after a refusal, so a guard judges
+// the wrapped script as well (`bash -c`, `pwsh -c|-Command`, `cmd /c`, `Start-Process`, `eval`, `iex`, nested up to 3 deep).
+const WRAP_DEPTH = 3;
+
+/**
+ * Every script `command` runs, as `{ command, cwd }`: the command itself first, then the script each wrapper shell in it
+ * is handed, nested wrappers included. A guard runs its checks on each one.
+ */
+export function shellScripts(command, cwd, depth = 0) {
+  const out = [{ command: String(command ?? ''), cwd }];
+  if (depth >= WRAP_DEPTH) return out;
+  for (const seg of analyze(command, cwd)) {
+    const inner = wrappedScript(seg);
+    if (inner && inner.trim()) out.push(...shellScripts(inner, seg.dir, depth + 1));
+  }
+  return out;
 }
 
 // ---------- applied migrations ----------
@@ -385,7 +635,9 @@ export function migrationStatus(file) {
   const real = realPathOf(given);
   // Guard reason: a dangling link has no real path, so a write through it lands somewhere unknown; judge the given
   // path and fail closed (unresolved) rather than crash, because a crashing PreToolUse hook lets the call through.
-  const abs = real ?? given;
+  // Guard reason (#288): git names the repo by its long path, so a dangling link spelled short (C:/Users/HOMEOF~1/...)
+  // is placed by its own folder's real path; else it falls outside the repo and passes as no migration.
+  const abs = real ?? path.join(realPathOf(path.dirname(given)) ?? path.dirname(given), path.basename(given));
   const repo = topLevel(path.dirname(abs));
   if (!repo) return { isMigration: false, applied: false };
   const rel = toPosix(path.relative(repo, abs));
@@ -410,10 +662,11 @@ export function appliedMigrationReason(rel, ref, unresolved = false) {
 
 // ---------- env files ----------
 
-/** `.env`, `.env.local`, `.env.staging`, ... but not `.env.example`, `.env.*.example`, `.env.op`. */
+/** `.env`, `.env.local`, `.env.staging`, ... but not `.env.example`, `.env.*.example`, `.env.op`, `.env.*.op`. */
 export function isBlockedEnvName(name) {
   if (!/^\.env(\..+)?$/.test(name)) return false;
-  if (name === '.env.op') return false;
+  // `.env.op` and `.env.<anything>.op` hold op:// references only and are tracked (.gitignore's `!.env.*.op`, #286).
+  if (name === '.env.op' || /^\.env\..+\.op$/.test(name)) return false;
   if (name === '.env.example' || /^\.env\..+\.example$/.test(name)) return false;
   return true;
 }
@@ -432,7 +685,8 @@ const ENV_SAMPLES = [
   '.env.production.local', '.env.staging.local', '.env.development.local', '.env.test.local',
 ];
 
-function expandBraces(p) {
+/** Bash's brace expansion of one word: `a/{b,c}` is `a/b` and `a/c`. */
+export function expandBraces(p) {
   const m = /\{([^{}]*)\}/.exec(p);
   if (!m) return [p];
   return m[1].split(',').flatMap((alt) => expandBraces(p.slice(0, m.index) + alt + p.slice(m.index + m[0].length)));

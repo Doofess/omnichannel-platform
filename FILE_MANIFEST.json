@@ -5,8 +5,8 @@
   "files": [
     {
       "path": ".gitattributes",
-      "bytes": 525,
-      "sha256": "76e3517c7d10551e304f050eb732c945620f0ed93fc7f5fbab2f4681a15c830f"
+      "bytes": 707,
+      "sha256": "0dde119df5422e5f160a478eff2473087a107e8779ae2511846fcac90f1f46a6"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 8105,
-      "sha256": "842bcd3beb183df1ab2d6dbd608b67f48921f101b4328232f36d3b59b9eae0a5"
+      "bytes": 8540,
+      "sha256": "02d244da8151a2daabc0674033ffc26d53c6513a2d32cc38d1dd3925c3e8bf8b"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -1660,8 +1660,8 @@
     },
     {
       "path": "docs/pilot/WHATSAPP_SETUP.md",
-      "bytes": 15170,
-      "sha256": "e785992527aee33bd14b3fb527eb67735b0bbd7b627654e4aa852a92fe143ee0"
+      "bytes": 15649,
+      "sha256": "4a0476eefa13cac69101e5afa21899007d4ff54e05a773bcb6f0de374649ac5a"
     },
     {
       "path": "docs/superpowers/plans/2026-10-23-whatsapp-verification.md",

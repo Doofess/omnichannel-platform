@@ -8,7 +8,7 @@ omitClaudeMd: true
 tools: Bash, Read
 hooks:
   PreToolUse:
-    # Why: the test runner stays read-only; every git verb that changes state is refused, failing closed (git-guard.mjs).
+    # Why: the test runner stays read-only; every git verb that changes state is refused, and gh runs reads only, failing closed (git-guard.mjs).
     - matcher: "Bash|PowerShell|Monitor"
       hooks:
         - type: command

@@ -178,6 +178,14 @@ runPre(
     for (let idx = 0; idx < segments.length; idx += 1) {
       const seg = segments[idx];
       if (!seg.git || seg.git.sub !== 'commit') continue;
+      // Guard reason (PR #290 review, item 3): after `cd ~`, `cd $X` or an unquoted spaced path git commits in a repo this
+      // hook can't name, and checking the session's repo instead would pass a commit it never looked at.
+      if (seg.git.dir === null) {
+        return (
+          'git commit in a folder this hook cannot know (after `cd ~`, `cd -`, a variable, or an unquoted path with spaces), ' +
+          `so ${MANIFEST} and gitleaks can't check the repo it commits in. cd to a literal path first, or use \`git -C "<path>" commit\`.`
+        );
+      }
       const repo = topLevel(seg.git.dir) ?? topLevel(input.cwd);
       if (!repo) continue;
 

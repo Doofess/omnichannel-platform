@@ -40,4 +40,5 @@ runPre((input) => {
     }
   }
   return undefined;
-});
+  // Guard reason (owner, 2026-12-04): a payload this guard cannot read, or a crash while judging one, refuses the call.
+}, { failClosed: true });

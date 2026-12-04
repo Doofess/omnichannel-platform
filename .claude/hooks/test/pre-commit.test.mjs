@@ -159,6 +159,18 @@ describe('pre-commit: target repo', () => {
     const posix = '/' + wt[0].toLowerCase() + wt.slice(2).replaceAll('\\', '/');
     assert.equal(decisionOf(commit(repo, `cd "${posix}" && git commit -m x`)), 'deny');
   });
+
+  it('refuses a commit in a folder it cannot know, rather than judge the session checkout (PR #290 review, item 3)', () => {
+    const repo = manifestRepo(); // clean: judged in its place, every commit here would pass
+    for (const cmd of ['cd ~ && git commit -m x', 'cd $X && git commit -m x', 'cd - && git commit -am x', 'cd C:/Users/Home Office/x && git commit -m x']) {
+      const r = commit(repo, cmd);
+      assert.equal(decisionOf(r), 'deny', cmd);
+      assert.match(reasonOf(r), /cannot know/, cmd);
+    }
+    // A folder named after the unknown one is known again; a commit with nothing unknown is judged as before.
+    assert.equal(decisionOf(commit(repo, `cd ~ && git -C "${repo.replaceAll('\\', '/')}" commit -m x`)), null);
+    assert.equal(decisionOf(commit(repo, 'git commit -m x')), null);
+  });
 });
 
 describe('pre-commit: forms that commit more than the index', () => {
@@ -239,9 +251,10 @@ describe('pre-commit: secrets', () => {
 });
 
 describe('pre-commit: robustness', () => {
-  it('survives garbage stdin without blocking', () => {
-    const r = run(SCRIPT, 'not json', { env: NO_SCAN });
+  // It fails closed, so a payload it cannot read is refused rather than let through unchecked (#286; fail-closed.test.mjs).
+  it('refuses garbage stdin with a reason instead of crashing', () => {
+    const r = run(SCRIPT, null, { env: NO_SCAN, stdin: 'not json' });
     assert.equal(r.status, 0);
-    assert.equal(r.stdout, '');
+    assert.equal(decisionOf(r), 'deny');
   });
 });

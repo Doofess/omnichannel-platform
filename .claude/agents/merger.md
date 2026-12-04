@@ -9,7 +9,7 @@ omitClaudeMd: true
 tools: Read, Grep, Glob, Bash, PowerShell
 hooks:
   PreToolUse:
-    # Why: main changes only by a reviewed pull request; the merger merges into the integration branch and pushes only it, never forced, failing closed (git-guard.mjs).
+    # Why: main changes only by a reviewed pull request; the merger merges into the integration branch and pushes only it, never forced, and gh runs reads only, failing closed (git-guard.mjs).
     - matcher: "Bash|PowerShell|Monitor"
       hooks:
         - type: command

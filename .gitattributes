@@ -1,6 +1,9 @@
 # Preserve documentation and historical source bytes across Windows/Linux checkouts.
 *.md -text
 *.json -text
+# Those keep CRLF lines, so `git diff --check` counts a CR before the newline as part of it, not as trailing whitespace (#287).
+*.md whitespace=cr-at-eol
+*.json whitespace=cr-at-eol
 .gitignore text eol=lf
 .gitattributes text eol=lf
 *.sql text eol=lf

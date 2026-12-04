@@ -75,6 +75,15 @@ export function ownerOf(rel) {
   return OTHER_OWNER;
 }
 
+/** Whether `area` (a key of AREAS) may write the repo-relative POSIX path `rel`; false for an unknown area. */
+export function inArea(area, rel) {
+  if (!Object.hasOwn(AREAS, area)) return false;
+  // Guard reason (owner's amendment to #251): generated output is rewritten by its generator, so a hand edit there is
+  // lost on the next run, even inside the editor's own folder; only the generator's owner may write it.
+  const generator = generatorOf(rel);
+  return generator ? generator === area : inside(rel, AREAS[area]);
+}
+
 /** True when `abs` is inside the OS temp folder (resolved through links), where scratch files go. */
 function underTemp(abs) {
   let tmp;
@@ -133,9 +142,6 @@ export function scopeVerdict(area, absFile, cwd) {
   if (!own || pathKey(own) !== pathKey(top)) {
     return `\`${area}\` agent: ${toPosix(abs)} is outside your own worktree (${own ? toPosix(own) : 'none found from your working folder'}); edit only the worktree you were started in, and put scratch files under the temp folder.`;
   }
-  // Guard reason (owner's amendment to #251): generated output is rewritten by its generator, so a hand edit there is
-  // lost on the next run, even inside the editor's own folder; only the generator's owner may write it.
-  const generator = generatorOf(rel);
-  if (generator ? generator === area : inside(rel, entries)) return undefined;
+  if (inArea(area, rel)) return undefined;
   return `\`${area}\` agent may edit only ${describeArea(area)}. ${rel} belongs to ${ownerOf(rel)}: report it back instead of editing it.`;
 }

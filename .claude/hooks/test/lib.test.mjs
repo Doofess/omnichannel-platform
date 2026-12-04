@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -8,7 +9,9 @@ import { cleanup, git, hook, makeRepo, shortPathOf, tmpDir } from './_helpers.mj
 after(cleanup);
 
 const lib = await import(pathToFileURL(hook('lib.mjs')).href);
-const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+// Compared through the OS's own real path: git names a folder by its long path, a test may hold its 8.3 short one (#288).
+const real = (p) => fs.realpathSync.native(path.resolve(p)).toLowerCase();
+const same = (a, b) => real(a) === real(b);
 
 describe('lib.resolveRepo', () => {
   const repoA = makeRepo({ 'a.txt': 'a\n' });
@@ -76,6 +79,50 @@ describe('lib.analyze: ( and ) are command boundaries', () => {
   it('ignores a ) with no ( before it', () => {
     const [dir] = gitDirs(`cd "${repoB}" ) ; git status`);
     assert.ok(same(dir, repoB), dir);
+  });
+  it("puts the operator after a subshell's ) on the subshell's last command, so a pipe out of it is seen (PR #290 review, item 1)", () => {
+    const ops = (command) => lib.analyze(command, repoA).map((s) => [s.words.join(' '), s.op]);
+    assert.deepEqual(ops('(cat x.sh) | bash'), [['cat x.sh', '|'], ['bash', null]]);
+    assert.deepEqual(ops('(cd docs; cat x.sh) | bash'), [['cd docs', ';'], ['cat x.sh', '|'], ['bash', null]]);
+    assert.deepEqual(ops('echo a && ( ) | bash'), [['echo a', '&&'], ['bash', null]]);
+  });
+  // Spec #279, story 19: a keyword before a cd (`time cd x`) still changes the folder.
+  it('follows a cd after `time`', () => {
+    const [dir] = gitDirs(`time cd "${repoB}" && git commit -am x`);
+    assert.ok(same(dir, repoB), dir);
+  });
+});
+
+describe('lib.commandName: the one program-name normaliser (#279 fix pass, item 8)', () => {
+  for (const [word, name] of [
+    ['git', 'git'],
+    ['C:\\Program Files\\Git\\cmd\\GIT.EXE', 'git'],
+    ['/usr/bin/rm', 'rm'],
+    ['node_modules/.bin/rimraf.CMD', 'rimraf'],
+    ['C:/tools/build.bat', 'build'],
+    ['Remove-Item', 'remove-item'],
+    ['pnpm@12.4.1', 'pnpm@12.4.1'],
+    [undefined, ''],
+  ]) {
+    it(`${word} -> ${name}`, () => assert.equal(lib.commandName(word), name));
+  }
+});
+
+describe('lib.parseCommand: heredocs and &> (#280 re-review, item 7)', () => {
+  it("keeps a heredoc's body on an input redirect, out of the words", () => {
+    const [seg] = lib.parseCommand("python3 <<'PY'\nprint(1)\nPY");
+    assert.deepEqual(seg.words, ['python3']);
+    assert.deepEqual(seg.redirects, [{ op: '<', target: 'HEREDOC', body: 'print(1)' }]);
+  });
+  it('reads &> and &>> as redirects, not a background step', () => {
+    const segs = lib.parseCommand('git commit -m x &>/dev/null && git log &>> out.txt');
+    assert.deepEqual(segs.map((s) => s.redirects), [[{ op: '>', target: '/dev/null' }], [{ op: '>>', target: 'out.txt' }]]);
+    assert.deepEqual(segs.map((s) => s.op), ['&&', null]);
+  });
+  it("ends on a command holding the heredoc mark's character without its close", () => {
+    const code = `import(${JSON.stringify(pathToFileURL(hook('lib.mjs')).href)}).then((l) => l.parseCommand('cat <<\\uE0007 x'))`;
+    const r = spawnSync(process.execPath, ['-e', code], { timeout: 10000, windowsHide: true });
+    assert.equal(r.status, 0, r.error ? String(r.error) : r.stderr.toString());
   });
 });
 
