@@ -161,6 +161,7 @@ describe('guard-bash: a selection by name that feeds a kill', () => {
     // PR #290 review, item 4: beside a by-name listing, only the shell's own job ($!) or itself ($PID) is exempt.
     ['Bash', 'ps; kill $pid'],
     ['Bash', 'node server.js & sleep 3; ps; kill $! $other'],
+    ['Bash', 'PID=$(pgrep -f vite) && ps aux | grep vite && kill $PID'], // Bash's $PID is any variable; its own pid is $$
   ];
   for (const [tool, cmd] of denied) {
     it(`denies ${tool}: ${cmd}`, () => {
