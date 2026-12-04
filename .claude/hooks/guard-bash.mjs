@@ -334,18 +334,7 @@ runPre((input) => {
   const segments = analyze(command, input.cwd);
   // Guard reason: `powershell -Command "Stop-Process -Name node"` stops every node.exe just as the plain one does.
   const wrappedKill = fedScripts(command, input.cwd).map((s) => killReason(s.command, analyze(s.command, s.cwd))).find(Boolean);
-  return wrappedKill ?? safeDeleteReason(command, input.cwd) ?? envReason(segments) ?? migrationReason(segments, input.cwd ?? process.cwd());
-  // Guard reason (owner, 2026-12-04): an empty, cut-off or tool_input-less payload gives this guard nothing to judge, so it
-  // is refused rather than let through.
-}, { refusePayload: true });
-
-// Guard reason: this hook lets a command through when it crashes, so a crash judging a delete refuses that command instead.
-function safeDeleteReason(command, cwd) {
-  if (!mayDelete(command, cwd)) return null;
-  try {
-    return deleteReason(command, cwd);
-  } catch (err) {
-    return `The recursive-delete guard crashed (${err?.message ?? err}), so this command, which may delete, is refused. Fix .claude/hooks/recursive-delete.mjs or report it.`;
-  }
-}
+  return wrappedKill ?? (mayDelete(command, input.cwd) ? deleteReason(command, input.cwd) : null) ?? envReason(segments) ?? migrationReason(segments, input.cwd ?? process.cwd());
+  // Guard reason (owner, 2026-12-04): a payload this guard cannot read, or a crash while judging one, refuses the call.
+}, { failClosed: true });
 
