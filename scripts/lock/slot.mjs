@@ -2,8 +2,9 @@
 // Machine-wide slot lock (#259): `node scripts/lock/slot.mjs <slot> <command...>` runs the command while holding the slot,
 // so two worktrees or sessions on one PC never use the local Supabase stack, or run the Android gate, at the same time.
 // The lock is a file outside any checkout (OMNI_LOCK_DIR, else %LOCALAPPDATA%\omni\locks, else ~/.cache/omni/locks),
-// created exclusively and holding the holder's pid; a lock whose pid no longer runs is recovered. Node built-ins only.
-import { spawn } from 'node:child_process';
+// created exclusively. It names the helper's pid and its command's, with their start times and the boot time; once
+// neither runs the process it names (isDead, #272), the lock is recovered. Node built-ins only.
+import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,6 +29,19 @@ function lockDir() {
   return path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'omni', 'locks');
 }
 
+// A look at the processes on Windows is a PowerShell CIM query (about 0.7 s, measured 2026-12-04), so a waiter looks
+// again only this often; a recorded pid that dies is still seen at the next poll, and a reused one within this long.
+const LOOK_MS = 10_000;
+// os.uptime() moves with clock changes, so a lock counts as from an earlier boot only when it is this much older; the
+// boot check is used only where no start time settles it, so a drifting estimate never frees a verified holder.
+const BOOT_SLACK_MS = 5 * 60_000;
+const FILETIME_EPOCH_MS = 11_644_473_600_000; // from 1601-01-01, where Windows file times count, to 1970-01-01
+const WIN = process.platform === 'win32';
+
+const bootTime = () => Date.now() - os.uptime() * 1000;
+const fromEarlierBoot = (o) => Number.isFinite(o.boot) && o.boot < bootTime() - BOOT_SLACK_MS;
+const msOf = (winStart) => Number(winStart.slice(4)) / 1e4 - FILETIME_EPOCH_MS;
+
 function alive(pid) {
   try {
     process.kill(pid, 0);
@@ -35,6 +49,82 @@ function alive(pid) {
   } catch (e) {
     return e.code === 'EPERM'; // exists, owned by someone else
   }
+}
+
+// What the OS says about these pids: `starts`, each one's start time as an opaque string that changes when the pid is
+// reused (#272, finding 3), and on Windows `children`, the processes whose parent pid is `parent`. A pid missing from
+// `starts` has no start time (gone, not visible, or the query failed) and is judged without one.
+// Windows: CIM's Win32_Process, since Node has no process start time, wmic is gone from Windows 11, and Get-Process
+// gives no parent (and a finer start time, so the two never compare). Linux: /proc, with the boot time, since its start
+// counts from boot. Other POSIX: ps, in UTC and the C locale, so every caller reads it alike.
+function processes(pids, parent) {
+  const starts = new Map();
+  const children = [];
+  if (WIN) {
+    const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const where = [...pids.map((p) => `ProcessId=${p}`), ...(Number.isInteger(parent) ? [`ParentProcessId=${parent}`] : [])];
+    const script = `Get-CimInstance Win32_Process -Filter '${where.join(' OR ')}' | ForEach-Object { try { '{0} {1} {2}' -f $_.ProcessId, $_.ParentProcessId, $_.CreationDate.ToFileTimeUtc() } catch {} }`;
+    const r = spawnSync(ps, ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 15_000 });
+    for (const line of (r.stdout || '').split(/\r?\n/)) {
+      const m = /^(\d+) (\d+) (\d+)$/.exec(line.trim());
+      if (!m) continue;
+      const [pid, ppid] = [Number(m[1]), Number(m[2])];
+      if (pids.includes(pid)) starts.set(pid, `win:${m[3]}`);
+      else if (ppid === parent) children.push({ pid, startMs: msOf(`win:${m[3]}`) });
+    }
+  } else if (fs.existsSync('/proc/self/stat')) {
+    const btime = /^btime (\d+)$/m.exec(fs.readFileSync('/proc/stat', 'utf8'))?.[1];
+    for (const pid of pids) {
+      try {
+        const fields = fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ').at(-1).split(' ');
+        starts.set(pid, `linux:${btime}:${fields[19]}`); // field 22, starttime, counted from field 3
+      } catch {}
+    }
+  } else {
+    for (const pid of pids) {
+      const r = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', TZ: 'UTC0' } });
+      if (r.status === 0 && r.stdout.trim()) starts.set(pid, `ps:${r.stdout.trim()}`);
+    }
+  }
+  return { starts, children };
+}
+
+let myStart; // this process's own start time, looked up once
+const selfStart = () => (myStart ??= processes([process.pid]).starts.get(process.pid) ?? null);
+
+// This waiter's last look at a holder's processes, by holder generation. `orphaned` marks a look taken once the helper
+// and the shell were both gone: only such a look lists every child the shell left, since a dead shell starts no more.
+const looked = new Map();
+function look(owner, orphaned = false) {
+  const key = generation(owner);
+  const last = looked.get(key);
+  if (last && Date.now() - last.at < LOOK_MS && (last.orphaned || !orphaned)) return last;
+  const now = { at: Date.now(), orphaned, ...processes([owner.pid, owner.child].filter(Number.isInteger), owner.child) };
+  looked.set(key, now);
+  return now;
+}
+
+// Whether a recorded pid still runs the recorded process. A start time decides it where both sides have one; where
+// either lacks it (an older lock, a query that failed, the helper still writing it), a lock from an earlier boot is
+// dead and any other running pid is live, as before #272.
+function runs(pid, start, owner) {
+  if (!Number.isInteger(pid) || !alive(pid)) return false;
+  const now = start ? look(owner).starts.get(pid) : undefined;
+  if (start && now) return now === start;
+  return !fromEarlierBoot(owner);
+}
+
+// Windows only (#272, round 3): libuv's kill-on-close Job Object ends the command shell, cmd.exe, with a helper stopped
+// by pid, but not the command the shell started, which runs on with the dead shell's pid as its parent (both measured
+// 2026-12-04). Such a process, started after the shell (or, before the shell's start time is in, after the helper took
+// the slot) and before any new process took the shell's pid, is the command still using the slot.
+function orphanRuns(owner) {
+  if (!WIN || !Number.isInteger(owner.child) || fromEarlierBoot(owner)) return false;
+  const seen = look(owner, true);
+  const after = owner.childStart ? msOf(owner.childStart) : Date.parse(owner.since);
+  const reuser = alive(owner.child) ? seen.starts.get(owner.child) : undefined;
+  const before = reuser ? msOf(reuser) : Infinity;
+  return seen.children.some((c) => c.startMs >= after && c.startMs < before && alive(c.pid));
 }
 
 // The holder a lock file names; null when there is no file. A file that names no holder (empty, half-written, NULs
@@ -65,9 +155,11 @@ export function readOwner(file) {
   }
 }
 
+// A holder is live while its helper or its command runs (#272, finding 2): a helper stopped by pid leaves its command
+// running orphaned, still using the slot.
 function isDead(owner) {
   if (owner.empty) return Date.now() - owner.mtime > EMPTY_GRACE_MS;
-  return !alive(owner.pid);
+  return !runs(owner.pid, owner.start, owner) && !runs(owner.child, owner.childStart, owner) && !orphanRuns(owner);
 }
 
 export function tryCreate(file, me) {
@@ -91,7 +183,7 @@ const generation = (o) => String(o.empty ? `m${o.mtime}` : (o.token ?? `p${o.pid
 // its own pid and recovered the same way, never broken by age.
 export function recover(file, dead, step = () => {}) {
   const guard = `${file}.recover-${generation(dead)}`;
-  if (!tryCreate(guard, { pid: process.pid, token: randomUUID() })) {
+  if (!tryCreate(guard, { pid: process.pid, start: selfStart(), boot: bootTime(), token: randomUUID() })) {
     const other = readOwner(guard);
     if (other && isDead(other)) recover(guard, other); // its recoverer died inside the step
     return false;
@@ -112,13 +204,13 @@ const describe = (o) =>
     ? 'an unreadable lock file'
     : o.empty
       ? 'a holder that is starting'
-      : `pid ${o.pid} (${o.command}) in ${o.cwd}, since ${o.since}`;
+      : `pid ${o.pid} (${o.command}) in ${o.cwd}, since ${o.since}${o.child ? `, its command pid ${o.child}` : ''}`;
 
 export async function acquire(slot, command, { giveUpMs = GIVE_UP_MS } = {}) {
   const dir = lockDir();
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${slot}.lock`);
-  const me = { pid: process.pid, token: randomUUID(), command, cwd: process.cwd(), since: new Date().toISOString() };
+  const me = { pid: process.pid, token: randomUUID(), command, cwd: process.cwd(), since: new Date().toISOString(), boot: bootTime() };
   let said = 0;
   let failing = 0; // when the current run of transient errors on the lock or guard file began
   for (;;) {
@@ -127,7 +219,7 @@ export async function acquire(slot, command, { giveUpMs = GIVE_UP_MS } = {}) {
     try {
       if (tryCreate(file, me)) {
         if (said) console.error(`lock: got slot '${slot}'`);
-        return { file, token: me.token };
+        return { file, token: me.token, me };
       }
       owner = readOwner(file);
       dead = owner && isDead(owner);
@@ -156,6 +248,18 @@ export async function acquire(slot, command, { giveUpMs = GIVE_UP_MS } = {}) {
       said = Date.now();
     }
     await new Promise((r) => setTimeout(r, POLL_MS));
+  }
+}
+
+// Adds to this holder's own lock file in place. A reader that meets it half-written sees a holder that is starting,
+// which is live for EMPTY_GRACE_MS, so the slot never looks free; a write that fails leaves the lock as it was.
+function record(lock, fields) {
+  if (readOwner(lock.file)?.token !== lock.token) return;
+  Object.assign(lock.me, fields);
+  try {
+    fs.writeFileSync(lock.file, JSON.stringify(lock.me));
+  } catch (e) {
+    console.error(`lock: could not record ${Object.keys(fields).join(', ')} in ${lock.file}: ${e.message}`);
   }
 }
 
@@ -240,6 +344,13 @@ async function main() {
         process.kill(-child.pid, sig);
       } catch {} // the group has already gone: 'close' exits
     });
+  }
+  if (lock && child.pid) {
+    // The command's pid goes in first, at once, so a helper stopped by pid from here on leaves the slot held while its
+    // command runs (#272, finding 2); the start times follow, since on Windows they take a PowerShell run.
+    record(lock, { child: child.pid });
+    const { starts } = processes([process.pid, child.pid]);
+    record(lock, { start: starts.get(process.pid) ?? null, childStart: starts.get(child.pid) ?? null });
   }
   child.on('error', (e) => {
     console.error(`lock: could not start ${command}: ${e.message}`);
