@@ -239,9 +239,10 @@ describe('pre-commit: secrets', () => {
 });
 
 describe('pre-commit: robustness', () => {
-  it('survives garbage stdin without blocking', () => {
-    const r = run(SCRIPT, 'not json', { env: NO_SCAN });
+  // It fails closed, so a payload it cannot read is refused rather than let through unchecked (#286; fail-closed.test.mjs).
+  it('refuses garbage stdin with a reason instead of crashing', () => {
+    const r = run(SCRIPT, null, { env: NO_SCAN, stdin: 'not json' });
     assert.equal(r.status, 0);
-    assert.equal(r.stdout, '');
+    assert.equal(decisionOf(r), 'deny');
   });
 });

@@ -1,0 +1,57 @@
+// The hooks registered to fail closed refuse a payload they cannot read (#286): an empty, cut-off or malformed one
+// would otherwise judge nothing and let the tool call through.
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { after, describe, it } from 'node:test';
+import { cleanup, decisionOf, hook, makeRepo, reasonOf, run } from './_helpers.mjs';
+
+after(cleanup);
+
+const HOOKS = [
+  ['git-guard.mjs (every session)', 'git-guard.mjs', []],
+  ['git-guard.mjs (a writer)', 'git-guard.mjs', ['setup-writer']],
+  ['agent-scope.mjs', 'agent-scope.mjs', ['setup-writer']],
+  ['pre-commit.mjs', 'pre-commit.mjs', []],
+];
+
+const BAD = [
+  ['an empty payload', ''],
+  ['a blank payload', ' \n'],
+  ['cut-off JSON', '{"tool_name":"Bash","tool_input":{"command":"git pu'],
+  ['JSON that is not an object', '"git push"'],
+  ['JSON null', 'null'],
+  ['a payload with no tool_input', '{"tool_name":"Bash","cwd":"."}'],
+  ['a tool_input that is not an object', '{"tool_name":"Bash","tool_input":"git push"}'],
+];
+
+describe('fail-closed hooks refuse a payload they cannot read', () => {
+  for (const [label, script, args] of HOOKS) {
+    for (const [what, stdin] of BAD) {
+      it(`${label} refuses ${what}`, () => {
+        const r = run(hook(script), null, { args, stdin });
+        assert.equal(decisionOf(r), 'deny');
+        assert.match(reasonOf(r), /payload/i);
+      });
+    }
+  }
+});
+
+describe('fail-closed hooks still pass a well-formed payload', () => {
+  const repo = makeRepo({ '.claude/x.md': 'x\n' });
+  const allowed = [
+    ['git-guard.mjs (every session)', 'git-guard.mjs', [], { tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: repo }],
+    ['git-guard.mjs (a writer)', 'git-guard.mjs', ['setup-writer'], { tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: repo }],
+    ['agent-scope.mjs', 'agent-scope.mjs', ['setup-writer'], { tool_name: 'Edit', tool_input: { file_path: path.join(repo, '.claude/x.md') }, cwd: repo }],
+    ['pre-commit.mjs', 'pre-commit.mjs', [], { tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: repo }],
+  ];
+  for (const [label, script, args, input] of allowed) {
+    it(`${label} passes an ordinary call`, () => {
+      const r = run(hook(script), input, { args, cwd: repo });
+      assert.equal(decisionOf(r), null, reasonOf(r));
+    });
+  }
+
+  it('a hook that does not fail closed (guard-bash.mjs) still lets an empty payload through', () => {
+    assert.equal(decisionOf(run(hook('guard-bash.mjs'), null, { stdin: '' })), null);
+  });
+});

@@ -157,6 +157,23 @@ describe('guard-files: .env files', () => {
       assert.equal(decisionOf(call(repo, 'Read', { file_path: path.join(repo, name) })), null);
     });
   }
+
+  // #286: the tracked `.env.<anything>.op` reference files hold op:// references only, like .env.op (.gitignore's `!.env.*.op`).
+  for (const name of ['apps/desktop/.env.staging.op', '.env.production.op', 'apps/api/.env.local.op']) {
+    it(`allows Read, Edit and Grep of the reference file ${name}`, () => {
+      const repo = repoWithApplied();
+      const file = path.join(repo, name);
+      assert.equal(decisionOf(call(repo, 'Read', { file_path: file })), null);
+      assert.equal(decisionOf(call(repo, 'Edit', { file_path: file, old_string: 'a', new_string: 'b' })), null);
+      assert.equal(decisionOf(call(repo, 'Grep', { pattern: 'KEY', path: file })), null);
+    });
+  }
+  for (const name of ['apps/desktop/.env.staging.op.local', 'apps/desktop/.env.op.staging', '.env.opx']) {
+    it(`still denies Read of ${name}, which is no reference file`, () => {
+      const repo = repoWithApplied();
+      assert.equal(decisionOf(call(repo, 'Read', { file_path: path.join(repo, name) })), 'deny');
+    });
+  }
 });
 
 describe('guard-files: Grep and .env files', () => {
