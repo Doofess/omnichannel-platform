@@ -20,7 +20,7 @@ Staging is Supabase project `gymbro-staging` (ref `gjfthqplmcusedzpkcka`) and Ve
    op run --env-file="$ENV_FILE" -- npx supabase link --project-ref gjfthqplmcusedzpkcka
    ```
 
-   Then `apps/api/node_modules/.bin/vercel link --yes --project gymbro-api-staging`. Both links live in gitignored files (`supabase/.temp/`, `.vercel/`). If the Vercel link left a `.env.local` at the root, delete it without opening it: it would hold the project's development variables.
+   Then, after noting whether the root holds a `.env.local`, `apps/api/node_modules/.bin/vercel link --yes --project gymbro-api-staging`. Stop if it says it created a project: `--yes` makes one when the name matches none. Both links live in gitignored files (`supabase/.temp/`, `.vercel/`). Linking can pull the project's development variables into the root `.env.local`: if the link created that file, delete it without opening it; if one was there before, the link merges into it, so stop and tell the user.
 
 3. **Dry run.** The same self-contained call, pushing with `--dry-run`.
 
