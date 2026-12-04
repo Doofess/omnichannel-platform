@@ -577,6 +577,17 @@ describe("git-guard, every session: the --abort forms discard in the lead's chec
     refusedEverywhere('cd "$X" && git merge --abort', { role: 'merger' }, /cannot resolve/));
 });
 
+// PR #290 review round 2, item 1: --skip resets the work tree as --abort does (a hard reset for rebase and am).
+describe("git-guard, every session: the --skip forms discard in the lead's checkout (PR #290 review round 2, item 1)", PARALLEL, () => {
+  for (const cmd of ['git rebase --skip', 'git cherry-pick --skip', 'git revert --skip', 'git am --skip']) {
+    it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, {}, /--skip.*lead's checkout/));
+    it(`allows a subagent's ${cmd} in its own worktree`, () => allowedEverywhere(cmd, { cwd: wt, agent: true }));
+  }
+  for (const cmd of ['git rebase --quit', 'git cherry-pick --quit']) {
+    it(`allows: ${cmd}`, () => allowedEverywhere(cmd, {}));
+  }
+});
+
 describe("git-guard, scout: its agent file's branch step passes (#274, item 3)", PARALLEL, () => {
   // Two calls, as a writer's commit runs in a call of its own (#280).
   it('allows the scout to create its branch from a base, then commit', async () => {
