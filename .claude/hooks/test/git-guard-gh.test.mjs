@@ -1,6 +1,9 @@
 // git-guard's gh rule (#283): the read-only roles, the merger and the scout read GitHub through gh and never write to it.
+// The hook seam (the first describes) proves each role reaches the rule; the command cases call gh-reads.mjs's ghWrite
+// directly, once each, since the rule reads only the command and not the role or the shell tool.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
+import { ghWrite } from '../gh-reads.mjs';
 import { cleanup, decisionOf, hook, makeRepo, reasonOf, run } from './_helpers.mjs';
 
 after(cleanup);
@@ -21,8 +24,8 @@ function guard(command, { role, tool = 'Bash' } = {}) {
   return run(SCRIPT, input, { env: { CLAUDE_PROJECT_DIR: repo }, args: role ? [role] : [] });
 }
 
-// The rule reads only the command, so most cases run on Bash; the first describe covers every shell tool.
-function refused(command, role, why, tools = ['Bash']) {
+// Through the hook, as `role` on each of `tools`.
+function hookRefused(command, role, why, tools = ['Bash']) {
   for (const tool of tools) {
     const r = guard(command, { role, tool });
     assert.equal(decisionOf(r), 'deny', `${role} ${tool}: ${command} should be refused (${r.stderr})`);
@@ -30,7 +33,7 @@ function refused(command, role, why, tools = ['Bash']) {
   }
 }
 
-function allowed(command, role, tools = ['Bash']) {
+function hookAllowed(command, role, tools = ['Bash']) {
   for (const tool of tools) {
     const r = guard(command, { role, tool });
     assert.equal(decisionOf(r), null, `${role ?? 'lead'} ${tool}: ${command} should pass, got: ${reasonOf(r)}${r.stderr}`);
@@ -38,10 +41,39 @@ function allowed(command, role, tools = ['Bash']) {
   }
 }
 
+// The rule itself: ghWrite's refusal reason, or null when every gh call in the command only reads.
+function refused(command, why) {
+  const reason = ghWrite(command, repo);
+  assert.ok(reason, `${command} should be refused`);
+  if (why) assert.match(reason, why, command);
+}
+
+function allowed(command) {
+  assert.equal(ghWrite(command, repo), null, `${command} should pass`);
+}
+
+// The hook seam: each role reaches the rule on every shell tool, with a write, a wrapped write, an api write and reads.
+const SEAM_WRITES = [
+  ['timeout 30 bash -c "gh pr close 5"', /gh pr close/],
+  ['gh api -X POST repos/{owner}/{repo}/issues/5/comments -f body=x', /gh api/],
+  ['GH_PAGER="gh pr close 5" gh pr view 5', /pager/i],
+];
+const SEAM_READS = ['gh api repos/{owner}/{repo}/issues/283 --jq .author_association', 'git log -1 && gh run list --limit 3'];
+
 describe('git-guard, gh: the read-only roles, the merger and the scout write nothing to GitHub', () => {
   for (const role of GH_READERS) {
-    it(`${role} is refused gh pr close on every shell tool`, () => refused('gh pr close 5', role, /gh pr close/, SHELLS));
-    it(`${role} may run gh pr view on every shell tool`, () => allowed('gh pr view 5 --json title,state', role, SHELLS));
+    it(`${role} is refused gh pr close on every shell tool`, () => hookRefused('gh pr close 5', role, /gh pr close/, SHELLS));
+    it(`${role} may run gh pr view on every shell tool`, () => hookAllowed('gh pr view 5 --json title,state', role, SHELLS));
+    for (const [cmd, why] of SEAM_WRITES) it(`${role} is refused: ${cmd}`, () => hookRefused(cmd, role, why));
+    for (const cmd of SEAM_READS) it(`${role} may run: ${cmd}`, () => hookAllowed(cmd, role));
+  }
+});
+
+describe('git-guard, gh: the lead and the writers keep their gh', () => {
+  for (const role of [undefined, 'setup-writer', 'api', 'docs-writer']) {
+    for (const cmd of ['gh pr close 5', 'gh issue comment 283 --body x', 'gh api -X POST repos/{owner}/{repo}/issues -f title=t', 'timeout 30 bash -c "gh pr close 5"']) {
+      it(`${role ?? 'the lead'} may run: ${cmd}`, () => hookAllowed(cmd, role));
+    }
   }
 });
 
@@ -94,20 +126,9 @@ const WRITES = [
   'git status && gh pr close 5',
 ];
 
-// For a git write these roles' git lists may refuse in the temp repo: the gh rule (its reason names GH_WHY) lets it by.
-function notGhRefused(command, role, tools = ['Bash']) {
-  for (const tool of tools) {
-    const r = guard(command, { role, tool });
-    assert.doesNotMatch(reasonOf(r), /reads GitHub and writes nothing/, `${role} ${tool}: ${command}`);
-    assert.equal(r.status, 0, `${role} ${tool}: ${command} exit (${r.stderr})`);
-  }
-}
-
-describe('git-guard, gh: the read list passes and every other gh call is refused', () => {
-  for (const role of GH_READERS) {
-    for (const cmd of READS) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
-    for (const cmd of WRITES) it(`${role} is refused: ${cmd}`, () => refused(cmd, role, /gh read list/));
-  }
+describe('gh rule: the read list passes and every other gh call is refused', () => {
+  for (const cmd of READS) it(`passes: ${cmd}`, () => allowed(cmd));
+  for (const cmd of WRITES) it(`refuses: ${cmd}`, () => refused(cmd, /gh read list/));
 });
 
 // `gh help api`: "The default HTTP request method is `GET` normally and `POST` if any parameters were added", and
@@ -141,11 +162,9 @@ const API_WRITES = [
   'gh api graphql -f query="mutation { closePullRequest(input: {pullRequestId: 1}) { clientMutationId } }"',
 ];
 
-describe('git-guard, gh: gh api passes only as GET', () => {
-  for (const role of GH_READERS) {
-    for (const cmd of API_GETS) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
-    for (const cmd of API_WRITES) it(`${role} is refused: ${cmd}`, () => refused(cmd, role, /gh api/));
-  }
+describe('gh rule: gh api passes only as GET', () => {
+  for (const cmd of API_GETS) it(`passes: ${cmd}`, () => allowed(cmd));
+  for (const cmd of API_WRITES) it(`refuses: ${cmd}`, () => refused(cmd, /gh api/));
 });
 
 const WRAPPED_WRITES = [
@@ -175,11 +194,9 @@ const MENTIONS = [
   'bash -c "gh pr view 5"',
 ];
 
-describe('git-guard, gh: a wrapped, prefixed or reworded gh write is still refused', () => {
-  for (const role of GH_READERS) {
-    for (const cmd of WRAPPED_WRITES) it(`${role} is refused: ${cmd}`, () => refused(cmd, role, /gh/));
-    for (const cmd of MENTIONS) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
-  }
+describe('gh rule: a wrapped, prefixed or reworded gh write is still refused', () => {
+  for (const cmd of WRAPPED_WRITES) it(`refuses: ${cmd}`, () => refused(cmd, /gh/));
+  for (const cmd of MENTIONS) it(`passes: ${cmd}`, () => allowed(cmd));
 });
 
 // #274's keyword reading (lib.mjs splitKeywords) reaches gh inside loops and blocks; these keep it covered for gh.
@@ -196,11 +213,9 @@ const BLOCK_READS = [
   ['PowerShell', '5,6 | ForEach-Object { gh pr view $_ --json title }'],
 ];
 
-describe('git-guard, gh: a gh write inside a loop or a block is refused', () => {
-  for (const role of GH_READERS) {
-    for (const [tool, cmd] of BLOCK_WRITES) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /gh pr close/, [tool]));
-    for (const [tool, cmd] of BLOCK_READS) it(`${role} may run (${tool}): ${cmd}`, () => allowed(cmd, role, [tool]));
-  }
+describe('gh rule: a gh write inside a loop or a block is refused', () => {
+  for (const [tool, cmd] of BLOCK_WRITES) it(`refuses (${tool}): ${cmd}`, () => refused(cmd, /gh pr close/));
+  for (const [tool, cmd] of BLOCK_READS) it(`passes (${tool}): ${cmd}`, () => allowed(cmd));
 });
 
 // Review round 1, item 1: a gh call captured, cast or timed is still a gh call.
@@ -220,11 +235,9 @@ const EXPRESSION_READS = [
   ['PowerShell', 'Measure-Command { gh pr view 5 }'],
 ];
 
-describe('git-guard, gh: a gh write assigned, cast or run in a script block is refused', () => {
-  for (const role of GH_READERS) {
-    for (const [tool, cmd] of EXPRESSION_WRITES) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /gh/, [tool]));
-    for (const [tool, cmd] of EXPRESSION_READS) it(`${role} may run (${tool}): ${cmd}`, () => allowed(cmd, role, [tool]));
-  }
+describe('gh rule: a gh write assigned, cast or run in a script block is refused', () => {
+  for (const [tool, cmd] of EXPRESSION_WRITES) it(`refuses (${tool}): ${cmd}`, () => refused(cmd, /gh/));
+  for (const [tool, cmd] of EXPRESSION_READS) it(`passes (${tool}): ${cmd}`, () => allowed(cmd));
 });
 
 // Review round 1, item 2: the token is a GitHub write waiting to happen (curl with it writes past gh).
@@ -239,11 +252,9 @@ const TOKEN_LEAKS = [
   ['Bash', 'TOKEN=$(gh auth token); curl -X DELETE https://api.github.com/repos/o/r/git/refs/heads/t1'],
 ];
 
-describe('git-guard, gh: these roles never read the gh token', () => {
-  for (const role of GH_READERS) {
-    for (const [tool, cmd] of TOKEN_LEAKS) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /token/, [tool]));
-    for (const cmd of ['gh auth status', 'gh auth status --hostname github.com']) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
-  }
+describe('gh rule: these roles never read the gh token', () => {
+  for (const [tool, cmd] of TOKEN_LEAKS) it(`refuses (${tool}): ${cmd}`, () => refused(cmd, /token/));
+  for (const cmd of ['gh auth status', 'gh auth status --hostname github.com']) it(`passes: ${cmd}`, () => allowed(cmd));
 });
 
 // Review round 1, item 3: gh runs the browser or pager it is given, so a browser or pager variable turns a read into
@@ -261,11 +272,9 @@ const BROWSER_OR_PAGER = [
   ['PowerShell', "$env:PAGER = 'x'; gh pr diff 5"],
 ];
 
-describe('git-guard, gh: --web and browser or pager variables are refused', () => {
-  for (const role of GH_READERS) {
-    for (const [tool, cmd] of BROWSER_OR_PAGER) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /browser|pager|--web/i, [tool]));
-    it(`${role} may run: gh run list -w ci.yml (its -w is --workflow)`, () => allowed('gh run list -w ci.yml', role));
-  }
+describe('gh rule: --web and browser or pager variables are refused', () => {
+  for (const [tool, cmd] of BROWSER_OR_PAGER) it(`refuses (${tool}): ${cmd}`, () => refused(cmd, /browser|pager|--web/i));
+  it('passes: gh run list -w ci.yml (its -w is --workflow)', () => allowed('gh run list -w ci.yml'));
 });
 
 // Review round 1, item 4: gh run as text by a shell, an interpreter, a pager or a prefix command.
@@ -286,18 +295,16 @@ const RUN_AS_TEXT = [
   ['Bash', `node -e "require('child_process').execSync('gh pr close 5')"`],
 ];
 const TEXT_READS = [
-  // A piped script, not `echo ... | bash`: #280 refuses that for the scout whatever it runs.
+  ['Bash', 'echo "gh pr view 5" | bash'],
   ['Bash', 'bash -c "gh pr view 5"'],
   ['Bash', 'pnpm exec gh pr view 5'],
   ['Bash', 'node --test .claude/hooks/test/git-guard-gh.test.mjs'],
   ['Bash', 'GIT_PAGER=cat git log -1'],
 ];
 
-describe('git-guard, gh: gh run as text by a shell, an interpreter, a pager or a prefix command is judged', () => {
-  for (const role of GH_READERS) {
-    for (const [tool, cmd] of RUN_AS_TEXT) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /gh/, [tool]));
-    for (const [tool, cmd] of TEXT_READS) it(`${role} may run (${tool}): ${cmd}`, () => allowed(cmd, role, [tool]));
-  }
+describe('gh rule: gh run as text by a shell, an interpreter, a pager or a prefix command is judged', () => {
+  for (const [tool, cmd] of RUN_AS_TEXT) it(`refuses (${tool}): ${cmd}`, () => refused(cmd, /gh/));
+  for (const [tool, cmd] of TEXT_READS) it(`passes (${tool}): ${cmd}`, () => allowed(cmd));
 });
 
 // Review round 1, item 5: reads that were refused, and the writes beside them.
@@ -327,11 +334,9 @@ const STILL_WRITES = [
   ["gh api graphql -X GET -f query='mutation { closePullRequest(input: {pullRequestId: 1}) { clientMutationId } }'", /GraphQL.*REST GET/],
 ];
 
-describe('git-guard, gh: reads refused before now pass, and the writes beside them stay refused', () => {
-  for (const role of GH_READERS) {
-    for (const cmd of NOW_READS) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
-    for (const [cmd, why] of STILL_WRITES) it(`${role} is refused: ${cmd}`, () => refused(cmd, role, why));
-  }
+describe('gh rule: reads refused before now pass, and the writes beside them stay refused', () => {
+  for (const cmd of NOW_READS) it(`passes: ${cmd}`, () => allowed(cmd));
+  for (const [cmd, why] of STILL_WRITES) it(`refuses: ${cmd}`, () => refused(cmd, why));
 });
 
 // Review round 2, item 1: an option whose value is `)` or `}` is a value, not the end of the call.
@@ -342,11 +347,9 @@ const BRACKET_VALUES = [
   ['PowerShell', 'if ($?) { gh api repos/o/r } else { gh api -X DELETE repos/o/r/git/refs/heads/t1 }'],
 ];
 
-describe('git-guard, gh: a `)` or `}` option value hides nothing after it', () => {
-  for (const role of GH_READERS) {
-    for (const [tool, cmd] of BRACKET_VALUES) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, /gh api/, [tool]));
-    it(`${role} may run (PowerShell): & { gh api -X GET repos/o/r }`, () => allowed('& { gh api -X GET repos/o/r }', role, ['PowerShell']));
-  }
+describe('gh rule: a `)` or `}` option value hides nothing after it', () => {
+  for (const [tool, cmd] of BRACKET_VALUES) it(`refuses (${tool}): ${cmd}`, () => refused(cmd, /gh api/));
+  it('passes (PowerShell): & { gh api -X GET repos/o/r }', () => allowed('& { gh api -X GET repos/o/r }'));
 });
 
 // Review round 2, items 2 and 3: a prefix command in front of a wrapper shell or interpreter, an interpreter handed gh
@@ -380,11 +383,9 @@ const PREFIXED_READS = [
   'timeout 600 node --test .claude/hooks/test/git-guard-gh.test.mjs',
 ];
 
-describe('git-guard, gh: a gh write behind a prefix command, or handed to an interpreter as a list, is refused', () => {
-  for (const role of GH_READERS) {
-    for (const cmd of PREFIXED_WRITES) it(`${role} is refused: ${cmd}`, () => refused(cmd, role, /gh (?:pr|issue)|cannot read/));
-    for (const cmd of PREFIXED_READS) it(`${role} may run: ${cmd}`, () => allowed(cmd, role));
-  }
+describe('gh rule: a gh write behind a prefix command, or handed to an interpreter as a list, is refused', () => {
+  for (const cmd of PREFIXED_WRITES) it(`refuses: ${cmd}`, () => refused(cmd, /gh (?:pr|issue)|cannot read/));
+  for (const cmd of PREFIXED_READS) it(`passes: ${cmd}`, () => allowed(cmd));
 });
 
 // Review round 2, item 4: a pager or browser variable counts only where gh runs with it, and gh text in a search
@@ -403,7 +404,7 @@ const SCOPED_READS = [
   ['Bash', "rg -n '`gh pr close`' docs/agents"],
   ['Bash', "rg -n '`gh api' docs/agents"],
 ];
-// In single quotes and a quoted heredoc a backtick is text, so the gh rule lets these by (the git lists judge them).
+// In single quotes and a quoted heredoc a backtick is text, so the gh rule lets these by (the roles' git lists judge them).
 const QUOTED_MESSAGES = [
   "git commit -m 'docs(research): why `gh pr close` is refused'",
   "git commit -F - <<'MSG'\ndocs(research): why `gh pr close` is refused\nMSG",
@@ -425,28 +426,15 @@ const SCOPED_WRITES = [
   ['Bash', 'git commit -F - <<MSG\nwhy `gh pr close 5` runs\nMSG', /gh pr close/],
 ];
 
-describe('git-guard, gh: pager and browser variables count where gh runs, and gh text in a search is a pattern', () => {
-  for (const role of GH_READERS) {
-    for (const [tool, cmd] of SCOPED_READS) it(`${role} may run (${tool}): ${cmd}`, () => allowed(cmd, role, [tool]));
-    for (const cmd of QUOTED_MESSAGES) it(`${role} is not refused gh text in: ${cmd}`, () => notGhRefused(cmd, role));
-    for (const [tool, cmd, why] of SCOPED_WRITES) it(`${role} is refused (${tool}): ${cmd}`, () => refused(cmd, role, why, [tool]));
-  }
+describe('gh rule: pager and browser variables count where gh runs, and gh text in a search is a pattern', () => {
+  for (const [tool, cmd] of SCOPED_READS) it(`passes (${tool}): ${cmd}`, () => allowed(cmd));
+  for (const cmd of QUOTED_MESSAGES) it(`passes: ${cmd}`, () => allowed(cmd));
+  for (const [tool, cmd, why] of SCOPED_WRITES) it(`refuses (${tool}): ${cmd}`, () => refused(cmd, why));
 });
 
 // Review round 2, item 5: "OAuth token" in a message or a search is not the gh token.
-describe('git-guard, gh: only gh auth token and a word-bounded "auth token" read as the token', () => {
-  for (const role of GH_READERS) {
-    const merge = 'git merge --no-ff t301 -m "Merge t301: #301, the WhatsApp OAuth token refresh"';
-    it(`${role} is not refused the token rule on: ${merge}`, () => notGhRefused(merge, role));
-    it(`${role} may run: rg -n "OAuth token" supabase/config.toml`, () => allowed('rg -n "OAuth token" supabase/config.toml', role));
-    it(`${role} is refused: timeout 5 gh auth token`, () => refused('timeout 5 gh auth token', role, /token/));
-  }
-});
-
-describe('git-guard, gh: the lead and the writers keep their gh', () => {
-  for (const role of [undefined, 'setup-writer', 'api', 'docs-writer']) {
-    for (const cmd of ['gh pr close 5', 'gh issue comment 283 --body x', 'gh api -X POST repos/{owner}/{repo}/issues -f title=t']) {
-      it(`${role ?? 'the lead'} may run: ${cmd}`, () => allowed(cmd, role));
-    }
-  }
+describe('gh rule: only gh auth token and a word-bounded "auth token" read as the token', () => {
+  it('passes: git merge --no-ff t301 -m "Merge t301: #301, the WhatsApp OAuth token refresh"', () => allowed('git merge --no-ff t301 -m "Merge t301: #301, the WhatsApp OAuth token refresh"'));
+  it('passes: rg -n "OAuth token" supabase/config.toml', () => allowed('rg -n "OAuth token" supabase/config.toml'));
+  it('refuses: timeout 5 gh auth token', () => refused('timeout 5 gh auth token', /token/));
 });
