@@ -110,7 +110,7 @@ Business rules live in the shared booking domain. Every multi-step write runs th
 
 ## Getting started
 
-You need Node 26 (see `.nvmrc`), pnpm 12.4.1 and Docker Desktop. This repository runs pnpm as `npx -y pnpm@12.4.1`, because Node 26 here has no Corepack; a global pnpm 12.4.1 works too. For Android you also need the Android SDK and a JDK.
+You need Node 26 (see `.nvmrc`), pnpm 12.4.1 and Docker Desktop. This repository runs pnpm as `npx -y pnpm@12.4.1`, because Node 26 here has no Corepack; a global pnpm 12.4.1 works too. Commits are scanned for secrets by [gitleaks](https://github.com/gitleaks/gitleaks) (`winget install Gitleaks.Gitleaks`). For Android you also need the Android SDK and a JDK.
 
 ```sh
 pnpm install
@@ -131,17 +131,17 @@ Read the local stack's keys from `supabase status` and keep them out of the repo
 
 ## Status
 
-The pilot is being built one subsystem plan at a time (D155). Every change reaches `main` through a pull request that passes CI. A staging environment runs on Supabase and Vercel in Frankfurt. Nothing is in production yet: no production deployment, live payments or live member messaging. What is done and what is next is in [docs/STATUS.md](docs/STATUS.md). Release blockers are in [docs/pilot/LAUNCH_READINESS.md](docs/pilot/LAUNCH_READINESS.md).
+The pilot is being built one subsystem plan at a time (D155). Every change reaches `main` through a pull request that passes CI. A staging environment runs on Supabase and Vercel in Frankfurt. Nothing is in production yet: no production deployment, live payments or live member messaging. What is done and what is next is on the pinned road map issue (#250). Release blockers are in [docs/pilot/LAUNCH_READINESS.md](docs/pilot/LAUNCH_READINESS.md).
 
 ## Documentation
 
-**Humans, Claude and Codex start here:**
+**Humans and Claude start here:**
 
 1. [AGENTS.md](AGENTS.md) holds the shared instructions; [CLAUDE.md](CLAUDE.md) points to it.
 2. Read [DECISIONS](docs/DECISIONS.md) (the D-numbered ledger). Status is on the pinned road map issue (#250), handoffs are in pull request bodies, and the setup and process history is in the agent wiki; [STATUS](docs/STATUS.md), [WORKLOG](docs/WORKLOG.md) and [COLLABORATION](docs/COLLABORATION.md) are frozen history.
 3. [docs/pilot/README.md](docs/pilot/README.md) controls the first pilot's scope and rules.
 
-The repository and its GitHub issues are the shared record. Neither agent reads the other's chats, so decisions go into the D-rows, and open questions and verification go into the spec issue and its pull request.
+The repository and its GitHub issues are the shared record. Agents don't read each other's chats, so decisions go into the D-rows, and open questions and verification go into the spec issue and its pull request.
 
 | Topic | Where |
 |---|---|
