@@ -211,15 +211,30 @@ export function mainCheckoutOf(dir) {
 
 const OPS = ['&&', '||', ';', '|', '&', '\n'];
 
+// Stands for a dropped heredoc in the parsed text, around its body in base64: a private-use character no command holds.
+// The body travels inside the mark, so a wrapper shell's script (`bash -c "python3 <<'PY' ..."`) keeps it when parsed again.
+const DOC_MARK = '\uE000';
+// A whole mark, `<<` then the base64 body between two DOC_MARKs; a stray DOC_MARK in a command is text.
+const DOC_AT = /<<\uE000([A-Za-z0-9+/=]*)\uE000/y;
+/** The heredoc marked at `i` in `s`: its body and the index after its mark, else null. */
+const docMarkAt = (s, i) => {
+  DOC_AT.lastIndex = i;
+  const m = DOC_AT.exec(s);
+  return m ? { body: Buffer.from(m[1], 'base64').toString('utf8'), end: DOC_AT.lastIndex } : null;
+};
+/** `command` with each heredoc (to the end of its terminator) replaced by `<<` and its body, marked. */
 function stripHeredocs(command) {
-  return command.replace(/<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\n|$)/g, '<<HEREDOC');
+  return command.replace(
+    /<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2(?=\n|$)/g,
+    (_m, _q, _tag, body) => `<<${DOC_MARK}${Buffer.from(body, 'utf8').toString('base64')}${DOC_MARK}`,
+  );
 }
 
 /**
  * Split a Bash/PowerShell command line into segments of words.
- * Quotes group words, heredoc bodies are dropped, backslashes stay literal (Windows paths),
- * and `>`/`>>` targets are collected as redirects. An unquoted `(` where a command starts, and its `)`, end a segment
- * and are kept as `{ group: '(' | ')' }` markers, so `analyze` can scope a subshell's `cd`. `$(...)` and backticks
+ * Quotes group words, heredoc bodies are dropped from the words (each is kept as the `body` of an input redirect),
+ * backslashes stay literal (Windows paths), and `>`/`>>`/`&>` targets are collected as redirects. An unquoted `(` where
+ * a command starts, and its `)`, end a segment and are kept as `{ group: '(' | ')' }` markers, so `analyze` can scope a subshell's `cd`. `$(...)` and backticks
  * are crafted spellings, outside what the guards promise to read (agent-wiki SIM 0005).
  */
 export function parseCommand(command) {
@@ -243,9 +258,11 @@ export function parseCommand(command) {
     buf = '';
     have = false;
   };
-  const endSegment = () => {
+  // `op`: the operator that ends the segment (`|`, `&`, `&&`, ...); one after a subshell's `)` goes on that marker.
+  const endSegment = (op = null) => {
     pushWord();
-    if (words.length || redirects.length) segments.push({ words, redirects });
+    if (words.length || redirects.length) segments.push({ words, redirects, op });
+    else if (op && segments.at(-1)?.group === ')') segments.at(-1).op = op;
     words = [];
     redirects = [];
     pendingRedirect = null;
@@ -284,6 +301,17 @@ export function parseCommand(command) {
         have = true;
         buf += c;
       }
+    } else if (c === '<' && docMarkAt(s, i)) {
+      // A heredoc: its body is the command's stdin, kept on an input redirect for a guard that reads the script in it.
+      const doc = docMarkAt(s, i);
+      pushWord();
+      redirects.push({ op: '<', target: 'HEREDOC', body: doc.body });
+      i = doc.end - 1;
+    } else if (c === '&' && s[i + 1] === '>') {
+      // Bash's `&>` and `&>>` redirect stdout and stderr together: a redirect, not a background step.
+      pushWord();
+      pendingRedirect = s[i + 2] === '>' ? '>>' : '>';
+      i += pendingRedirect.length;
     } else if (c === '>' || (c === '<' && s[i + 1] !== '<')) {
       // Guard reason (#282 review 3): PowerShell's `*>` (every stream) is a redirect like `2>`, so its `*` is no word;
       // the op keeps the `*` (`*>`), and recursive-delete judges that `*` where Bash would read it as a glob.
@@ -303,7 +331,7 @@ export function parseCommand(command) {
     } else {
       const op = OPS.find((o) => s.startsWith(o, i));
       if (op) {
-        endSegment();
+        endSegment(op);
         i += op.length - 1;
       } else {
         have = true;
@@ -317,9 +345,9 @@ export function parseCommand(command) {
 
 const baseName = (w) => path.basename(String(w).replaceAll('\\', '/')).toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
 
-const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl', 'push-location']);
+export const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl', 'push-location']);
 const PUSHES = new Set(['pushd', 'push-location']);
-const POPS = new Set(['popd', 'pop-location']);
+export const POPS = new Set(['popd', 'pop-location']);
 
 // Guard reason (#274): a command after a shell keyword (`then cd x`, `do cd x`, `{ cd x`, `! cd x`, PowerShell's
 // `if (...) { cd x`, `} else { cd x`) still runs, so the keywords are read past to the command name.
@@ -396,6 +424,7 @@ export const relocatingVars = (words) =>
 /**
  * Analyse each segment: effective directory after leading `cd`s, and for git
  * segments the `-C` directory, subcommand and arguments. A `cd` inside `( ... )` lasts until its `)`.
+ * `assignments`: the segment's leading `NAME=value` words.
  * `relocatedBy` (on each segment and its git call) names what points git away from that directory: a `GIT_DIR=`-style
  * prefix, one set by an earlier `export`, `set` or `$env:` in the command, or git's `--git-dir`, `--work-tree` or
  * `-c core.worktree`.
@@ -421,7 +450,7 @@ export function analyze(command, cwd) {
     while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) prefix.push(words.shift());
     const name = words.length ? baseName(words[0]) : '';
     const relocatedBy = [...new Set([...exported, ...relocatingVars(prefix)])];
-    const info = { ...seg, words, name, dir, git: null, relocatedBy };
+    const info = { ...seg, words, name, dir, git: null, relocatedBy, assignments: prefix };
     // Bash `export GIT_DIR=x`, cmd `set GIT_DIR=x`, PowerShell `$env:GIT_DIR = x`: later git in this command uses it.
     const psVar = /^\$env:([A-Za-z_]\w*)(?:=|$)/i.exec(words[0] ?? '')?.[1];
     if (psVar && RELOCATING_VARS.test(psVar)) exported.push(psVar);
@@ -510,10 +539,10 @@ const POSIX_SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
 const PWSH = new Set(['pwsh', 'powershell', 'pwsh-preview']);
 const START = new Set(['start-process', 'saps', 'start']);
 // powershell.exe accepts any unambiguous prefix of -Command (`-c` … `-Command`), with `-` or `/`.
-const PS_COMMAND = /^[-/]c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i;
-const PS_ENCODED = /^[-/](?:e|ec|en\w*)$/i; // -EncodedCommand and its prefixes: base64 of UTF-16LE text
+export const PS_COMMAND = /^[-/]c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?$/i;
+export const PS_ENCODED = /^[-/](?:e|ec|en\w*)$/i; // -EncodedCommand and its prefixes: base64 of UTF-16LE text
 const PS_FILE = /^[-/](?:f|fi|fil|file)$/i;
-const PS_VALUED = /^[-/](?:ex\w*|ep|w|wi\w*|wd|wo\w*|config\w*|of|ou\w*|if|inp\w*|settingsfile|psconsolefile|v|ver\w*)$/i;
+export const PS_VALUED = /^[-/](?:ex\w*|ep|w|wi\w*|wd|wo\w*|config\w*|of|ou\w*|if|inp\w*|settingsfile|psconsolefile|v|ver\w*)$/i;
 const START_VALUED = /^-(?:verb|windowstyle|wo\w*|wd|redirectstandard\w*|rs[eio]|cred\w*|environment)$/i;
 
 // Guard reason (#282): the parser drops quotes, so when several words are rejoined into a script a word holding a space

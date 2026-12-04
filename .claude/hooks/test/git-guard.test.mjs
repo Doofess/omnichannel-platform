@@ -496,7 +496,8 @@ describe('git-guard: a cd after a keyword, Push-Location and popd move git too (
   }
   for (const cmd of [
     () => `Push-Location "${wt}"; git commit -m x`,
-    () => `if [ -d docs ]; then cd "${wt}" && git commit -m x; fi`,
+    // An add, since a writer's commit after another step (`[ -d docs ]`) is refused (#280).
+    () => `if [ -d docs ]; then cd "${wt}" && git add a.txt; fi`,
   ]) {
     it(`allows a writer in its own worktree: ${cmd.toString().replace(/^\(\) => /, '')}`, () => allowedEverywhere(cmd(), { role: 'android', cwd: wt }));
   }
@@ -565,8 +566,11 @@ describe("git-guard, every session: the --abort forms discard in the lead's chec
 });
 
 describe("git-guard, scout: its agent file's branch step passes (#274, item 3)", PARALLEL, () => {
-  it('allows the scout to create its branch from a base, then commit', () =>
-    allowedEverywhere('git switch -c r1-note integ && git commit -m "docs(research): a note"', { role: 'scout', cwd: wt }));
+  // Two calls, as a writer's commit runs in a call of its own (#280).
+  it('allows the scout to create its branch from a base, then commit', async () => {
+    await allowedEverywhere('git switch -c r1-note integ', { role: 'scout', cwd: wt });
+    await allowedEverywhere('git commit -m "docs(research): a note"', { role: 'scout', cwd: wt });
+  });
   it('refuses the scout a switch to a branch that already exists', () => refusedEverywhere('git switch other', { role: 'scout', cwd: wt }, /other/));
 });
 

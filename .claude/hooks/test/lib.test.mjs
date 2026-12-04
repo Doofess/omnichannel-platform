@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -78,6 +79,24 @@ describe('lib.analyze: ( and ) are command boundaries', () => {
   it('ignores a ) with no ( before it', () => {
     const [dir] = gitDirs(`cd "${repoB}" ) ; git status`);
     assert.ok(same(dir, repoB), dir);
+  });
+});
+
+describe('lib.parseCommand: heredocs and &> (#280 re-review, item 7)', () => {
+  it("keeps a heredoc's body on an input redirect, out of the words", () => {
+    const [seg] = lib.parseCommand("python3 <<'PY'\nprint(1)\nPY");
+    assert.deepEqual(seg.words, ['python3']);
+    assert.deepEqual(seg.redirects, [{ op: '<', target: 'HEREDOC', body: 'print(1)' }]);
+  });
+  it('reads &> and &>> as redirects, not a background step', () => {
+    const segs = lib.parseCommand('git commit -m x &>/dev/null && git log &>> out.txt');
+    assert.deepEqual(segs.map((s) => s.redirects), [[{ op: '>', target: '/dev/null' }], [{ op: '>>', target: 'out.txt' }]]);
+    assert.deepEqual(segs.map((s) => s.op), ['&&', null]);
+  });
+  it("ends on a command holding the heredoc mark's character without its close", () => {
+    const code = `import(${JSON.stringify(pathToFileURL(hook('lib.mjs')).href)}).then((l) => l.parseCommand('cat <<\\uE0007 x'))`;
+    const r = spawnSync(process.execPath, ['-e', code], { timeout: 10000, windowsHide: true });
+    assert.equal(r.status, 0, r.error ? String(r.error) : r.stderr.toString());
   });
 });
 
