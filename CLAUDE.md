@@ -61,7 +61,7 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 - `.claude/rules/tools.md` lists what is switched on, where it loads and its known limits.
 - Once per PC: `npx -y pnpm@12.4.1 setup:kotlin-lsp`, `npx -y pnpm@12.4.1 setup:android` (`environment.md`), and `"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false` in `.claude/settings.local.json`. Once per clone: claude-setup's `install.ps1 -Project <clone>`, for Matt Pocock's plugin. The SessionStart note warns when one is missing.
 - Language servers advise; `pnpm typecheck`, the tests and the Android gate decide when they disagree.
-- Edit files with Edit and Write; docs keep their line endings (`docs.md`).
+- Editing docs: `.claude/rules/docs.md`.
 - Keep output small: quiet flags, `tail`, only failures; read long docs by heading with `offset` and `limit`.
 - Read-only side work (wide searches, long reads, web research) can go to Antigravity through `agy-ask`.
 
