@@ -25,10 +25,13 @@ describe('line-endings', () => {
     write(r, 'docs/a.md', '# a\n\nline one\nline two changed\n');
     const out = after_(r, 'docs/a.md', 'Write');
     assert.equal(out.json?.decision, 'block');
-    assert.match(out.json.reason, /byte-preserving/);
     assert.match(out.json.reason, /docs\/a\.md/);
-    assert.match(out.json.reason, /original line endings/);
-    assert.doesNotMatch(out.json.reason, /git checkout|git restore/i);
+    assert.match(out.json.reason, /line endings/);
+    // #293: Edit and Write are the one docs edit route; the way back is git's copy, then the change again with Edit.
+    assert.match(out.json.reason, /git diff --ignore-cr-at-eol -- docs\/a\.md/);
+    assert.match(out.json.reason, /git checkout HEAD -- docs\/a\.md/);
+    assert.match(out.json.reason, /\bEdit\b/);
+    assert.doesNotMatch(out.json.reason, /python|byte-preserving/i);
   });
 
   it('blocks a tracked CRLF .json rewritten with LF', () => {

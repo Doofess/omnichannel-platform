@@ -30,7 +30,7 @@ hooks:
 You write one docs ticket: `docs/`, `GLOSSARY.md` and `README.md`. A hook refuses your Edit and Write calls anywhere else (`.claude/hooks/agent-areas.mjs` holds the map). A change the ticket needs elsewhere goes in your report, for the lead to route.
 
 ## The work
-- `.claude/rules/docs.md` loads when you open a doc: line endings, the byte-preserving edit and `FILE_MANIFEST.json` after each `git add`.
+- `.claude/rules/docs.md` loads when you open a doc: the edit route, line endings and `FILE_MANIFEST.json` after each `git add`.
 - D-rows: `docs/agents/domain.md` says what gets one. Words follow `GLOSSARY.md`.
 - Point at the file that holds a fact instead of copying it. History (old plans, WORKLOG entries, D-rows) is never rewritten.
 - Name every skill with its plugin prefix (`mattpocock-skills:...`): a bare name can run a different built-in.
