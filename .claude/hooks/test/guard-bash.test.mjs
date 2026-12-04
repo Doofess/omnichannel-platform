@@ -66,6 +66,103 @@ describe('guard-bash: process kills by name', () => {
   }
 });
 
+describe('guard-bash: kills by name inside a wrapper shell', () => {
+  const denied = [
+    ['Bash', 'powershell -Command "Stop-Process -Name node -Force"'],
+    ['Bash', 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Stop-Process -Name node -Force"'],
+    ['PowerShell', 'powershell -c Stop-Process -Name node'],
+    ['Bash', "pwsh -c 'Stop-Process -Name node'"],
+    ['Bash', 'pwsh -NoProfile -Command "Get-Process node | Stop-Process"'],
+    ['Bash', 'cmd //c "taskkill /IM node.exe /F"'],
+    ['PowerShell', 'cmd /c taskkill /IM node.exe /F'],
+    ['PowerShell', 'cmd.exe /C "taskkill /F /IM node.exe"'],
+    ['Bash', 'bash -c "taskkill //IM node.exe //F"'],
+    ['Bash', "sh -c 'pkill node'"],
+    ['Bash', "bash -lc 'killall node'"],
+    ['PowerShell', "Start-Process taskkill -ArgumentList '/IM node.exe /F'"],
+    ['PowerShell', "Start-Process taskkill '/IM','node.exe','/F' -NoNewWindow -Wait"],
+    ['PowerShell', "Start-Process -FilePath powershell -ArgumentList '-Command','Stop-Process -Name node'"],
+    ['Bash', `bash -c "powershell -Command 'Stop-Process -Name node'"`],
+  ];
+  for (const [tool, cmd] of denied) {
+    it(`denies ${tool}: ${cmd}`, () => {
+      const r = bash(cmd, tool);
+      assert.equal(decisionOf(r), 'deny');
+      assert.match(reasonOf(r), /stop the specific PID/i);
+    });
+  }
+  const allowed = [
+    ['Bash', 'powershell -Command "Stop-Process -Id 1234 -Force"'],
+    ['Bash', 'cmd //c "taskkill /PID 1234 /F"'],
+    ['PowerShell', 'cmd /c taskkill /PID 1234 /F'],
+    ['Bash', "bash -c 'kill -9 1234'"],
+    ['PowerShell', "Start-Process taskkill -ArgumentList '/PID 1234 /F'"],
+    ['Bash', 'powershell -Command "Get-Process node"'],
+    ['Bash', 'echo "powershell -Command Stop-Process -Name node"'],
+  ];
+  for (const [tool, cmd] of allowed) {
+    it(`allows ${tool}: ${cmd}`, () => {
+      assert.equal(decisionOf(bash(cmd, tool)), null);
+    });
+  }
+});
+
+describe('guard-bash: a selection by name that feeds a kill', () => {
+  const denied = [
+    ['PowerShell', 'Get-Process node | Stop-Process'],
+    ['PowerShell', 'Get-Process -Name node | ForEach-Object { Stop-Process -Id $_.Id }'],
+    ['PowerShell', 'Get-Process node | ForEach-Object { Stop-Process -Id $_.Id -Force }'],
+    ['PowerShell', 'gps node | % { spps -Id $_.Id }'],
+    ['PowerShell', 'Get-Process node | % { $_.Kill() }'],
+    ['PowerShell', '(Get-Process node).Kill()'],
+    ['PowerShell', '(Get-Process -Name node).Kill()'],
+    ['PowerShell', '$p = Get-Process node; Stop-Process -Id $p.Id'],
+    ['PowerShell', 'foreach ($p in Get-Process node) { Stop-Process -Id $p.Id }'],
+    ['PowerShell', 'Get-Process | Where-Object { $_.ProcessName -eq "node" } | Stop-Process'],
+    ['PowerShell', "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Invoke-CimMethod -MethodName Terminate"],
+    ['PowerShell', "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Remove-CimInstance"],
+    ['PowerShell', "Get-WmiObject Win32_Process -Filter \"Name='node.exe'\" | ForEach-Object { $_.Terminate() }"],
+    ['Bash', "wmic process where name='node.exe' delete"],
+    ['Bash', 'wmic process where "name=\'node.exe\'" call terminate'],
+    ['PowerShell', 'wmic process where name="node.exe" call terminate'],
+    ['Bash', 'pgrep node | xargs kill'],
+    ['Bash', 'pgrep -f vite | xargs kill -9'],
+    ['Bash', 'pidof node | xargs kill'],
+    ['Bash', "ps aux | grep node | awk '{print $2}' | xargs kill"],
+    ['PowerShell', 'Get-Process node | % Kill'],
+    ['Bash', 'cmd //c "for /f \\"tokens=2\\" %p in (\'tasklist ^| findstr node\') do taskkill /PID %p /F"'],
+    ['Bash', 'powershell -Command "Get-Process node | ForEach-Object { Stop-Process -Id $_.Id }"'],
+  ];
+  for (const [tool, cmd] of denied) {
+    it(`denies ${tool}: ${cmd}`, () => {
+      const r = bash(cmd, tool);
+      assert.equal(decisionOf(r), 'deny');
+      assert.match(reasonOf(r), /stop the specific PID/i);
+    });
+  }
+  const allowed = [
+    ['PowerShell', 'Get-Process node'],
+    ['PowerShell', 'Get-Process node | Select-Object Id, StartTime, Path'],
+    ['PowerShell', 'Get-Process node; Stop-Process -Id 1234'],
+    ['PowerShell', 'Get-Process -Id 1234 | Stop-Process'],
+    ['PowerShell', '(Get-Process -Id 1234).Kill()'],
+    ['PowerShell', '$p = Start-Process node -ArgumentList server.js -PassThru; Stop-Process -Id $p.Id'],
+    ['PowerShell', '$p = Start-Process node -PassThru; $p.Kill()'],
+    ['Bash', "wmic process where processid=1234 delete"],
+    ['Bash', "wmic process where name='node.exe' get processid,commandline"],
+    ['PowerShell', "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Select-Object ProcessId, CommandLine"],
+    ['Bash', 'pgrep -fl vite'],
+    ['Bash', 'tasklist | findstr node'],
+    ['Bash', 'npm run dev & sleep 5; kill $!'],
+    ['Bash', 'git commit -m "(Get-Process node).Kill() is refused now"'],
+  ];
+  for (const [tool, cmd] of allowed) {
+    it(`allows ${tool}: ${cmd}`, () => {
+      assert.equal(decisionOf(bash(cmd, tool)), null);
+    });
+  }
+});
+
 describe('guard-bash: .env reads', () => {
   for (const cmd of [
     'cat .env',
