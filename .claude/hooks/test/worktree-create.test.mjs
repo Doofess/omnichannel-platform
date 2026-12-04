@@ -9,6 +9,9 @@ after(cleanup);
 
 const SCRIPT = hook('worktree-create.mjs');
 
+// The hook prints git's long path; a caller may hold the 8.3 short one (#288), so both are compared as the OS resolves them.
+const real = (p) => fs.realpathSync.native(p);
+
 // A project with no dependencies: pnpm installs it in a few seconds, so the tests run the real install.
 const PACKAGE_JSON = '{"name":"t","private":true,"packageManager":"pnpm@12.4.1"}\n';
 const GITIGNORE = 'node_modules/\n.claude/worktrees/\n.claude/settings.local.json\n';
@@ -58,7 +61,7 @@ describe('worktree-create', () => {
     const repo = leadRepo();
     const r = create(repo, 'agent-a1');
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.path, path.join(repo, '.claude', 'worktrees', 'agent-a1'));
+    assert.equal(real(r.path), real(path.join(repo, '.claude', 'worktrees', 'agent-a1')));
     assert.equal(git(r.path, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'HEAD'));
     assert.equal(git(r.path, 'branch', '--show-current').trim(), 'worktree-agent-a1');
   });
@@ -109,7 +112,7 @@ describe('worktree-create', () => {
     git(lead, 'commit', '-q', '-m', 'rollout');
     const r = create(lead, 'agent-a5');
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.path, path.join(main, '.claude', 'worktrees', 'agent-a5'));
+    assert.equal(real(r.path), real(path.join(main, '.claude', 'worktrees', 'agent-a5')));
     assert.equal(git(r.path, 'rev-parse', 'HEAD'), git(lead, 'rev-parse', 'HEAD'));
     assert.equal(fs.readFileSync(path.join(r.path, '.claude', 'settings.local.json'), 'utf8'), '{"main":true}\n');
   });
