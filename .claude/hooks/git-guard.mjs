@@ -194,11 +194,15 @@ function discards(call) {
     case 'read-tree':
       // Also: -u --reset overwrites the work tree, where --reset alone only rewrites the index and -m -u stops on changes.
       return args.includes('--reset') && hasFlag(args, 'u') ? 'git read-tree -u --reset (`git read-tree --reset` without -u touches only the index)' : null;
-    case 'merge':
     case 'rebase':
     case 'cherry-pick':
     case 'revert':
     case 'am':
+      // Guard reason (PR #290 review round 2, item 1): --skip drops the stopped step's conflict resolutions as --abort
+      // does (a hard reset for rebase and am, a reset --merge for a pick or revert); merge has no --skip.
+      if (args.includes('--skip')) return `git ${sub} --skip, which resets the work tree and drops the stopped step's conflict resolutions (\`--continue\` passes)`;
+    // falls through
+    case 'merge':
       // Also (#274): git runs each --abort as a reset --merge, which drops the conflict resolutions made since it began.
       return args.includes('--abort') ? `git ${sub} --abort, which resets the work tree like \`git reset --merge\` (\`--continue\` passes)` : null;
     default:
