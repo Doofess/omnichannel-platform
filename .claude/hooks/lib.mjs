@@ -66,7 +66,7 @@ export function runPre(fn, { failClosed = false } = {}) {
     const error = err && err.message ? err.message : err;
     const hook = path.basename(process.argv[1] ?? 'this hook');
     // Guard reason (owner, 2026-12-04): a guard that crashes has judged nothing, so a fail-closed one refuses the call.
-    if (failClosed) reason = `${hook} crashed (${error}), so it cannot judge this call and refuses it. Fix .claude/hooks/${hook} or report it.`;
+    if (failClosed) reason = `${hook} crashed (${error}), so it cannot judge this call and refuses it. Fix it in .claude/hooks (the throw may come from a module it imports) or report it.`;
     else warn(`${hook} crashed: ${error}`);
   }
   if (reason) printDeny(reason);
