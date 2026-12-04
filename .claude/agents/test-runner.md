@@ -13,7 +13,7 @@ hooks:
       hooks:
         - type: command
           command: node
-          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "test-runner"]
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs", "git-guard", "test-runner"]
           timeout: 10
           onFailure: block
 ---

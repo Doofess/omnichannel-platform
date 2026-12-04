@@ -8,7 +8,7 @@ import { cleanup, decisionOf, hook, makeRepo, reasonOf, run } from './_helpers.m
 
 after(cleanup);
 
-const HOOKS = [
+const DIRECT = [
   ['git-guard.mjs (every session)', 'git-guard.mjs', []],
   ['git-guard.mjs (a writer)', 'git-guard.mjs', ['setup-writer']],
   ['agent-scope.mjs', 'agent-scope.mjs', ['setup-writer']],
@@ -17,6 +17,12 @@ const HOOKS = [
   ['guard-bash.mjs', 'guard-bash.mjs', []],
   ['guard-files.mjs', 'guard-files.mjs', []],
 ];
+// [label, script run, its args, the guard's file]: each guard run directly and as its registrations run it, through
+// load-guard.mjs (#300).
+const HOOKS = DIRECT.flatMap(([label, script, args]) => [
+  [label, script, args, script],
+  [`${label} through load-guard.mjs`, 'load-guard.mjs', [script.replace(/\.mjs$/, ''), ...args], script],
+]);
 
 const BAD = [
   ['an empty payload', ''],
@@ -45,14 +51,14 @@ describe('fail-closed hooks refuse a payload they cannot read', () => {
 describe('fail-closed hooks refuse a readable payload whose judging crashes', () => {
   const repo = makeRepo({ '.claude/x.md': 'x\n' });
   const probe = pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '_crash-probe.mjs')).href;
-  for (const [label, script, args] of HOOKS) {
+  for (const [label, script, args, guard] of HOOKS) {
     for (const tool_name of ['Bash', 'Edit']) {
       it(`${label} refuses a ${tool_name} call it crashes on, naming the crash`, () => {
         const input = { tool_name, tool_input: { command: 'git status', file_path: path.join(repo, '.claude/x.md') }, cwd: repo };
         const r = run(hook(script), input, { args, cwd: repo, env: { NODE_OPTIONS: `--import=${probe}` } });
         assert.equal(decisionOf(r), 'deny', r.stderr);
         assert.match(reasonOf(r), /crash/i);
-        assert.ok(reasonOf(r).includes(script), reasonOf(r));
+        assert.ok(reasonOf(r).includes(guard), reasonOf(r));
       });
     }
   }
@@ -71,6 +77,10 @@ describe('fail-closed hooks still pass a well-formed payload', () => {
   for (const [label, script, args, input] of allowed) {
     it(`${label} passes an ordinary call`, () => {
       const r = run(hook(script), input, { args, cwd: repo });
+      assert.equal(decisionOf(r), null, reasonOf(r));
+    });
+    it(`${label} through load-guard.mjs passes an ordinary call`, () => {
+      const r = run(hook('load-guard.mjs'), input, { args: [script.replace(/\.mjs$/, ''), ...args], cwd: repo });
       assert.equal(decisionOf(r), null, reasonOf(r));
     });
   }

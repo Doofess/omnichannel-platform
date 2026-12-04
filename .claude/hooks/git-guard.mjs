@@ -13,6 +13,7 @@
 // are not read for git calls.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { inArea, ownerOf } from './agent-areas.mjs';
 import { ghWrite } from './gh-reads.mjs';
 import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, analyze, commandName, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
@@ -964,8 +965,9 @@ function roleProblem(role, call, ctx) {
 }
 
 // Guard reason (#279): the hook runs whenever this file is the process's entry, and on a Node without import.meta.main
-// (undefined there); only an import, the tests' direct calls of the exported rules, skips it.
-if (import.meta.main !== false) runPre(
+// (undefined there); only an import, the tests' direct calls of the exported rules, skips it. load-guard.mjs imports it
+// with process.argv[1] set to this file, which makes it the entry too (#300).
+if (import.meta.main !== false || process.argv[1] === fileURLToPath(import.meta.url)) runPre(
   (input) => {
     const command = input.tool_input?.command;
     if (typeof command !== 'string') return undefined;

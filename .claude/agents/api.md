@@ -20,7 +20,7 @@ hooks:
       hooks:
         - type: command
           command: node
-          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-scope.mjs", "api"]
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs", "agent-scope", "api"]
           timeout: 10
           onFailure: block
     # Why: a writer commits only on its ticket branch in its own worktree and never pushes; other git verbs are refused, failing closed (git-guard.mjs).
@@ -28,7 +28,7 @@ hooks:
       hooks:
         - type: command
           command: node
-          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git-guard.mjs", "api"]
+          args: ["${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs", "git-guard", "api"]
           timeout: 10
           onFailure: block
 ---
