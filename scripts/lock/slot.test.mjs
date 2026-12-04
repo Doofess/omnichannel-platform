@@ -99,22 +99,69 @@ test('a second caller waits, says what it waits for, and runs after the first re
   assert.ok(Number(fs.readFileSync(b + '.start', 'utf8')) >= Number(fs.readFileSync(a + '.end', 'utf8')));
 });
 
-test("a dead holder's lock is recovered", async () => {
+// #272, finding 2: the helper alone is stopped by pid (SIGKILL on POSIX, TerminateProcess on Windows), so it cannot
+// release, and its command runs on orphaned. The slot stays held while that command runs, then is recovered. The stop
+// comes as soon as the command starts, and again later, once the helper has had time to look up its start times.
+for (const [when, delay] of [['as its command starts', 0], ['later in its run', 2500]]) test(`a helper stopped by pid ${when} keeps the slot held until its orphaned command ends`, async () => {
   const dir = tmp();
   const locks = path.join(dir, 'locks');
   const work = fixture(dir);
   const a = path.join(dir, 'a');
-  // The holder is killed outright, so it cannot release; its command keeps running orphaned and ends on its own.
-  const holder = start(locks, 'android', cmd(work, a, 6000));
+  const b = path.join(dir, 'b');
+  const holder = start(locks, 'android', cmd(work, a, 7000));
+  await waitFor(() => fs.existsSync(a + '.start'));
+  await new Promise((r) => setTimeout(r, delay));
+  holder.kill('SIGKILL');
+  await holder.done;
+  const next = start(locks, 'android', cmd(work, b));
+  await waitFor(() => /waiting/i.test(next.out) || next.exitCode !== null);
+  assert.match(next.out, new RegExp(`waiting for slot 'android'.*pid ${holder.pid}`), next.out);
+  assert.equal(await next.done, 0, next.out);
+  assert.match(next.out, /recover/i);
+  assert.ok(fs.existsSync(a + '.end'), 'ran beside the orphaned command');
+  assert.ok(Number(fs.readFileSync(b + '.start', 'utf8')) >= Number(fs.readFileSync(a + '.end', 'utf8')));
+});
+
+// The same stop, with a waiter already waiting before it: the command's second step starts after the waiter's first
+// look at the holder, so the waiter must look again once the helper is gone, or it misses the step still running.
+test('a waiter already waiting still sees a later step of an orphaned command', async () => {
+  const dir = tmp();
+  const locks = path.join(dir, 'locks');
+  const work = fixture(dir);
+  const [x, a, b] = ['x', 'a', 'b'].map((n) => path.join(dir, n));
+  const holder = start(locks, 'android', `${cmd(work, x, 3000)} && ${cmd(work, a, 5000)}`);
+  await waitFor(() => fs.existsSync(x + '.start'));
+  const next = start(locks, 'android', cmd(work, b));
   await waitFor(() => fs.existsSync(a + '.start'));
   holder.kill('SIGKILL');
   await holder.done;
-  const next = run(locks, 'android', cmd(work, path.join(dir, 'b')));
-  assert.equal(next.status, 0, next.stderr);
-  assert.match(next.stderr, /recover/i);
-  assert.ok(!fs.existsSync(a + '.end'), 'waited for the orphaned command instead of recovering');
-  await waitFor(() => fs.existsSync(a + '.end'), 15000);
+  assert.equal(await next.done, 0, next.out);
+  assert.ok(fs.existsSync(a + '.end'), `ran beside the orphaned second step: ${next.out}`);
+  assert.ok(Number(fs.readFileSync(b + '.start', 'utf8')) >= Number(fs.readFileSync(a + '.end', 'utf8')));
 });
+
+// #272, finding 3: a lock naming a pid that now belongs to another process (a reused pid), or written in an earlier
+// boot, is dead even though something runs under that pid. The stand-in is a process this test starts and stops.
+for (const [what, stale] of [
+  ['its pid now belongs to a process with another start time', () => ({ start: 'started-at-another-time', boot: bootTime() })],
+  ['it was written in an earlier boot', () => ({ boot: bootTime() - 86_400_000 })],
+]) {
+  test(`a lock is recovered when ${what}`, async () => {
+    const dir = tmp();
+    const locks = path.join(dir, 'locks');
+    fs.mkdirSync(locks);
+    const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e5)'], { stdio: 'ignore' });
+    try {
+      fs.writeFileSync(path.join(locks, 'supabase.lock'), JSON.stringify({ ...holder(other.pid), ...stale() }));
+      const r = run(locks, 'supabase', cmd(fixture(dir), path.join(dir, 'a')), {}, { timeout: 15000 });
+      assert.equal(r.status, 0, `${r.error?.code ?? ''} ${r.stderr}`);
+      assert.match(r.stderr, new RegExp(`pid ${other.pid}.*recovered`));
+      assert.ok(fs.existsSync(path.join(dir, 'a.end')));
+    } finally {
+      other.kill();
+    }
+  });
+}
 
 // A lock file that can't be read as a holder (NULs from a crash mid-write, or valid JSON that names no pid).
 for (const [what, bytes] of [
@@ -150,7 +197,11 @@ test('a fresh unreadable lock file is waited on for its grace, then recovered', 
 
 // A pid that no longer runs: a process that has already exited.
 const deadPid = () => spawnSync(process.execPath, ['-e', '']).pid;
-const holder = (pid) => ({ pid, token: randomUUID(), command: 'test', cwd: '.', since: new Date().toISOString() });
+function holder(pid) {
+  return { pid, token: randomUUID(), command: 'test', cwd: '.', since: new Date().toISOString() };
+}
+// When this machine booted, by the clock the helper reads it with.
+const bootTime = () => Date.now() - os.uptime() * 1000;
 
 // Review of #240, finding 3: waiters A and B both judge a dead holder gone; B recovers it and takes the slot, then A's
 // recovery runs. A third waiter C polls at A's every step (the seam), and must never get the slot while B holds it.
