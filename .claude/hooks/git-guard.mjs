@@ -698,6 +698,9 @@ function scriptOf(seg, pipedIn) {
     if (args.some((a) => a === '--run' || a.startsWith('--run='))) return null;
     // Guard reason: a test file node runs directly is the same test as under --test (`--test x.mjs` already passes).
     if (TEST_FILE.test(firstOperand(args, NODE_VALUED) ?? '')) return null;
+    // Known limit (PR #290 review round 2, item 4; #289): neither exemption reads the test, so one that runs a real
+    // `git commit` in the writer's own worktree, not a temp repo, commits without the area check. Kept: reading the
+    // suite would refuse every hook test, which commits in temp repos of its own.
     const k = args.findIndex((a) => /^(?:-[ep]{1,2}|--eval|--print)(?:=|$)/.test(a)); // `-pe` is -p with -e's code
     if (k >= 0) return { code: args[k].includes('=') ? args[k].slice(args[k].indexOf('=') + 1) : (args[k + 1] ?? ''), lang: 'js' };
     let f = firstOperand(args, NODE_VALUED);
