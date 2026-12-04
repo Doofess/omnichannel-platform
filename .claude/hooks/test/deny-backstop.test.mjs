@@ -9,7 +9,10 @@
 // guards' promise, and the hooks stay the first line. A scratch probe on 2.1.337 (2026-12-04, bypassPermissions, these
 // rules, gh stubbed) saw the engine refuse ten forms (a force, delete, `HEAD:main` and `:main` push to main, a ruleset
 // GraphQL mutation, a default_branch write, a release delete-asset; alone and chained) and run the four PowerShell chains
-// in NEEDED that the first rules refused, and a default_branch read.
+// in NEEDED that the first rules refused, and a default_branch read. A second probe (t291-fixA, same set-up) saw it refuse
+// eight of the round-2 forms (a quoted field, an archive, a rename beside PATCH, a multi-ref delete push in Bash, a mirror
+// push, a PATCH and a deleteRef of main) and run four reads and near misses (a jq `==` read, a chained `gh ruleset` read,
+// a label's name, a `main-screen` ref).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,7 +22,9 @@ import { HOOKS } from './_helpers.mjs';
 const ROOT = path.resolve(HOOKS, '..', '..');
 const TOOLS = ['Bash', 'PowerShell'];
 
-/** A push flag's rules before and after `origin main`; the `*` after the flag takes its longer spellings and values. */
+/** Bash's rules for a push flag before and after the word `main`; the `*` after the flag takes its longer spellings and values. */
+const bashPushForms = (flag) => [`git push* ${flag}* main`, `git push* ${flag}* main *`, `git push* main ${flag}*`, `git push* main * ${flag}*`];
+/** PowerShell's rules for a push flag before and after `origin main`. */
 const pushForms = (flag) => [
   `git push* ${flag}* origin main`,
   `git push* ${flag}* origin main *`,
@@ -28,9 +33,17 @@ const pushForms = (flag) => [
 ];
 /** A push flag's rules between `origin` and `main`, as the exact word. */
 const between = (flag) => [`git push* origin ${flag} main`, `git push* origin ${flag} main *`];
+/**
+ * The spellings that set a gh api field, each with what comes right before the key: a space (`-f k=`, `-F k=`,
+ * `--field k=`, `--raw-field k=`), a quote (`-f 'k='`), `=` (`--field=k=`) or the flag itself (`-fk=`, `-Fk=`). A jq read
+ * (`--jq '.k=="x"'`) puts a `.` there, so it runs.
+ */
+const fieldForms = (key) => [' ', "'", '"', '=', '-f', '-F'].map((before) => `${before}${key}=`);
+/** The gh api rules that refuse setting a field, in any of its spellings. */
+const fieldRules = (key) => fieldForms(key).map((form) => `gh api*${form}*`);
 
-// The agreed entries (#301), each with its reason, the rule patterns written once for both tools, and commands the
-// patterns must refuse. Probe strings live here, in a file, never on a shell line (hooks/test/README.md).
+// The agreed entries (#301), each with its reason, its rule patterns, the commands they must refuse, and the tools it holds
+// for (both unless `tools` names one). Probe strings live here, in a file, never on a shell line (hooks/test/README.md).
 const AGREED = [
   {
     action: 'gh repo delete',
@@ -65,10 +78,11 @@ const AGREED = [
   {
     action: 'gh api on rulesets',
     // gh's `ruleset` command only reads (list, view, check), so a ruleset write goes through gh api, by any method flag, an
-    // implied POST from -f/-F, or a GraphQL mutation (`updateRepositoryRuleset`, singular); the rule takes every gh api
-    // call naming a ruleset, and reads keep `gh ruleset list|view`.
+    // implied POST from -f/-F, or a GraphQL mutation (`updateRepositoryRuleset`, singular); the rules take every gh api
+    // call naming the REST path or a mutation, and reads keep `gh ruleset list|view`. Not `*uleset*`: PowerShell's
+    // whole-line match let it reach a later statement's `gh ruleset` read (r301b).
     reason: 'the rulesets are what keep main protected; only the owner changes them',
-    rules: ['gh api*uleset*'],
+    rules: ['gh api*rulesets*', 'gh api*RepositoryRuleset*'],
     refuses: [
       'gh api -X PUT repos/Doofess/omnichannel-platform/rulesets/1 --input r.json',
       'gh api repos/{owner}/{repo}/rulesets -f name=x',
@@ -79,12 +93,56 @@ const AGREED = [
   },
   {
     action: 'gh api setting default_branch',
-    // A write sets the field (`-f default_branch=t1`); a read names it without `=` (`--jq .default_branch`), so reads pass.
+    // A write sets the field (`-f default_branch=t1`); a read names it after a `.` (`--jq '.default_branch=="main"'`), so
+    // reads pass. Not `*default_branch=*`, which refused that read (r301b).
     reason: 'moving the default branch moves the ruleset that targets it off main',
-    rules: ['gh api*default_branch=*'],
+    rules: fieldRules('default_branch'),
     refuses: [
       'gh api -X PATCH repos/{owner}/{repo} -f default_branch=t1',
       'gh api --method PATCH repos/o/r --raw-field default_branch=s291-context',
+      "gh api -X PATCH repos/o/r -f 'default_branch=t1'",
+      'gh api -X PATCH repos/o/r -F "default_branch=t1"',
+      'gh api -X PATCH repos/o/r --field=default_branch=t1',
+      'gh api -X PATCH repos/o/r -fdefault_branch=t1',
+      'gh api -X PATCH repos/o/r -Fdefault_branch=t1',
+    ],
+  },
+  {
+    action: 'gh api archiving the repository',
+    // The API form of `gh repo archive` (owner, 2026-12-04): a PATCH of the repository setting `archived`.
+    reason: 'makes the repository read-only for every session and for CI',
+    rules: fieldRules('archived'),
+    refuses: [
+      'gh api -X PATCH repos/{owner}/{repo} -F archived=true',
+      'gh api --method PATCH repos/Doofess/omnichannel-platform -f archived=true',
+      'gh api repos/{owner}/{repo} -X PATCH --field=archived=true',
+    ],
+  },
+  {
+    action: 'gh api changing the visibility',
+    // The API form of `gh repo edit --visibility` (owner, 2026-12-04). The REST API takes `private` as well as
+    // `visibility`. A read filtering by visibility (`gh api user/repos -X GET -f visibility=all`) is refused too:
+    // `gh repo list --visibility` reads that.
+    reason: 'a public repository shows the code, issues and history to anyone',
+    rules: [...fieldRules('visibility'), ...fieldRules('private')],
+    refuses: [
+      'gh api -X PATCH repos/{owner}/{repo} -f visibility=public',
+      "gh api -X PATCH repos/{owner}/{repo} -f 'visibility=public'",
+      'gh api -X PATCH repos/{owner}/{repo} -F private=false',
+    ],
+  },
+  {
+    action: 'gh api renaming the repository',
+    // The API form of `gh repo rename` (owner, 2026-12-04): a PATCH of the repository setting `name`. `-f name=` is common
+    // in other calls (a label, a GraphQL variable), so the rules take it only beside PATCH. A rule can't see where the
+    // path ends, so every PATCH setting a name is refused, a release's too: `gh release edit` renames a release.
+    reason: "breaks every clone's remote and the links in issues, the wiki and the docs",
+    rules: fieldForms('name').flatMap((form) => [`gh api*PATCH*${form}*`, `gh api*${form}*PATCH*`]),
+    refuses: [
+      'gh api -X PATCH repos/{owner}/{repo} -f name=gymbro',
+      'gh api repos/Doofess/omnichannel-platform -f name=gymbro -X PATCH',
+      'gh api --method=PATCH /repos/{owner}/{repo} -F "name=gymbro"',
+      'gh api -XPATCH repos/{owner}/{repo} -fname=gymbro',
     ],
   },
   {
@@ -96,6 +154,47 @@ const AGREED = [
       'gh api -XDELETE repos/o/r/issues/comments/1',
       'gh api --method DELETE repos/o/r/releases/1',
       'gh api repos/o/r/git/refs/heads/t1 --method=DELETE',
+    ],
+  },
+  // main's rename and ref writes through the API (owner, 2026-12-04). What GitHub's ruleset "Protect main" (25596203,
+  // read with `gh ruleset view` 2026-12-04) already refuses: it targets the default branch, cannot be bypassed, and holds
+  // `deletion` (a DELETE of main's ref, `deleteRef` on it), `non_fast_forward` (a forced PATCH or `updateRef`),
+  // `pull_request` and the required checks. It names nothing for a rename, so these rules are main's only refusal of one
+  // in a session; the others back the ruleset up, as the push rules do.
+  {
+    action: "gh api renaming main",
+    reason: 'a renamed main leaves every worktree, the docs and the CI triggers pointing at a branch that is gone',
+    rules: ['gh api*branches/main/rename*'],
+    refuses: [
+      'gh api -X POST repos/{owner}/{repo}/branches/main/rename -f new_name=old',
+      'gh api repos/Doofess/omnichannel-platform/branches/main/rename -f new_name=trunk',
+    ],
+  },
+  {
+    action: "gh api writing main's ref (PATCH)",
+    // The ref is bounded by a space, a quote or the end, so a branch whose name starts with main (`main-screen`) runs. A
+    // DELETE of main's ref is held by the DELETE entry below.
+    reason: 'moves or rewrites main outside a merged pull request',
+    rules: [
+      ...['', ' *', "'*", '"*'].map((after) => `gh api*PATCH*refs/heads/main${after}`),
+      ...[' ', "'", '"'].map((after) => `gh api*refs/heads/main${after}*PATCH*`),
+    ],
+    refuses: [
+      'gh api -X PATCH repos/{owner}/{repo}/git/refs/heads/main -f sha=abc123 -F force=true',
+      'gh api repos/{owner}/{repo}/git/refs/heads/main -X PATCH -f sha=abc123',
+      "gh api --method=PATCH 'repos/{owner}/{repo}/git/refs/heads/main' -f sha=abc123",
+      'gh api -X DELETE repos/{owner}/{repo}/git/refs/heads/main',
+    ],
+  },
+  {
+    action: 'GraphQL updateRef, updateRefs and deleteRef',
+    // A GraphQL ref is named by an opaque ID, so a rule can't tell main's: these refuse the mutations on every ref.
+    reason: 'moves, rewrites or deletes a branch (main among them) outside a merged pull request',
+    rules: ['gh api*updateRef*', 'gh api*deleteRef*'],
+    refuses: [
+      "gh api graphql -f query='mutation { updateRef(input: {refId: \"x\", oid: \"y\", force: true}) { clientMutationId } }'",
+      "gh api graphql -f query='mutation { updateRefs(input: {repositoryId: \"x\", refUpdates: []}) { clientMutationId } }'",
+      "gh api graphql -f query='mutation { deleteRef(input: {refId: \"x\"}) { clientMutationId } }'",
     ],
   },
   {
@@ -114,12 +213,87 @@ const AGREED = [
     rules: ['gh issue delete *'],
     refuses: ['gh issue delete 301 --yes'],
   },
-  // Pushes to main. Each rule names the remote and the branch together, `origin main`, because PowerShell matches the whole
-  // line as well as each statement: a bare ` main` let a later statement (`; git switch main`) complete a rule (r301).
-  // `*` sits right after `git push`, with no space, so a flag straight after `push` still meets its own leading space.
-  // Each flag gets six forms: before `origin main` and after it, with main last or followed by more, and between the two
-  // as an exact word, since a `*` there could reach a later statement's `main`.
+  // Pushes to main. `*` sits right after `git push`, with no space, so a flag straight after `push` still meets its own
+  // leading space. Bash matches each part of a chain on its own, so its rules take the word `main` anywhere after the flag,
+  // which also holds a push of several refs (`git push origin --delete t301 main`) (r301b).
   {
+    tools: ['Bash'],
+    action: 'a force push to main (--force, --force-with-lease, --force-if-includes; Bash)',
+    reason: 'rewrites the protected history every branch starts from; main changes only by a merged pull request',
+    rules: bashPushForms('--force'),
+    refuses: [
+      'git status; git push --force origin main',
+      'git push --force-with-lease=main:abc123 origin main',
+      'git push origin main -u --force-with-lease',
+      'git push --force origin t301 main',
+      'git push origin -u --force main',
+      'git push origin --force-with-lease=main:abc123 main',
+      'git push --force upstream main',
+    ],
+  },
+  {
+    tools: ['Bash'],
+    action: 'a force push to main (-f; Bash)',
+    reason: 'the short spelling of the same force push',
+    rules: bashPushForms('-f'),
+    refuses: ['git push -f origin main', 'git push origin main -f', 'git push -fu origin main', 'git push -f origin t301 main'],
+  },
+  {
+    tools: ['Bash'],
+    action: 'a delete push of main (--delete; Bash)',
+    reason: 'deletes main on GitHub',
+    rules: bashPushForms('--delete'),
+    refuses: ['git push origin --delete main', 'git push origin --delete t301 main', 'git push origin main --delete'],
+  },
+  {
+    tools: ['Bash'],
+    action: 'a delete push of main (-d; Bash)',
+    reason: 'the short spelling of the same delete',
+    rules: bashPushForms('-d'),
+    refuses: ['git push -d origin main', 'git push origin -d t301 main'],
+  },
+  {
+    tools: ['Bash'],
+    action: 'a :main refspec (Bash)',
+    // `:main` alone deletes main; `<src>:main` overwrites it from another ref, which no session here does.
+    reason: 'deletes main, or writes it from another ref, outside a merged pull request',
+    rules: ['git push*:main', 'git push*:main *'],
+    refuses: ['git push origin :main', 'git push origin HEAD:main', 'git push origin t301 +HEAD:main', 'git push origin t1:main --force'],
+  },
+  {
+    tools: ['Bash'],
+    action: 'a +main refspec (Bash)',
+    reason: 'a leading + forces that one ref, the same as --force',
+    rules: ['git push* +main', 'git push* +main *'],
+    refuses: ['git push origin +main', 'git push origin t301 +main -u'],
+  },
+  {
+    action: 'a mirror push',
+    reason: 'force-writes every ref on GitHub to match this clone and deletes the ones it lacks, main among them',
+    rules: ['git push* --mirror*'],
+    refuses: ['git push --mirror origin', 'git push origin --mirror'],
+  },
+  {
+    action: 'a forced push of every branch (--all or --branches, its newer name, with --force, -f or --force-with-lease)',
+    reason: "rewrites main and every other session's branch on GitHub to this clone's",
+    rules: ['--all', '--branches'].flatMap((all) =>
+      ['--force', '-f'].flatMap((force) => [`git push* ${all}* ${force}*`, `git push* ${force}* ${all}*`]),
+    ),
+    refuses: [
+      'git push --all --force origin',
+      'git push --force-with-lease --all origin',
+      'git push -f --all origin',
+      'git push origin --all -fu',
+      'git push --branches --force origin',
+      'git push -f origin --branches',
+    ],
+  },
+  // PowerShell matches the whole line as well as each statement, so a bare ` main` let a later statement (`; git switch
+  // main`) complete a rule (r301): each rule names the remote and the branch together, `origin main`. Each flag gets six
+  // forms: before `origin main` and after it, with main last or followed by more, and between the two as an exact word,
+  // since a `*` there could reach a later statement's `main`.
+  {
+    tools: ['PowerShell'],
     action: 'a force push to main (--force, --force-with-lease, --force-if-includes)',
     reason: 'rewrites the protected history every branch starts from; main changes only by a merged pull request',
     rules: [
@@ -139,6 +313,7 @@ const AGREED = [
     ],
   },
   {
+    tools: ['PowerShell'],
     action: 'a force push to main (-f)',
     reason: 'the short spelling of the same force push',
     rules: [...pushForms('-f'), ...between('-f')],
@@ -151,18 +326,21 @@ const AGREED = [
     ],
   },
   {
+    tools: ['PowerShell'],
     action: 'a delete push of main (--delete)',
     reason: 'deletes main on GitHub',
     rules: [...pushForms('--delete'), ...between('--delete')],
     refuses: ['git push --delete origin main', 'git push origin --delete main', 'git push origin main --delete'],
   },
   {
+    tools: ['PowerShell'],
     action: 'a delete push of main (-d)',
     reason: 'the short spelling of the same delete',
     rules: [...pushForms('-d'), ...between('-d')],
     refuses: ['git push -d origin main', 'git push origin -d main'],
   },
   {
+    tools: ['PowerShell'],
     action: 'a :main refspec',
     // `:main` alone deletes main; `<src>:main` overwrites it from another ref, which no session here does.
     reason: 'deletes main, or writes it from another ref, outside a merged pull request',
@@ -170,6 +348,7 @@ const AGREED = [
     refuses: ['git push origin :main', 'git push origin HEAD:main', 'git push origin +HEAD:main', 'git push origin t1:main --force'],
   },
   {
+    tools: ['PowerShell'],
     action: 'a +main refspec',
     reason: 'a leading + forces that one ref, the same as --force',
     rules: ['git push* origin +main', 'git push* origin +main *'],
@@ -189,11 +368,25 @@ const NEEDED = [
   'gh api --method GET repos/{owner}/{repo}/issues -F per_page=100',
   'gh ruleset list',
   'gh ruleset view 1',
+  'gh api repos/{owner}/{repo} --jq .default_branch; gh ruleset list',
+  'gh api repos/{owner}/{repo}/pulls/290 --jq .head.sha; gh ruleset view 25596203',
+  'gh api repos/{owner}/{repo}/rules/branches/main',
+  'gh api repos/{owner}/{repo}/git/refs/heads/main --jq .object.sha',
+  'gh api repos/{owner}/{repo}/git/ref/heads/main',
+  'gh api repos/{owner}/{repo}/branches/main --jq .protected',
+  // A ref write to a branch whose name starts with main: the main ref rules end at the name.
+  'gh api -X PATCH repos/{owner}/{repo}/git/refs/heads/main-screen -f sha=abc123',
   'gh secret list',
   'gh release view v1.0.0 --repo Doofess/gymbro-desktop-releases',
   'gh repo view --json name',
   'gh api repos/{owner}/{repo} --jq .default_branch',
   "gh api repos/{owner}/{repo} --jq '.default_branch == \"main\"'",
+  "gh api repos/{owner}/{repo} --jq '.default_branch==\"main\"'",
+  "gh api repos/{owner}/{repo} --jq '.archived, .visibility, .name'",
+  "gh api repos/{owner}/{repo} --jq '.archived==false and .visibility==\"private\" and .name==\"omnichannel-platform\"'",
+  'gh repo view --json name,visibility,isArchived',
+  "gh api graphql -F owner='{owner}' -F name='{repo}' -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { visibility isArchived } }'",
+  'gh api repos/{owner}/{repo}/labels -f name=needs-triage -f color=ededed',
   'gh release download v1.0.0 --repo Doofess/gymbro-desktop-releases --pattern latest.yml',
   'git push origin t301',
   'git push -u origin t301',
@@ -215,6 +408,35 @@ const NEEDED = [
   'git push --force origin t301; git log --oneline -3 origin/main',
   'git log -1 main; git push --force-with-lease origin t301',
   'git push origin t301; git fetch origin main',
+];
+
+// Known limits. A rule matches the text Claude writes, not what git or gh will do, so some spellings pass and some needed
+// lines are refused; git-guard.mjs stays the first line, and GitHub's ruleset refuses main's force and delete pushes.
+// - PowerShell: the flag that completes a push rule can come from any statement on the line (e.g. `git push -u origin
+//   t301; gh pr create --base main --fill -d; git fetch origin main` is refused).
+// - PowerShell: its push rules name `origin main` (above), so a push of several refs, another word between `origin` and
+//   `main`, or another remote passes them.
+// - A bare `git push --force` pushes the current branch, which a rule can't see: it stays git-guard's.
+// - A flag cluster with the f after its first letter (`-uf`), a full refspec (`HEAD:refs/heads/main`), a lowercase
+//   method in Bash (`-X patch`) and a field sent in an `--input` file pass.
+// The list below holds these to the engine's model, so this comment changes when a rule closes one.
+const KNOWN_LIMITS = [
+  { tool: 'PowerShell', refused: true, command: 'git push -u origin t301; gh pr create --base main --fill -d; git fetch origin main' },
+  { tool: 'Bash', refused: false, command: 'git push -u origin t301; gh pr create --base main --fill -d; git fetch origin main' },
+  { tool: 'PowerShell', refused: false, command: 'git push origin --delete t301 main' },
+  { tool: 'PowerShell', refused: false, command: 'git push --force origin t301 main' },
+  { tool: 'PowerShell', refused: false, command: 'git push origin -u --force main' },
+  { tool: 'PowerShell', refused: false, command: 'git push origin --force-with-lease=main:abc123 main' },
+  { tool: 'PowerShell', refused: false, command: 'git push origin t301 +main' },
+  { tool: 'PowerShell', refused: false, command: 'git push --force upstream main' },
+  ...TOOLS.flatMap((tool) => [
+    { tool, refused: false, command: 'git push --force' },
+    { tool, refused: false, command: 'git push -f' },
+    { tool, refused: false, command: 'git push -uf origin main' },
+    { tool, refused: false, command: 'git push --force origin HEAD:refs/heads/main' },
+    { tool, refused: false, command: 'gh api -X PATCH repos/{owner}/{repo} --input repo.json' },
+  ]),
+  { tool: 'Bash', refused: false, command: 'gh api -X patch repos/{owner}/{repo}/git/refs/heads/main -f sha=abc123' },
 ];
 
 const settings = () => JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8'));
@@ -279,7 +501,8 @@ describe('the rule matcher this test reads with', () => {
 
 describe('the session-wide deny list', () => {
   for (const tool of TOOLS) {
-    for (const entry of AGREED) {
+    const entries = AGREED.filter((e) => (e.tools ?? TOOLS).includes(tool));
+    for (const entry of entries) {
       it(`${tool}: holds ${entry.action} (${entry.reason})`, () => {
         const deny = denyRules();
         assert.deepEqual(entry.rules.map((p) => `${tool}(${p})`).filter((r) => !deny.includes(r)), [], 'agreed rules missing');
@@ -296,8 +519,16 @@ describe('the session-wide deny list', () => {
     });
 
     it(`${tool}: holds no shell rule outside the agreed entries, so each one keeps its reason here`, () => {
-      const agreed = new Set(AGREED.flatMap((e) => e.rules));
+      const agreed = new Set(entries.flatMap((e) => e.rules));
       assert.deepEqual(patternsOf(tool).filter((p) => !agreed.has(p)), []);
+    });
+
+    it(`${tool}: keeps the known limits the comment above the list names`, () => {
+      assert.deepEqual(
+        KNOWN_LIMITS.filter((k) => k.tool === tool && deniedBy(tool, k.command).length > 0 !== k.refused).map((k) => k.command),
+        [],
+        'known limits that changed: update the comment and the list',
+      );
     });
   }
 });
