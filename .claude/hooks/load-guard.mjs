@@ -9,7 +9,8 @@
 // shares), imported only once a guard failed; if that import fails too, only an exact match passes (EXACT, below).
 // What it promises to catch: CLAUDE.md (The guards' promise). Known limits:
 // - it catches only a guard that fails to load (a parse or import error, a throw while loading); a guard that loads
-//   and then misjudges or crashes is that guard's own (runPre fails closed);
+//   and then misjudges or crashes is that guard's own: the PreToolUse guards fail closed (runPre), while line-endings
+//   (PostToolUse) fails open, with a stderr warning and no block, when it crashes after loading;
 // - a guard that reads stdin and then fails to load leaves no payload to judge, so every call is refused, the way out
 //   included;
 // - after a tool (PostToolUse) nothing is left to refuse: the block only says the check did not run;

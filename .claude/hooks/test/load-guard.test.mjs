@@ -377,6 +377,29 @@ describe('the loader, when a PostToolUse guard fails to load', () => {
   });
 });
 
+// Every real payload names its event, PreToolUse ones included, so the shape must follow the event's value, not the
+// field's presence (#291 fix-pass review).
+describe('the loader, given a PreToolUse payload that names its event', () => {
+  const { repo, loader } = conflictedCheckout(['git-guard.mjs']);
+  const pre = (command) => ({ ...bash(command, repo), hook_event_name: 'PreToolUse' });
+
+  it('refuses a failed load with a PreToolUse deny, not a block', () => {
+    const r = run(loader, pre('git push'), { args: ['git-guard'], cwd: repo });
+    assert.equal(decisionOf(r), 'deny', r.stdout + r.stderr);
+    assert.equal(r.json?.decision, undefined);
+  });
+
+  it('refuses a registration that names no guard with a PreToolUse deny, not a block', () => {
+    const r = run(loader, pre('git status'), { args: ['git-guard.mjs'], cwd: repo });
+    assert.equal(decisionOf(r), 'deny', r.stdout + r.stderr);
+    assert.equal(r.json?.decision, undefined);
+  });
+
+  it('still passes the way out', () => {
+    assert.equal(run(loader, pre('git merge --abort'), { args: ['git-guard'], cwd: repo }).stdout, '');
+  });
+});
+
 describe('the loader, when its guard fails to load', () => {
   const { repo, loader } = conflictedCheckout(['git-guard.mjs'], { files: { 'other.mjs': 'export {};\n' } });
   const load = (input, args = ['git-guard']) => run(loader, input, { args, cwd: repo });

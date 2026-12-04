@@ -5,8 +5,8 @@
 // breaks this file, the loader falls back to an exact `git merge --abort` or `git status`.
 // What it promises to catch: CLAUDE.md (The guards' promise). Known limits:
 // - only a merge has its abort on the list: a rebase, cherry-pick, revert or stash pop that leaves a hook module in
-//   conflict gets the reads and `git checkout --ours` only, and a guard broken without a conflict (a bad edit, a
-//   missing module) gets the reads only;
+//   conflict gets the reads and `git checkout --ours`, and a guard broken without a conflict (a bad edit, a missing
+//   module) gets the reads; `git merge --abort` passes in either case too, in any state (a no-op with no merge);
 // - `git diff` and `git log` still run any program the repo's own config names (`diff.external`, a textconv driver).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
