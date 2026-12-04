@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Full local gate: typecheck, db, api, domain/packages, desktop, hooks (and Android with GATE_ANDROID=1). Run after `npx supabase db reset`.
+# Full local gate: typecheck, db, api, domain/packages, desktop, hooks (and Android with GATE_ANDROID=1). Run after
+# `npx supabase db reset`, or with GATE_RESET=1, which resets the stack inside the gate's own hold of the 'supabase' slot.
 # Full logs go to $GATE_LOG_DIR (default: a per-checkout folder under the temp dir); only failures and counts are printed.
 set -o pipefail
 cd "$(dirname "$0")/.." || exit 2
@@ -15,8 +16,13 @@ suite() {
   return $ok
 }
 
-# The part of the gate that uses the local stack: its keys, then the db and api suites.
+# The part of the gate that uses the local stack: with GATE_RESET=1 a reset, then its keys, then the db and api suites.
 stack_suites() {
+  # Guard reason: the reset sits in the same hold as the suites, so no other worktree's reset swaps in its migrations
+  # between them; a failed reset stops the suites, which would otherwise test whatever schema the stack holds.
+  if [ "${GATE_RESET:-0}" = "1" ]; then
+    if npx supabase db reset >"$L/gate-reset.log" 2>&1; then echo "db reset ok"; else echo "db reset FAILED"; tail -20 "$L/gate-reset.log"; return 1; fi
+  fi
   # The suites against the local Auth server (sign-in-real, auth-closed, desktop-auth) need the local stack's two keys,
   # which CI exports the same way (.github/workflows/ci.yml). Read here when unset and never printed; without them those
   # suites skip.
@@ -32,10 +38,11 @@ stack_suites() {
   return $ok
 }
 
-# The local stack is shared by every worktree on this PC (#251): its key read and the db and api suites run in one hold
-# of the machine-wide 'supabase' slot, so no other worktree resets or stops the stack between or during them. Only that
-# part holds it: typecheck, domain, desktop and hooks need no stack, and holding the slot for them would make another
-# worktree's db:* command wait minutes. Inside the slot already (migrations.md's reset-then-gate hold) it goes straight on.
+# The local stack is shared by every worktree on this PC (#251): its reset (GATE_RESET=1), key read and the db and api
+# suites run in one hold of the machine-wide 'supabase' slot, so no other worktree resets or stops the stack between or
+# during them. Only that part holds it: typecheck, domain, desktop and hooks need no stack, and holding the slot for them
+# would make another worktree's db:* command wait minutes. Inside the slot already (a caller that holds it, or the
+# helper's re-run below) it goes straight on.
 # This bash goes to the helper by its Windows path, since cmd.exe (the helper's shell there) could otherwise find WSL's bash.
 stack_in_slot() {
   case ",${OMNI_LOCK_HELD:-}," in
