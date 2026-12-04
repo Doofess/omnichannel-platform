@@ -527,7 +527,9 @@ export function migrationStatus(file) {
   const real = realPathOf(given);
   // Guard reason: a dangling link has no real path, so a write through it lands somewhere unknown; judge the given
   // path and fail closed (unresolved) rather than crash, because a crashing PreToolUse hook lets the call through.
-  const abs = real ?? given;
+  // Guard reason (#288): git names the repo by its long path, so a dangling link spelled short (C:/Users/HOMEOF~1/...)
+  // is placed by its own folder's real path; else it falls outside the repo and passes as no migration.
+  const abs = real ?? path.join(realPathOf(path.dirname(given)) ?? path.dirname(given), path.basename(given));
   const repo = topLevel(path.dirname(abs));
   if (!repo) return { isMigration: false, applied: false };
   const rel = toPosix(path.relative(repo, abs));
