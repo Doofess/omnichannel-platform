@@ -34,7 +34,7 @@ const writesFile = (seg) => seg.redirects.some((r) => r.op !== '<' && !/^(?:\d+|
  * `cd` runs before it in the command (or before the wrapper holding it), so the files and index it acts on may differ
  * from what the guard sees. `redirected`: its own redirect writes a file. `wrapped`: another shell or xargs runs it.
  */
-function gitCalls(command, cwd, depth = 0, preceded = false) {
+export function gitCalls(command, cwd, depth = 0, preceded = false) {
   const calls = [];
   let before = preceded;
   for (const seg of analyze(command, cwd)) {
@@ -75,7 +75,7 @@ const commandName = (w) => (w ?? '').replaceAll('\\', '/').split('/').pop().toLo
  * Whether a step of `command` can write a file while a commit in it runs: a background step (`&`), a pipe into
  * anything but a filter, a filter's own redirect, or a redirect on a subshell's `)`.
  */
-function concurrentWrite(command) {
+export function concurrentWrite(command) {
   const segs = parseCommand(command);
   return segs.some((s, i) => {
     if (!s.group && !s.words.length && writesFile(s)) return true;
@@ -516,7 +516,7 @@ const UNSHARED_SETTINGS = /^(?:GIT_INDEX_FILE|GIT_(?:ICASE|GLOB|NOGLOB|LITERAL)_
 
 // Guard reason (owner, 2026-12-04, #280): a writer's work reaches the integration branch only by commit, so a file
 // outside its area (agent-areas.mjs) that any tool wrote, a shell included, is refused here, where every route meets.
-function areaProblem(call, ctx) {
+export function areaProblem(call, ctx) {
   // Guard reason (#280): the guard reads the index before the command runs, so an add, a copy or a write earlier in the
   // same command would change what the commit records unseen.
   if (call.preceded) return `git ${call.sub} after another step in the same command; run it in a call of its own, after the add, so the files it records can be checked`;
@@ -733,7 +733,7 @@ function moduleFile(module, dir) {
 // Guard reason (owner, 2026-12-04): a commit inside a script file or inline code runs where the guard never sees it,
 // so a writer's command that hands one a commit, merge, cherry-pick, revert or rebase is refused; an unreadable
 // script is refused too, since what it runs can't be told.
-function scriptProblem(command, cwd) {
+export function scriptProblem(command, cwd) {
   for (const script of shellScripts(command, cwd)) {
     const segs = analyze(script.command, script.cwd);
     for (let i = 0; i < segs.length; i += 1) {
@@ -856,18 +856,19 @@ const SEQUENCER = new Set(['--continue', '--abort', '--quit', '--skip']);
 // The verbs a writer runs on its own ticket branch, in its own worktree.
 const WRITER_VERBS = new Set(['add', 'stage', 'commit', 'switch', 'checkout', 'branch', 'merge', 'restore', 'reset', 'rm', 'mv', 'cherry-pick', 'revert', 'rebase', 'apply', 'update-index']);
 
-function writerProblem(call, ctx) {
-  if (call.sub === 'push') return 'a push; commit on your ticket branch and report: the merger carries it';
+/**
+ * A writer's rules for a commit, merge, cherry-pick, revert or rebase that read only the call, not the repo: who runs
+ * it, the config it carries and its options. Null for any other verb, and when none applies.
+ */
+export function commitVerbProblem(call) {
+  if (!COMMITTING.has(call.sub)) return null;
   // Guard reason (owner, 2026-12-04): a commit run by another shell or xargs is judged from text the guard reads only
   // in part, so a writer commits, merges, picks, reverts and rebases as its own plain call.
-  if (call.wrapped && COMMITTING.has(call.sub)) return `git ${call.sub} run by another shell or xargs; ${PLAIN_CALL}`;
-  const swapped = COMMITTING.has(call.sub) ? configSwaps(call.settings) : [];
+  if (call.wrapped) return `git ${call.sub} run by another shell or xargs; ${PLAIN_CALL}`;
+  const swapped = configSwaps(call.settings);
   if (swapped.length) {
     return `git ${call.sub} with ${swapped.join(', ')}, which can run a program of your choosing or other git config while it commits, unseen by this guard; run it without them`;
   }
-  if (call.sub === 'fetch') return fetchProblem(call.args);
-  if (!WRITER_VERBS.has(call.sub)) return `git ${call.sub} is not on a writer's list`;
-  if (call.sub === 'branch' && writesBranch(call.args)) return 'git branch with a delete, move, copy, force or upstream flag (the lead removes branches)';
   // Guard reason (#280 review, finding 1): a strategy (-s ours, -X theirs) settles a merge by dropping one side's work,
   // and a clean merge makes its commit without a check; as for the merger, a conflict is settled by hand.
   if (call.sub === 'merge' && (hasFlag(call.args, 'X', '--strategy-option') || hasFlag(call.args, 's', '--strategy'))) {
@@ -889,6 +890,16 @@ function writerProblem(call, ctx) {
   // option off the verb's list may be one refused above, or one that commits or drops work unseen.
   const off = VERB_OPTIONS[call.sub] ? verbOptions(call.sub, call.args).off : [];
   if (off.length) return `git ${call.sub} with ${off.join(', ')}, off its list of options; spell a listed option out in full, or leave it off`;
+  return null;
+}
+
+function writerProblem(call, ctx) {
+  if (call.sub === 'push') return 'a push; commit on your ticket branch and report: the merger carries it';
+  const verbProblem = commitVerbProblem(call);
+  if (verbProblem) return verbProblem;
+  if (call.sub === 'fetch') return fetchProblem(call.args);
+  if (!WRITER_VERBS.has(call.sub)) return `git ${call.sub} is not on a writer's list`;
+  if (call.sub === 'branch' && writesBranch(call.args)) return 'git branch with a delete, move, copy, force or upstream flag (the lead removes branches)';
   const moves = call.sub === 'switch' || (call.sub === 'checkout' && !checkoutRestores(call.args, call.dir));
   const moveProblem = moves ? switchProblem(call, ctx) : null;
   if (moveProblem) return moveProblem;
@@ -901,7 +912,7 @@ function writerProblem(call, ctx) {
 
 // The writer verbs that commit the index: commit, and the --continue that ends a stopped merge, cherry-pick, revert or rebase.
 const CONTINUES = new Set(['merge', 'cherry-pick', 'revert', 'rebase']);
-const records = (call) => call.sub === 'commit' || (CONTINUES.has(call.sub) && call.args.includes('--continue'));
+export const records = (call) => call.sub === 'commit' || (CONTINUES.has(call.sub) && call.args.includes('--continue'));
 
 const PUSH_FLAGS = new Set(['-u', '--set-upstream', '-q', '--quiet', '-v', '--verbose', '--progress', '--no-progress']);
 // The verbs the merger runs on the integration branch.
@@ -940,7 +951,9 @@ function roleProblem(role, call, ctx) {
   return PROBLEM[role](call, ctx);
 }
 
-runPre(
+// Guard reason (#279): the hook runs whenever this file is the process's entry, and on a Node without import.meta.main
+// (undefined there); only an import, the tests' direct calls of the exported rules, skips it.
+if (import.meta.main !== false) runPre(
   (input) => {
     const command = input.tool_input?.command;
     if (typeof command !== 'string') return undefined;
