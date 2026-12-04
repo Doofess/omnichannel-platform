@@ -1,4 +1,6 @@
 // Shared helpers for the project's Claude Code hooks. Node built-ins only.
+// The command parsing below reads what the guards' promise covers, not every shell spelling (CLAUDE.md, The guards'
+// promise).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

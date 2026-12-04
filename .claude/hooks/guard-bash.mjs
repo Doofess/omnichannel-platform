@@ -1,5 +1,6 @@
 // PreToolUse (Bash|PowerShell|Monitor): block kills by process name, recursive deletes of dangerous targets
 // (recursive-delete.mjs), reads of secret .env files and shell edits of applied migrations.
+// What it promises to catch, and what it doesn't: CLAUDE.md (The guards' promise).
 import path from 'node:path';
 import { ENV_REASON, absPath, analyze, appliedMigrationReason, commandName, commandsIn, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, replaceHeredocs, runPre, shellScripts, warn } from './lib.mjs';
 import { deleteReason, mayDelete } from './recursive-delete.mjs';

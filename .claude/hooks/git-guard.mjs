@@ -7,8 +7,8 @@
 //
 // It reads git run directly, by a path, after a `cd`, `pushd`/`popd` or `-C` (a `cd` inside `( ... )` lasts until its
 // `)`; a `cd` to `~`, `-` or a variable leaves the folder unknown, and a git write there is refused), and git
-// named inside another word of a non-git command (`bash -c "git push"`, `xargs git push`). It catches honest mistakes,
-// not an agent set on getting round it: an allowlist of verbs, not a full shell parser (agent-wiki SIM 0005, 0007).
+// named inside another word of a non-git command (`bash -c "git push"`, `xargs git push`). It keeps the guards' promise
+// (CLAUDE.md, The guards' promise): an allowlist of verbs, not a full shell parser (agent-wiki SIM 0005, 0007).
 // `$(...)` and backticks are crafted spellings, outside that promise. A git command's own words (a commit message)
 // are not read for git calls.
 import fs from 'node:fs';

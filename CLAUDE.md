@@ -57,13 +57,19 @@ The roster is `.claude/agents/`: each file sets its agent's model, tools, skills
 
 - Claude Code makes every worktree (a writer's, or EnterWorktree's) through the `WorktreeCreate` hook, `.claude/hooks/worktree-create.mjs`: under the main checkout's `.claude/worktrees/`, from the caller's HEAD, with the `.worktreeinclude` files copied and dependencies installed.
 - Nothing removes those worktrees: once the spec's fix pass is done and its pull request is ready, remove each (about 300 MB) with `node scripts/worktree/remove.mjs <path> <integration branch>`, which also deletes the worktree's branch once the integration branch contains it, then its scratch folder, `%TEMP%\omni-scratch\<worktree folder>\`, and the spec's flow scratch folders, `%TEMP%\omni-flow\<job>\`, each by its path written out in full.
-- In a worktree session, git runs as plain single commands from the worktree root, never aimed at the main checkout or a sibling worktree. Anything longer goes in a script file.
+- In a worktree session, git runs as plain single commands from the worktree root, never aimed at the main checkout or a sibling worktree. Git logic needing more than one command goes in a script file that holds no commit, merge, cherry-pick, revert or rebase: each of those runs as a plain call of its own, since git-guard refuses a writer's script that runs one.
 - A brief names repo-relative paths, which resolve inside the writer's own worktree, never absolute paths into the main checkout or another worktree: the area hook refuses a writer's edits there.
+
+## The guards' promise
+
+The hooks in `.claude/hooks/` stop honest mistakes and the obvious retry after a refusal (the same command through `bash -c`, `pwsh -c`, `cmd /c`, a path, a `cd` or `-C`). They are allowlists, not a shell parser, so a crafted spelling stays outside the promise: a `$(...)` or backtick substitution, a locator subshell, cmd `for` loop variables, a PowerShell `try { }` block, quoting tricks, an `if exist` prefix. Each hook's header names its own known limits.
+- A review finding or triage verdict on a crafted spelling is "not changed: outside the promise": neither fixed nor filed as a gap. A plain or obvious-retry spelling past a guard is a defect and is fixed.
+- When a guard refuses you, report it; don't look for another spelling.
 
 ## Tools
 
 - `.claude/rules/tools.md` lists what is switched on, where it loads and its known limits.
-- Lead only (binds only the main session): once per PC, `npx -y pnpm@12.4.1 setup:kotlin-lsp`, `npx -y pnpm@12.4.1 setup:android` (`environment.md`), and `"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false` in `.claude/settings.local.json`. Once per clone: claude-setup's `install.ps1 -Project <clone>`, for Matt Pocock's plugin. The SessionStart note warns when one is missing.
+- Lead only (binds only the main session): once per PC, `npx -y pnpm@12.4.1 setup:kotlin-lsp` and `npx -y pnpm@12.4.1 setup:android` (`environment.md`). Once per clone: claude-setup's `install.ps1 -Project <clone>`, for Matt Pocock's plugin; a commit identity (`user.name` and `user.email`, unless the global git config has them); and `"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false` in the untracked `.claude/settings.local.json`, which each new worktree copies (`.worktreeinclude`). The SessionStart note warns when one is missing.
 - Language servers advise; `pnpm typecheck`, the tests and the Android gate decide when they disagree.
 - Editing docs: `.claude/rules/docs.md`.
 - Keep output small: quiet flags, `tail`, only failures; read long docs by heading with `offset` and `limit`.
