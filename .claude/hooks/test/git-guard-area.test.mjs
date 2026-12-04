@@ -109,9 +109,120 @@ describe('git-guard, writers: a commit records only files in the writer\'s area'
       'echo y > docs/x.md && git commit -m x',
       'bash -c "git add -A && git commit -m x"',
     ]) {
-      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /call of its own/);
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /call of its own|plain call/);
     }
-    for (const cmd of [`cd "${wt}" && git commit -m x`, 'git commit -m x && git log --oneline -1', 'bash -c "git commit -m x"']) {
+    for (const cmd of [`cd "${wt}" && git commit -m x`, 'git commit -m x && git log --oneline -1']) {
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    }
+  });
+
+  it('refuses a commit whose redirect, or a pipe or background step beside it, can write a file as it runs (#280 review, finding 3)', () => {
+    const { lead, wt } = checkouts();
+    write(wt, 'apps/android/a.kt', 'a2\n');
+    for (const cmd of [
+      'git commit -am x > docs/x.md',
+      'git commit -am x >> docs/x.md',
+      'cd . > docs/x.md && git commit -am x',
+      'git commit -am x | tee docs/x.md',
+      'git commit -am x 2>&1 | tail -3 > docs/x.md',
+      'git commit -am x & echo y > docs/x.md',
+      'git commit -am x &',
+      '(git commit -am x) > docs/x.md',
+    ]) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /redirect|pipe|background|call of its own/);
+    }
+    for (const cmd of ['git commit -am x 2>&1', 'git commit -am x > /dev/null', 'git commit -am x 2>$null', 'git commit -am x 2>&1 | tail -3', 'git commit -qam x | Out-Null']) {
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    }
+  });
+
+  it("refuses a commit with git settings the guard's own listing would not share: another index, a pathspec mode (#280 review, finding 4)", () => {
+    const { lead, wt } = checkouts();
+    for (const cmd of [
+      'GIT_INDEX_FILE=../alt.idx git commit -m x',
+      'git --icase-pathspecs commit -m x -- DOCS/X.MD',
+      'git --glob-pathspecs commit -m x -- "docs/*"',
+      'git --noglob-pathspecs commit -m x -- apps',
+      'git --literal-pathspecs commit -m x -- apps',
+      'GIT_ICASE_PATHSPECS=1 git commit -m x -- DOCS/X.MD',
+      'GIT_GLOB_PATHSPECS=1 git commit -m x',
+      'GIT_NOGLOB_PATHSPECS=1 git commit -m x',
+      'GIT_LITERAL_PATHSPECS=1 git commit -m x',
+      'GIT_INDEX_FILE=../alt.idx git merge --continue',
+    ]) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /GIT_INDEX_FILE|pathspec/i);
+    }
+    for (const cmd of ['GIT_EDITOR=true git commit --no-edit -m x', 'git -c core.quotepath=false commit -m x', 'git --no-pager commit -m x']) {
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    }
+  });
+
+  it('refuses a rebase that runs commands or a todo list, whose commits the guard never sees (#280 review, finding 4)', () => {
+    const { lead, wt } = checkouts();
+    for (const cmd of ['git rebase --exec "git commit -qam y" HEAD~1', 'git rebase -x "make" integ', 'git rebase --exec=true integ', 'git rebase -i integ', 'git rebase --interactive integ']) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /exec|interactive/);
+    }
+    for (const cmd of ['git rebase integ', 'git rebase --abort', 'git rebase --skip']) allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+  });
+
+  it("refuses a commit, merge, cherry-pick, revert or rebase that another shell or xargs runs (owner's ruling, 2026-12-04)", () => {
+    const { lead, wt } = checkouts();
+    for (const cmd of [
+      'bash -c "git commit -m x"',
+      'sh -c "git merge --no-edit integ"',
+      'pwsh -Command "git commit -am x"',
+      'powershell -c "git rebase integ"',
+      'cmd /c "git commit -am x"',
+      'eval "git cherry-pick -n integ"',
+      'xargs git commit -m',
+    ]) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /plain call/);
+    }
+    for (const cmd of ['bash -c "git status"', 'pwsh -Command "git log --oneline -1"']) allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+  });
+
+  it("refuses a script file or inline code that holds a commit, merge, cherry-pick, revert or rebase (owner's ruling, 2026-12-04)", () => {
+    const { lead, wt } = checkouts();
+    const scratch = tmpDir();
+    const file = (name, text) => write(scratch, name, text).replaceAll('\\', '/');
+    const cases = [
+      `bash "${file('commit-all.sh', 'git add -A\ngit commit -qm x\n')}"`,
+      `sh "${file('merge.sh', 'set -e\ngit -C . merge --no-edit integ\n')}"`,
+      `source "${file('src.sh', 'git rebase integ\n')}"`,
+      `pwsh -File "${file('c.ps1', 'git commit -m x\n')}"`,
+      `pwsh "${file('d.ps1', 'git revert -n HEAD\n')}"`,
+      `node "${file('e.mjs', "import { execSync } from 'node:child_process';\nexecSync('git commit -qam x');\n")}"`,
+      `node "${file('f.mjs', "import { execFileSync } from 'node:child_process';\nexecFileSync('git', ['commit', '-m', 'x']);\n")}"`,
+      `python "${file('g.py', "import subprocess\nsubprocess.run(['git', 'cherry-pick', '-n', 'integ'])\n")}"`,
+      `"${file('h.sh', 'git commit -qam x\n')}"`,
+      `node -e "require('child_process').execSync('git commit -qam x')"`,
+      `node --eval "require('child_process').execFileSync('git', ['merge', 'integ'])"`,
+      `python3 -c "import subprocess; subprocess.run(['git', 'commit', '-am', 'x'])"`,
+    ];
+    for (const cmd of cases) refused(guard(cmd, { role: 'android', cwd: wt, lead }), /plain call/);
+    refused(guard(`bash "${scratch.replaceAll('\\', '/')}/missing.sh"`, { role: 'android', cwd: wt, lead }), /could not be read/);
+    for (const cmd of [
+      `bash "${file('ok.sh', 'git status\nls\n')}"`,
+      `node "${file('ok.mjs', "console.log('no git here');\n")}"`,
+      `node --test "${file('t.test.mjs', "// a test that commits in a temp repo: git commit -m x\n")}"`,
+      'node --version',
+      'python -c "print(1)"',
+      'npx -y pnpm@12.4.1 test:hooks',
+    ]) {
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    }
+    allowed(guard(`bash "${file('commit-all2.sh', 'git commit -qm x\n')}"`, { role: 'merger', cwd: lead, lead }));
+  });
+
+  it('covers the forms the review showed working: unknown options, amend, reuse, fixup, and -C into a subfolder (#280 review, item 5)', () => {
+    const { lead, wt } = checkouts();
+    write(wt, 'apps/android/a.kt', 'a2\n');
+    git(wt, 'add', 'apps/android/a.kt');
+    write(wt, 'docs/x.md', 'written by a shell\n'); // tracked, changed, not staged
+    for (const cmd of ['git commit --mess x', 'git commit --al -m x', 'git -C apps/android commit -am x', 'git -C apps/android commit -m x -- ../../docs/x.md']) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /docs\/x\.md \(docs-writer's\)/);
+    }
+    for (const cmd of ['git commit --amend --no-edit', 'git commit -C HEAD', 'git commit --fixup HEAD', 'git commit -c HEAD --no-edit', 'git commit -F msg.txt']) {
       allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
     }
   });
@@ -143,12 +254,64 @@ describe('git-guard, writers: a commit records only files in the writer\'s area'
     }
   });
 
+  it("refuses a settled merge that drops the merged branch's change to another area's file (#280 review, finding 1)", () => {
+    const { lead, wt } = conflicted();
+    settle(wt, 'merge');
+    git(wt, 'restore', '--source=HEAD', '--staged', '--worktree', 'docs/x.md'); // keeps HEAD's docs/x.md
+    for (const cmd of ['git commit --no-edit', 'git merge --continue']) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /docs\/x\.md \(docs-writer's\)/);
+    }
+  });
+
+  it('passes a second merge of the integration branch, after an earlier one brought its first change', () => {
+    const { lead, wt } = conflicted();
+    settle(wt, 'merge');
+    git(wt, 'commit', '-q', '--no-edit');
+    write(lead, 'docs/x.md', 'x v2\n');
+    write(lead, 'apps/android/a.kt', 'a integ v2\n');
+    git(lead, 'commit', '-qam', 'integ v2');
+    write(wt, 'apps/android/a.kt', 'a ticket v2\n');
+    git(wt, 'commit', '-qam', 'ticket v2');
+    settle(wt, 'merge');
+    allowed(guard('git commit --no-edit', { role: 'android', cwd: wt, lead }));
+  });
+
+  it("refuses a writer's merge with a strategy option, which settles conflicts by dropping one side's work", () => {
+    const { lead, wt } = checkouts();
+    for (const cmd of ['git merge -s ours integ', 'git merge --strategy=ours integ', 'git merge -X theirs integ', 'git merge -Xours integ', 'git merge --strategy-option ours integ']) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /strategy/);
+    }
+    for (const cmd of ['git merge --no-edit integ', 'git merge --ff-only integ', 'git merge --squash integ']) allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+  });
+
   it('refuses the --continue that ends a cherry-pick bringing another area\'s file', () => {
     const { lead, wt } = conflicted();
     settle(wt, 'cherry-pick');
     refused(guard('git cherry-pick --continue', { role: 'android', cwd: wt, lead }), /docs\/x\.md \(docs-writer's\)/);
     git(wt, 'restore', '--staged', '--worktree', '--source=HEAD', 'docs/x.md');
     allowed(guard('git cherry-pick --continue', { role: 'android', cwd: wt, lead }));
+  });
+
+  it('refuses a cherry-pick or revert that commits by itself; passes the -n form, whose commit is checked (#280 review, finding 2)', () => {
+    const { lead, wt } = checkouts();
+    for (const cmd of ['git cherry-pick integ', 'git cherry-pick -x integ', 'git revert --no-edit HEAD', 'git revert HEAD', 'git cherry-pick -m 1 integ']) {
+      refused(guard(cmd, { role: 'android', cwd: wt, lead }), /-n|--no-commit/);
+    }
+    for (const cmd of ['git cherry-pick -n integ', 'git cherry-pick --no-commit integ', 'git revert -n HEAD', 'git revert --no-commit HEAD', 'git cherry-pick --abort', 'git cherry-pick --quit', 'git revert --abort']) {
+      allowed(guard(cmd, { role: 'android', cwd: wt, lead }));
+    }
+  });
+
+  it("checks the --continue that ends a revert or a rebase, as a commit", () => {
+    const { lead, wt } = conflicted();
+    assert.notEqual(spawnSync('git', ['rebase', 'integ'], { cwd: wt, windowsHide: true }).status, 0, 'rebase should stop on the conflict');
+    write(wt, 'apps/android/a.kt', 'a settled\n');
+    git(wt, 'add', 'apps/android/a.kt');
+    allowed(guard('git rebase --continue', { role: 'android', cwd: wt, lead }));
+    write(wt, 'docs/x.md', 'written by a shell during the rebase\n');
+    git(wt, 'add', 'docs/x.md');
+    refused(guard('git rebase --continue', { role: 'android', cwd: wt, lead }), /docs\/x\.md \(docs-writer's\)/);
+    refused(guard('git revert --continue', { role: 'android', cwd: wt, lead }), /docs\/x\.md \(docs-writer's\)/);
   });
 
   it('leaves the merger and the lead unaffected', () => {

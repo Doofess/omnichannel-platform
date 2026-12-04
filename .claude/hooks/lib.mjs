@@ -207,9 +207,11 @@ export function parseCommand(command) {
     buf = '';
     have = false;
   };
-  const endSegment = () => {
+  // `op`: the operator that ends the segment (`|`, `&`, `&&`, ...); one after a subshell's `)` goes on that marker.
+  const endSegment = (op = null) => {
     pushWord();
-    if (words.length || redirects.length) segments.push({ words, redirects });
+    if (words.length || redirects.length) segments.push({ words, redirects, op });
+    else if (op && segments.at(-1)?.group === ')') segments.at(-1).op = op;
     words = [];
     redirects = [];
     pendingRedirect = null;
@@ -264,7 +266,7 @@ export function parseCommand(command) {
     } else {
       const op = OPS.find((o) => s.startsWith(o, i));
       if (op) {
-        endSegment();
+        endSegment(op);
         i += op.length - 1;
       } else {
         have = true;
@@ -289,6 +291,7 @@ export const relocatingVars = (words) =>
 /**
  * Analyse each segment: effective directory after leading `cd`s, and for git
  * segments the `-C` directory, subcommand and arguments. A `cd` inside `( ... )` lasts until its `)`.
+ * `assignments`: the segment's leading `NAME=value` words.
  * `relocatedBy` (on each segment and its git call) names what points git away from that directory: a `GIT_DIR=`-style
  * prefix, one set by an earlier `export`, `set` or `$env:` in the command, or git's `--git-dir`, `--work-tree` or
  * `-c core.worktree`.
@@ -312,7 +315,7 @@ export function analyze(command, cwd) {
     while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) prefix.push(words.shift());
     const name = words.length ? baseName(words[0]) : '';
     const relocatedBy = [...new Set([...exported, ...relocatingVars(prefix)])];
-    const info = { ...seg, words, name, dir, git: null, relocatedBy };
+    const info = { ...seg, words, name, dir, git: null, relocatedBy, assignments: prefix };
     // Bash `export GIT_DIR=x`, cmd `set GIT_DIR=x`, PowerShell `$env:GIT_DIR = x`: later git in this command uses it.
     const psVar = /^\$env:([A-Za-z_]\w*)(?:=|$)/i.exec(words[0] ?? '')?.[1];
     if (psVar && RELOCATING_VARS.test(psVar)) exported.push(psVar);
