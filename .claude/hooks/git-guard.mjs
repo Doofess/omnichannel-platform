@@ -4,6 +4,7 @@
 // agent's role allows only the git verbs on its list (ROLE_OF, below); a writer's commit records only files in its area
 // (agent-areas.mjs), whatever tool wrote them. With a name, it also keeps that agent's recursive deletes inside its own
 // places (recursive-delete.mjs, DELETE_PLACES), and runs only gh reads (gh-reads.mjs): only the lead writes to GitHub.
+// A writer's `git init` and local git on a probe repo run only in its own scratch folder (scratchVerdict, #303).
 //
 // It reads git run directly, by a path, after a `cd`, `pushd`/`popd` or `-C` (a `cd` inside `( ... )` lasts until its
 // `)`; a `cd` to `~`, `-` or a variable leaves the folder unknown, and a git write there is refused), and git
@@ -15,8 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { inArea, ownerOf } from './agent-areas.mjs';
 import { ghWrite } from './gh-reads.mjs';
-import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, analyze, commandName, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
-import { agentDeleteReason, mayDelete } from './recursive-delete.mjs';
+import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, absPath, analyze, commandName, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
+import { agentDeleteReason, mayDelete, ownScratchFolder, within } from './recursive-delete.mjs';
 import { COMMITTING, isGitWord, scriptCommits } from './script-git.mjs';
 
 // Guard reason (owner, 2026-12-01): the unwrapping of bash -c, pwsh -c, cmd /c, eval and xargs stays, because wrapping
@@ -907,8 +908,59 @@ export function commitVerbProblem(call) {
   return null;
 }
 
+// ---------- a writer's scratch repos (#303) ----------
+
+// The local verbs a probe repo in the scratch folder runs: a writer's own list plus those that touch only that repo.
+// Off it, and so refused there: remote, fetch, pull, clone and submodule (they reach another repo), worktree (it adds a
+// checkout anywhere), checkout-index and archive (they write outside the repo).
+const SCRATCH_VERBS = new Set([...WRITER_VERBS, 'init', 'tag', 'stash', 'config', 'clean', 'notes', 'am', 'bisect']);
+const INIT_VALUED = ['--template', '--separate-git-dir', '-b', '--initial-branch', '--object-format', '--ref-format'];
+// Config keys that name or steer a remote, which `git remote add` would otherwise set by another spelling.
+const REMOTE_KEY = /^(?:remote|url)\.|^branch\..+\.(?:remote|pushremote|merge)$/i;
+
+/** The config key `git config <args>` writes, else undefined. */
+const configKey = (args) => {
+  const words = operands(args, CONFIG_VALUED);
+  return ['set', 'unset'].includes(words[0]) ? words[1] : words[0];
+};
+
+/**
+ * A writer's verdict on git in its scratch folder: undefined when the call is not scratch git (no `init`, and not run
+ * in a repo inside the scratch folder), so the writer's ordinary rules judge it; else null (it passes) or a refusal.
+ */
+function scratchVerdict(call, ctx) {
+  const where = `your scratch folder (${ctx.scratchDir ?? 'none: you are not in a worktree of your own'})`;
+  if (call.sub === 'init') {
+    // Guard reason (#303): --separate-git-dir writes the repo's .git to the folder it names, wherever that is.
+    if (hasFlag(call.args, null, '--separate-git-dir')) return "git init --separate-git-dir, which puts the repo's .git outside the folder it names; init without it";
+    const target = pathKey(absPath(operands(call.args, INIT_VALUED)[0] ?? '.', call.dir));
+    // Guard reason (#291 story 37): a stray repo inside a checkout, another writer's scratch or the shared temp folder
+    // changes what git and the guards see there, so a writer makes one only in its own scratch folder.
+    if (!ctx.scratch || !within(target, ctx.scratch)) {
+      return `git init outside ${where}; a writer makes a throwaway repo only there, never in a checkout or elsewhere in temp`;
+    }
+    return null;
+  }
+  // The repo's real top level decides, so a scratch repo whose core.worktree points at a checkout is judged as that checkout.
+  const top = topKey(call.dir);
+  if (!ctx.scratch || !top || !within(top, ctx.scratch)) return undefined;
+  // Guard reason (#291 story 36): a probe repo stays local, so nothing it does reaches another repo or the network.
+  if (!SCRATCH_VERBS.has(call.sub)) return `git ${call.sub} in ${where}, where only local git runs (no remote, fetch, pull, clone or worktree)`;
+  if (call.sub === 'config' && configWrites(call.args)) {
+    // Guard reason (#303): --file and --blob name another config file, such as a checkout's own .git/config.
+    if (hasFlag(call.args, 'f', '--file', '--blob')) return 'git config --file in your scratch folder, which writes a config file other than the scratch repo\'s';
+    // Guard reason (#303): a remote key is `git remote add` by another spelling, the obvious retry after its refusal.
+    if (REMOTE_KEY.test(configKey(call.args) ?? '')) return `git config of a remote key in ${where}, where a repo has no remote`;
+  }
+  // Guard reason (#303): the commit-area check (#280) and the branch and commit-verb rules keep the writer's ticket
+  // branch, which a scratch repo isn't, so they don't judge it.
+  return null;
+}
+
 function writerProblem(call, ctx) {
   if (call.sub === 'push') return 'a push; commit on your ticket branch and report: the merger carries it';
+  const scratch = scratchVerdict(call, ctx);
+  if (scratch !== undefined) return scratch;
   const verbProblem = commitVerbProblem(call);
   if (verbProblem) return verbProblem;
   if (call.sub === 'fetch') return fetchProblem(call.args);
@@ -992,7 +1044,18 @@ if (import.meta.main !== false) runPre(
     // names the subagent in the payload's agent_type, so the every-session rules take its role from there (the
     // merger's own merge --abort); the role's own list is still judged only by the agent file's named run.
     const payloadRole = !name && Object.hasOwn(ROLE_OF, input.agent_type ?? '') ? ROLE_OF[input.agent_type] : undefined;
-    const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir, role: role ?? payloadRole, name, concurrent: concurrentWrite(command) };
+    // The writer's scratch folder, derived from its worktree as recursive-delete.mjs derives it (#303).
+    const scratchDir = role === 'writer' ? ownScratchFolder(input.cwd) : null;
+    const ctx = {
+      lead: protectedCheckouts(input),
+      own: ownDir ? pathKey(ownDir) : null,
+      ownDir,
+      scratch: scratchDir ? pathKey(scratchDir) : null,
+      scratchDir,
+      role: role ?? payloadRole,
+      name,
+      concurrent: concurrentWrite(command),
+    };
     for (const call of gitCalls(command, input.cwd)) {
       if (name && !role) return refusal(name, `this agent has no git role in git-guard.mjs (ROLE_OF), so git is refused rather than run unchecked`);
       const problem = role ? roleProblem(role, call, ctx) : everySession(call, ctx);
