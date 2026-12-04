@@ -1,7 +1,8 @@
-// PreToolUse (Bash|PowerShell): block kills by process name, reads of secret .env files
-// and shell edits of applied migrations.
+// PreToolUse (Bash|PowerShell|Monitor): block kills by process name, recursive deletes of dangerous targets
+// (recursive-delete.mjs), reads of secret .env files and shell edits of applied migrations.
 import path from 'node:path';
-import { ENV_REASON, absPath, analyze, appliedMigrationReason, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, parseCommand, runPre, shellScripts, warn } from './lib.mjs';
+import { ENV_REASON, absPath, analyze, appliedMigrationReason, commandsIn, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, runPre, shellScripts, warn } from './lib.mjs';
+import { deleteReason, mayDelete } from './recursive-delete.mjs';
 
 const KILL_REASON =
   'Killing processes by image name, or every process a by-name listing selects (piped, looped or `.Kill()`), ' +
@@ -63,33 +64,7 @@ const LISTERS = new Set(['get-process', 'gps', 'ps', 'get-ciminstance', 'gcim', 
 const KILLERS = new Set(['stop-process', 'spps', 'kill', 'taskkill']);
 const CIM_KILLERS = new Set(['remove-ciminstance', 'rcim', 'remove-wmiobject', 'rwmi']); // on a Win32_Process, a terminate
 const METHOD_KILL = /\.(?:kill|terminate)\(/i; // `(Get-Process node).Kill()`, `$_.Terminate()`
-// A word after which a new command starts inside one segment: a script block, a loop, an assignment.
-const STARTS_AFTER = new Set(['{', 'in', '=', 'do', 'then', 'else']);
 const OWN_PID = /^\$(?:!|pid)$/i; // `kill $!` stops the job this shell started; `$PID` is the shell itself
-
-/** Each command inside a segment's words, as `{ name, args }`: the segment's own and those after `{`, `in`, `=`, `do` or `(`. */
-function commandsIn(words) {
-  const cmds = [];
-  let cur = null;
-  words.forEach((w, i) => {
-    // cmd's `for ... in ('tasklist ^| findstr node')`: that bracketed script is read as commands of its own. Only after
-    // `in`, so a commit message that starts with `(` stays text.
-    if (/^\(/.test(w) && /\s/.test(w) && String(words[i - 1]).toLowerCase() === 'in') {
-      for (const seg of parseCommand(w)) if (!seg.group) cmds.push(...commandsIn(seg.words));
-      cur = null;
-      return;
-    }
-    if (w === '}') {
-      cur = null;
-      return;
-    }
-    if (i === 0 || /^\(/.test(w) || STARTS_AFTER.has(String(words[i - 1]).toLowerCase())) {
-      cur = { name: w.replace(/^\(+/, '').toLowerCase().replace(/\.exe$/, ''), args: [] };
-      cmds.push(cur);
-    } else if (cur) cur.args.push(w);
-  });
-  return cmds;
-}
 
 /** Does this listing pick one literal pid (`Get-Process -Id 1234`, `wmic process where processid=1234`)? */
 function listsOnePid({ name, args }) {
@@ -340,6 +315,16 @@ runPre((input) => {
   const segments = analyze(command, input.cwd);
   // Guard reason: `powershell -Command "Stop-Process -Name node"` stops every node.exe just as the plain one does.
   const wrappedKill = shellScripts(command, input.cwd).map((s) => killReason(s.command, analyze(s.command, s.cwd))).find(Boolean);
-  return wrappedKill ?? envReason(segments) ?? migrationReason(segments, input.cwd ?? process.cwd());
+  return wrappedKill ?? safeDeleteReason(command, input.cwd) ?? envReason(segments) ?? migrationReason(segments, input.cwd ?? process.cwd());
 });
+
+// Guard reason: this hook lets a command through when it crashes, so a crash judging a delete refuses that command instead.
+function safeDeleteReason(command, cwd) {
+  if (!mayDelete(command, cwd)) return null;
+  try {
+    return deleteReason(command, cwd);
+  } catch (err) {
+    return `The recursive-delete guard crashed (${err?.message ?? err}), so this command, which may delete, is refused. Fix .claude/hooks/recursive-delete.mjs or report it.`;
+  }
+}
 

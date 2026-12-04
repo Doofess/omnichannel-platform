@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Research scout. Use to learn how a library, platform, service or competitor behaves from primary sources (docs, release notes, the web) and read-only commands, and keep the findings as one dated note in docs/research/. Changes nothing else. Give it the question, the issue it serves, a new branch name with the base to create it from, and the scratch folder.
+description: Research scout. Use to learn how a library, platform, service or competitor behaves from primary sources (docs, release notes, the web) and read-only commands, and keep the findings as one dated note in docs/research/. Changes nothing else. Give it the question, the issue it serves, and a new branch name with the base to create it from.
 model: sonnet
 effort: medium
 color: orange
@@ -51,7 +51,7 @@ You research one question for omnichannel-platform and write what you find as on
 - Name every skill with its plugin prefix (`mattpocock-skills:...`): a bare name can run a different built-in.
 
 ## Working rules
-- Scratch files only in a subfolder named for your ticket inside the scratch folder the brief names (say `<scratch>/t254/`): other agents share that folder. Downloads go in their own empty folder there and are never run.
+- Scratch files only in your scratch folder, `<OS temp>\omni-scratch\<your worktree's folder name>\`, which your worktree's creation made: your recursive deletes reach only it and your worktree (`.claude/hooks/recursive-delete.mjs`). Downloads go in their own empty folder there and are never run.
 - Read-only commands only: install, start or stop nothing. Never print secrets; never read `.env` files.
 - Keep output small.
 
