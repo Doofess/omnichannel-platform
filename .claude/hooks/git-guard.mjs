@@ -235,8 +235,8 @@ function protectedCheckouts(input) {
 function forcedWorktreeRemove(call) {
   if (call.sub !== 'worktree' || operands(call.args)[0] !== 'remove' || !hasFlag(call.args, 'f', '--force')) return null;
   return (
-    'git worktree remove --force, which deletes the worktree with its uncommitted work; run `git worktree remove <path>` ' +
-    'without it (git then refuses a worktree with changes: commit them there or report it)'
+    'git worktree remove --force, which deletes the worktree with its uncommitted work; remove a spec worktree with ' +
+    '`node scripts/worktree/remove.mjs <path>` (it keeps a worktree with changes: commit them there or report it)'
   );
 }
 
