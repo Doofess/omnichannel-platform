@@ -45,7 +45,7 @@ try {
             `${rel} had its line endings changed (CRLF/LF) by this edit, and .gitattributes keeps this file's bytes as ` +
               'they are: the Write tool writes LF, and Edit gives a mixed-ending file its majority ending. ' +
               `\`git diff --ignore-cr-at-eol -- ${rel}\` shows your change; take the file back from the repo root with ` +
-              `\`git show HEAD:${rel} > ${rel}\` (it drops every change to the file since HEAD) and make the change again ` +
+              `\`git show "HEAD:${rel}" > "${rel}"\` (it drops every change to the file since HEAD) and make the change again ` +
               "with Edit, which keeps a CRLF file's endings. " +
               'A file under docs/history/ stays as it is (`.claude/rules/docs.md`): name the change in your report instead.',
           );
