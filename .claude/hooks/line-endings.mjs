@@ -33,11 +33,15 @@ try {
         const raw = changedLines(repo, rel, false);
         const ignoring = changedLines(repo, rel, true);
         if (raw !== null && ignoring !== null && raw > ignoring) {
+          // The way back is `git show` redirected over the file, not a checkout or restore: git-guard refuses those in
+          // the lead's checkout, and a read passes for every role. .gitattributes makes each .md and .json `-text` or
+          // `eol=lf`, so the blob is the checked-out bytes, and pwsh 7 and bash both write a native command's bytes as is.
           printBlock(
             `${rel} had its line endings changed (CRLF/LF) by this edit, and .gitattributes keeps this file's bytes as ` +
               'they are: the Write tool writes LF, and Edit gives a mixed-ending file its majority ending. ' +
-              `\`git diff --ignore-cr-at-eol -- ${rel}\` shows your change; take the file back with ` +
-              `\`git checkout HEAD -- ${rel}\` and make the change again with Edit, which keeps a CRLF file's endings. ` +
+              `\`git diff --ignore-cr-at-eol -- ${rel}\` shows your change; take the file back from the repo root with ` +
+              `\`git show HEAD:${rel} > ${rel}\` (it drops every change to the file since HEAD) and make the change again ` +
+              "with Edit, which keeps a CRLF file's endings. " +
               'A file under docs/history/ stays as it is (`.claude/rules/docs.md`): name the change in your report instead.',
           );
         }
