@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { cleanup, git, hook, makeRepo, run, tmpDir, write } from './_helpers.mjs';
+import { cleanup, git, hook, isWin, makeRepo, run, tmpDir, write } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -12,7 +12,68 @@ const SCRIPT = hook('worktree-create.mjs');
 // The hook prints git's long path; a caller may hold the 8.3 short one (#288), so both are compared as the OS resolves them.
 const real = (p) => fs.realpathSync.native(p);
 
-// A project with no dependencies: pnpm installs it in a few seconds, so the tests run the real install.
+// The installer. By default a fake `npx` goes first on the hook's PATH: it checks the frozen lockfile and lays out
+// node_modules as pnpm does, in milliseconds, and logs each call, so the suite runs no real pnpm install (#307: on a
+// loaded machine the real ones made this file three to four times slower). Opt-in: HOOKTEST_REAL_INSTALL=1 puts no
+// fake on PATH, so every test runs the real `npx -y pnpm@... install` the hook runs in a real worktree, as before #307:
+//   HOOKTEST_REAL_INSTALL=1 node --test .claude/hooks/test/worktree-create.test.mjs
+// Run it after a change to the hook's install steps or a pnpm bump.
+const REAL_INSTALL = process.env.HOOKTEST_REAL_INSTALL === '1';
+
+// The fake: `npx -y pnpm@<v> install --frozen-lockfile` in the worktree. Like pnpm's frozen install, it refuses a
+// dependency the lockfile doesn't list; it copies each `file:` dependency to node_modules/.pnpm/<name>@<version>/
+// node_modules/<name>, as pnpm does (without electron's binary), and writes node_modules/.modules.yaml.
+const FAKE_NPX = `import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const args = process.argv.slice(2);
+fs.appendFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'calls.jsonl'), JSON.stringify({ args, cwd: process.cwd() }) + '\\n');
+if (!/^pnpm@/.test(args[1] ?? '') || args[2] !== 'install') process.exit(0);
+const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const lock = fs.existsSync('pnpm-lock.yaml') ? fs.readFileSync('pnpm-lock.yaml', 'utf8') : '';
+for (const [name, spec] of Object.entries(pkg.dependencies ?? {})) {
+  if (!lock.split(/\\r?\\n/).includes('  ' + name + ': ' + spec)) {
+    process.stderr.write('ERR_PNPM_OUTDATED_LOCKFILE ' + name + '\\n');
+    process.exit(1);
+  }
+  if (!spec.startsWith('file:')) continue;
+  const from = path.resolve(spec.slice(5));
+  const version = JSON.parse(fs.readFileSync(path.join(from, 'package.json'), 'utf8')).version;
+  fs.cpSync(from, path.join('node_modules', '.pnpm', name + '@' + version, 'node_modules', name), { recursive: true });
+}
+fs.mkdirSync('node_modules', { recursive: true });
+fs.writeFileSync(path.join('node_modules', '.modules.yaml'), 'fake: true\\n');
+`;
+
+let fakeBin;
+/** The folder holding the fake `npx` (npx.cmd on Windows, where cmd finds it by PATHEXT), made once. */
+function fakeNpxDir() {
+  if (fakeBin) return fakeBin;
+  fakeBin = tmpDir('wc-npx-');
+  fs.writeFileSync(path.join(fakeBin, 'fake-npx.mjs'), FAKE_NPX);
+  if (isWin) fs.writeFileSync(path.join(fakeBin, 'npx.cmd'), `@"${process.execPath}" "%~dp0fake-npx.mjs" %*\r\n`);
+  else fs.writeFileSync(path.join(fakeBin, 'npx'), `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/fake-npx.mjs" "$@"\n`, { mode: 0o755 });
+  return fakeBin;
+}
+
+/** The installer calls the fake logged with `cwd` as their folder. */
+const installCalls = (cwd) =>
+  fs.existsSync(path.join(fakeNpxDir(), 'calls.jsonl'))
+    ? fs
+        .readFileSync(path.join(fakeNpxDir(), 'calls.jsonl'), 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => JSON.parse(l))
+        .filter((c) => real(c.cwd) === real(cwd))
+    : [];
+
+/** PATH with the fake `npx` first, under the key this OS's environment uses for it. */
+function fakeInstallerPath() {
+  const key = Object.keys(process.env).find((k) => k.toLowerCase() === 'path') ?? 'PATH';
+  return { [key]: [fakeNpxDir(), process.env[key] ?? ''].join(path.delimiter) };
+}
+
+// A project with no dependencies, so even the opt-in real install takes only a few seconds.
 const PACKAGE_JSON = '{"name":"t","private":true,"packageManager":"pnpm@12.4.1"}\n';
 const GITIGNORE = 'node_modules/\n.claude/worktrees/\n.claude/settings.local.json\n';
 
@@ -25,9 +86,16 @@ const ELECTRON_PACKAGE_JSON =
   '{"name":"t","private":true,"packageManager":"pnpm@12.4.1","dependencies":{"electron":"file:./fake-electron"}}\n';
 
 const lockfiles = new Map();
-/** The lockfile for `files` (package.json and any local packages), made once by a real install so it matches the pnpm the hook runs. */
+/**
+ * The lockfile for `files` (package.json and any local packages). The fake installer's lists each dependency as
+ * `  <name>: <spec>`; the opt-in real one is made once by a real install, so it matches the pnpm the hook runs.
+ */
 function lockfileFor(files) {
   const id = JSON.stringify(files);
+  if (!REAL_INSTALL) {
+    const deps = Object.entries(JSON.parse(files['package.json']).dependencies ?? {});
+    return `# fake lockfile (worktree-create.test.mjs)\ndependencies:\n${deps.map(([n, s]) => `  ${n}: ${s}\n`).join('')}`;
+  }
   if (!lockfiles.has(id)) {
     const dir = tmpDir('wc-lock-');
     for (const [rel, c] of Object.entries(files)) write(dir, rel, c);
@@ -53,7 +121,7 @@ function leadRepo(files = {}, { lockedWith = { 'package.json': PACKAGE_JSON } } 
 let temp;
 /** Run the hook as Claude Code does: the payload on stdin, the session's checkout as cwd. */
 function create(cwd, name, osTemp = (temp ??= tmpDir('wc-temp-'))) {
-  const env = { TEMP: osTemp, TMP: osTemp, TMPDIR: osTemp };
+  const env = { TEMP: osTemp, TMP: osTemp, TMPDIR: osTemp, ...(REAL_INSTALL ? {} : fakeInstallerPath()) };
   const r = run(SCRIPT, { session_id: 's', cwd, hook_event_name: 'WorktreeCreate', name }, { cwd, env });
   const lines = r.stdout.split(/\r?\n/).filter((l) => l.trim());
   return { ...r, path: lines.at(-1) ?? '' };
@@ -93,6 +161,8 @@ describe('worktree-create', () => {
     const r = create(repo, 'agent-a2');
     assert.equal(r.status, 0, r.stderr);
     assert.ok(fs.existsSync(path.join(r.path, 'node_modules', '.modules.yaml')), 'node_modules was not installed');
+    if (!REAL_INSTALL)
+      assert.deepEqual(installCalls(r.path).map((c) => c.args), [['-y', 'pnpm@12.4.1', 'install', '--frozen-lockfile']]);
   });
 
   it("runs electron's install.js when the install left it without its binary (CLAUDE.md's \"Electron uninstall\" step)", () => {

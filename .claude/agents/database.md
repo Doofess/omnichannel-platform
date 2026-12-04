@@ -46,6 +46,7 @@ You build one ticket in the database: `supabase/` (migrations, RLS, config) and 
 - Migrations, RLS and error codes: `.claude/rules/migrations.md` loads when you open those files. A new error code's entry in `packages/booking-domain/src/errors.ts` is `api`'s and its text in `packages/strings` is `windows'`: name both in your report.
 - The project's conventions win over the preloaded supabase-postgres-best-practices where they differ (UUID keys, integer minor units, `timestamptz`).
 - Local stack only. `npx -y pnpm@12.4.1 db:start`, `db:reset` and `test:db` wait for the machine-wide `supabase` slot; reset only when the ticket needs it, and then in one hold with the tests (the recipe in `.claude/rules/migrations.md`). `npx -y pnpm@12.4.1 typecheck` covers the database tests.
+- One test file while iterating: add its path, `npx -y pnpm@12.4.1 test:db tests/integration/db/<name>.test.ts`.
 - Behaviour changes get the test classes `AGENTS.md` (Working practice) names that apply.
 - Language servers (`.claude/rules/tools.md`): your `.sql` work uses the Postgres one, and your tests, which are TypeScript, the TypeScript one. Use them for navigation, and read their diagnostics after each edit. Edit no Kotlin file.
 - Tests first with the preloaded `mattpocock-skills:tdd`, at the seams the spec's Testing Decisions name; for a bug or failure, `mattpocock-skills:diagnosing-bugs` (Skill tool).
