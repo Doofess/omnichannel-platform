@@ -87,6 +87,21 @@ export function absPath(p, base) {
   return path.resolve(normalizePath(base ?? process.cwd()), normalizePath(p));
 }
 
+// Guard reason (#282 review 2): cmd and PowerShell read `C:\repo.` and `C:\repo. .` as C:\repo, and PowerShell reads
+// `FileSystem::C:\repo` as C:\repo, so a shell's path is judged as they read it, not as Node's file calls would.
+const FS_PROVIDER = /^(?:Microsoft\.PowerShell\.Core\\)?FileSystem::/i;
+/** A path a shell names, as Windows shells read it: no FileSystem:: prefix, and on Windows no part's trailing dots or spaces. */
+export function shellPath(p) {
+  if (typeof p !== 'string') return p;
+  const s = p.replace(FS_PROVIDER, '');
+  if (process.platform !== 'win32') return s;
+  // A part left empty (`...`, `. .`) names the folder it is in, as `.` does.
+  return s.split(/([\\/])/).map((part, i) => (i % 2 || part === '.' || part === '..' ? part : part.replace(/[. ]+$/, ''))).join('');
+}
+
+/** Is `p` a PowerShell provider path other than the file system's (`Registry::...`, `Env::...`)? */
+export const otherProviderPath = (p) => typeof p === 'string' && shellPath(p).includes('::');
+
 export const toPosix = (p) => p.replaceAll('\\', '/');
 
 /**
@@ -270,14 +285,17 @@ export function parseCommand(command) {
         buf += c;
       }
     } else if (c === '>' || (c === '<' && s[i + 1] !== '<')) {
-      if (have && /^\d$/.test(buf) && c === '>') {
+      // Guard reason (#282 review 3): PowerShell's `*>` (every stream) is a redirect like `2>`, so its `*` is no word;
+      // the op keeps the `*` (`*>`), and recursive-delete judges that `*` where Bash would read it as a glob.
+      const star = have && buf === '*' && c === '>';
+      if (have && (/^\d$/.test(buf) || star) && c === '>') {
         buf = '';
         have = false;
       }
       pushWord();
-      let op = c;
+      let op = star ? '*>' : c;
       if (c === '>' && s[i + 1] === '>') {
-        op = '>>';
+        op = star ? '*>>' : '>>';
         i += 1;
       }
       if (s[i + 1] === '&') i += 1;
@@ -331,21 +349,40 @@ function splitKeywords(seg) {
 
 // Guard reason (#274): `~`, `-`, a bare `cd` and a variable or glob name a folder this parser cannot know, so the folder
 // becomes unknown (null) and git-guard refuses a git write there rather than judge it in the folder it guessed.
-const unresolvable = (t) => t === null || t === '-' || t.startsWith('~') || /[$%`*?]/.test(t);
+const unresolvable = (t) => t === null || t === '-' || t.startsWith('~') || /[$%`*?]/.test(t) || otherProviderPath(t);
 /** `target` resolved from `base`; null (unknown) when the target is unresolvable, or relative to an unknown base. */
 function resolveFrom(target, base) {
   if (unresolvable(target)) return null;
-  if (base === null && !path.isAbsolute(normalizePath(target))) return null;
-  return absPath(target, base);
+  const t = shellPath(target);
+  if (base === null && !path.isAbsolute(normalizePath(t))) return null;
+  return absPath(t, base);
 }
 
-/** The folder a `cd`-like command's arguments name, or null when none is named. */
-function cdTarget(args) {
+/** The folder a `cd`-like command's arguments name: null when none is named, false when it can't be known. */
+function cdTarget(words) {
+  // Git Bash's `cd C:/Users/Home\ Office`: a `/` path's trailing `\` escapes the space, so it continues into the next word.
+  const args = [];
+  for (const w of words) {
+    const last = args.at(-1);
+    if (last !== undefined && /\/.*\\$/.test(last) && !w.startsWith('-')) args[args.length - 1] = `${last.slice(0, -1)} ${w}`;
+    else args.push(w);
+  }
+  let cmdDrive = false;
   for (let k = 0; k < args.length; k += 1) {
     if (/^-(path|literalpath)$/i.test(args[k])) return args[k + 1] ?? null;
     // cmd's `cd /d <dir>`: `/d` also changes drive. In Git Bash `/d` alone is the D: drive, so only a following word makes it cmd's.
-    if (/^\/d$/i.test(args[k]) && k + 1 < args.length) continue;
-    if (!args[k].startsWith('-')) return args[k];
+    if (/^\/d$/i.test(args[k]) && k + 1 < args.length) {
+      cmdDrive = true;
+      continue;
+    }
+    if (args[k].startsWith('-')) continue;
+    const more = args.slice(k + 1);
+    const end = more.findIndex((a) => a.startsWith('-')); // PowerShell's parameters after the folder (`-ErrorAction Stop`)
+    const words = (end < 0 ? more : more.slice(0, end)).filter((a) => !/^[)}]+$/.test(a)); // a block's closing `}` or `)`
+    if (!words.length) return args[k];
+    // Guard reason (#282 review 2): cmd's cd takes the rest of its line as one folder (`cd /d C:\Users\Home Office`),
+    // while Bash and PowerShell fail a cd given two words, so only cmd's `/d` form is joined and any other is unknown.
+    return cmdDrive ? [args[k], ...words].join(' ') : false;
   }
   return null;
 }
@@ -393,7 +430,8 @@ export function analyze(command, cwd) {
       const t = cdTarget(words.slice(1));
       if (PUSHES.has(name)) pushed.push(dir);
       // Push-Location with no folder pushes and stays; a bare cd or pushd goes home or swaps folders (unknown).
-      if (!(t === null && name === 'push-location')) dir = resolveFrom(t, dir);
+      if (t === false) dir = null;
+      else if (!(t === null && name === 'push-location')) dir = resolveFrom(t, dir);
       info.dir = dir;
     } else if (POPS.has(name)) {
       // Guard reason (#274): popd returns to the folder pushd left; with nothing pushed in this command, or with an
@@ -427,6 +465,33 @@ export function analyze(command, cwd) {
   return out;
 }
 
+// A word after which a new command starts inside one segment: a script block, a loop, an assignment.
+const STARTS_AFTER = new Set(['{', 'in', '=', 'do', 'then', 'else']);
+
+/** Each command inside a segment's words, as `{ name, args }`: the segment's own and those after `{`, `in`, `=`, `do` or `(`. */
+export function commandsIn(words) {
+  const cmds = [];
+  let cur = null;
+  words.forEach((w, i) => {
+    // cmd's `for ... in ('tasklist ^| findstr node')`: that bracketed script is read as commands of its own. Only after
+    // `in`, so a commit message that starts with `(` stays text.
+    if (/^\(/.test(w) && /\s/.test(w) && String(words[i - 1]).toLowerCase() === 'in') {
+      for (const seg of parseCommand(w)) if (!seg.group) cmds.push(...commandsIn(seg.words));
+      cur = null;
+      return;
+    }
+    if (w === '}') {
+      cur = null;
+      return;
+    }
+    if (i === 0 || /^\(/.test(w) || STARTS_AFTER.has(String(words[i - 1]).toLowerCase())) {
+      cur = { name: w.replace(/^\(+/, '').toLowerCase().replace(/\.exe$/, ''), args: [] };
+      cmds.push(cur);
+    } else if (cur) cur.args.push(w);
+  });
+  return cmds;
+}
+
 /**
  * Absolute git top-level a command targets: honours a leading `cd <dir> &&`,
  * `cd "<dir>" &&` and `git -C <dir>`; otherwise the top-level of `cwd`.
@@ -451,6 +516,10 @@ const PS_FILE = /^[-/](?:f|fi|fil|file)$/i;
 const PS_VALUED = /^[-/](?:ex\w*|ep|w|wi\w*|wd|wo\w*|config\w*|of|ou\w*|if|inp\w*|settingsfile|psconsolefile|v|ver\w*)$/i;
 const START_VALUED = /^-(?:verb|windowstyle|wo\w*|wd|redirectstandard\w*|rs[eio]|cred\w*|environment)$/i;
 
+// Guard reason (#282): the parser drops quotes, so when several words are rejoined into a script a word holding a space
+// is quoted again, or `cmd /c rd /s /q "C:\Users\Home Office\x"` would be judged as two paths. One word is the script.
+const rejoin = (list) => (list.length === 1 ? list[0] : list.map((w) => (/\s/.test(w) && !/"/.test(w) ? `"${w}"` : w)).join(' '));
+
 /** The script one segment hands to a wrapper shell, or null. */
 function wrappedScript({ name, words }) {
   const args = words.slice(1);
@@ -462,18 +531,18 @@ function wrappedScript({ name, words }) {
   if (PWSH.has(name)) {
     for (let k = 0; k < args.length; k += 1) {
       const a = args[k];
-      if (PS_COMMAND.test(a)) return args.slice(k + 1).join(' '); // the rest of the line is the command
+      if (PS_COMMAND.test(a)) return rejoin(args.slice(k + 1)); // the rest of the line is the command
       if (PS_ENCODED.test(a)) return args[k + 1] ? Buffer.from(args[k + 1], 'base64').toString('utf16le') : null;
       if (PS_FILE.test(a)) return null; // a script file: its text is not on the line
       if (PS_VALUED.test(a)) k += 1;
-      else if (!/^[-/]/.test(a)) return name === 'powershell' ? args.slice(k).join(' ') : null; // Windows PowerShell's default is -Command, pwsh's is -File
+      else if (!/^[-/]/.test(a)) return name === 'powershell' ? rejoin(args.slice(k)) : null; // Windows PowerShell's default is -Command, pwsh's is -File
     }
     return null;
   }
   if (name === 'cmd') {
     // `cmd /c <line>`, `cmd //c` from Git Bash, `/k` keeps the window but runs the line all the same.
     const k = args.findIndex((a) => /^[/-]{1,2}[ck]$/i.test(a));
-    return k >= 0 ? args.slice(k + 1).join(' ') : null;
+    return k >= 0 ? rejoin(args.slice(k + 1)) : null;
   }
   if (START.has(name)) {
     // Start-Process <file> [<argument list>]: the list is a PowerShell array (`'/IM','node.exe'`) or one string.
@@ -491,12 +560,12 @@ function wrappedScript({ name, words }) {
     }
     return file ? [file, ...list.flatMap((l) => l.split(','))].join(' ') : null;
   }
-  if (name === 'eval') return args.join(' ');
+  if (['eval', 'iex', 'invoke-expression'].includes(name)) return rejoin(args); // PowerShell's iex is its eval
   return null;
 }
 
 // Guard reason: wrapping a refused command in another shell is the obvious next try after a refusal, so a guard judges
-// the wrapped script as well (`bash -c`, `pwsh -c|-Command`, `cmd /c`, `Start-Process`, `eval`, nested up to 3 deep).
+// the wrapped script as well (`bash -c`, `pwsh -c|-Command`, `cmd /c`, `Start-Process`, `eval`, `iex`, nested up to 3 deep).
 const WRAP_DEPTH = 3;
 
 /**
@@ -577,7 +646,8 @@ const ENV_SAMPLES = [
   '.env.production.local', '.env.staging.local', '.env.development.local', '.env.test.local',
 ];
 
-function expandBraces(p) {
+/** Bash's brace expansion of one word: `a/{b,c}` is `a/b` and `a/c`. */
+export function expandBraces(p) {
   const m = /\{([^{}]*)\}/.exec(p);
   if (!m) return [p];
   return m[1].split(',').flatMap((alt) => expandBraces(p.slice(0, m.index) + alt + p.slice(m.index + m[0].length)));

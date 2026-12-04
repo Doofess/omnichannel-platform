@@ -538,6 +538,19 @@ describe('git-guard: a cd to a folder it cannot resolve makes git writes there r
   }
 });
 
+describe('git-guard: an unquoted spaced cd is named in the reason, and `*>` is a redirect (#282, review round 3)', PARALLEL, () => {
+  it('names a cd whose folder has a space and no quotes when it refuses', () =>
+    refusedEverywhere(`cd ${path.join(wt, 'sub folder')} && git add a.txt`, { role: 'android', cwd: wt }, /a `cd` whose folder has a space and no quotes/));
+  for (const cmd of [
+    () => `cd "${wt}" *> $null; git add a.txt`,
+    () => `cd "${wt}" *>&1; git add a.txt`,
+    // Git Bash's backslash-escaped space keeps the folder one word.
+    () => `cd ${wt.replaceAll('\\', '/').replaceAll(' ', '\\ ')} && git add a.txt`,
+  ]) {
+    it(`allows a writer: ${cmd.toString().replace(/^\(\) => /, '')}`, () => allowedEverywhere(cmd(), { role: 'android', cwd: wt }));
+  }
+});
+
 describe("git-guard, every session: the --abort forms discard in the lead's checkout (#274, item 2)", PARALLEL, () => {
   for (const cmd of ['git merge --abort', 'git rebase --abort', 'git cherry-pick --abort', 'git revert --abort', 'git am --abort']) {
     it(`refuses: ${cmd}`, () => refusedEverywhere(cmd, {}, /--abort.*lead's checkout/));
