@@ -107,7 +107,8 @@ describe('recursive delete, every session: a checkout, its .git, the main checko
     ['PowerShell', `Remove-Item -Recurse -Force "${main}"`, /main checkout/i],
     ['Bash', `rm -rf "${posix(main)}"`, /main checkout/i],
     ['Bash', `rm -rf "${gitBash(main)}/"`, /main checkout/i],
-    ['PowerShell', `rd /s /q "${main.toUpperCase()}"`, /main checkout/i],
+    // Windows only: cmd's rd, and an upper-cased path names the folder only on a case-insensitive file system.
+    ...(process.platform === 'win32' ? [['PowerShell', `rd /s /q "${main.toUpperCase()}"`, /main checkout/i]] : []),
     ['PowerShell', `rmdir /s "${main}"`, /main checkout/i],
     ['Bash', `rm -rf "${posix(main)}"/*`, /checkout|\.git/i],
     // The stand-in home is in the same temp folder, so either place may be named.
@@ -295,7 +296,8 @@ describe('fix round 1: the folder and the targets the guard reads', () => {
     ['PowerShell', `Remove-Item @('${temp}\\t282\\x','${main}') -Recurse`, /main checkout/i],
     ['PowerShell', 'Remove-Item -Recurse -Force (Resolve-Path ..\\..)', /can't resolve/i],
     // Minors: a lone `/c` is the C: drive to rm, and prefixes run the delete all the same.
-    ['Bash', 'rm -rf dist /c', /\.claude|main checkout/i],
+    // Windows only: Git Bash's `/c` is the C: drive; on Linux it is a folder at the root (lib.mjs normalizePath).
+    ...(process.platform === 'win32' ? [['Bash', 'rm -rf dist /c', /\.claude|main checkout/i]] : []),
     ['Bash', `env X=1 rm -rf "${posix(main)}"`, /main checkout/i],
     ['Bash', `command rm -rf "${posix(main)}"`, /main checkout/i],
     ['Bash', `time -p rm -rf "${posix(main)}"`, /main checkout/i],

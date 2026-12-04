@@ -687,7 +687,11 @@ function scriptOf(seg, pipedIn) {
       if (PS_COMMAND.test(a) || PS_ENCODED.test(a)) return null;
       if (/^[-/](?:f|fi|fil|file)$/i.test(a)) return { file: args[k + 1] ?? '', lang: 'sh' };
       if (PS_VALUED.test(a)) k += 1;
-      else if (!/^[-/]/.test(a)) return name === 'pwsh' && SCRIPT_FILE.test(a) ? { file: a, lang: 'sh' } : null; // pwsh's default is -File
+      // Guard reason (PR #290 CI): no switch ends in a script's extension, so `/tmp/x.ps1` is the script, not a /Switch:
+      // Git Bash hands pwsh it as a Windows path, and every Linux path starts with `/`.
+      else if (!/^[-/]/.test(a) || (a.startsWith('/') && SCRIPT_FILE.test(a))) {
+        return name === 'pwsh' && SCRIPT_FILE.test(a) ? { file: a, lang: 'sh' } : null; // pwsh's default is -File
+      }
     }
     return null;
   }
