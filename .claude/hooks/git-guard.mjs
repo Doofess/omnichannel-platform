@@ -1161,8 +1161,8 @@ if (import.meta.main !== false || process.argv[1] === fileURLToPath(import.meta.
   (input) => {
     const command = input.tool_input?.command;
     if (typeof command !== 'string') return undefined;
-    // Guard reason (#300 review, item 1; owner, 2026-12-05, #312 item 1): while a merge leaves a guard module (one a
-    // shell-call guard loads, way-out.mjs's GUARD_MODULES) in conflict in the call's checkout, another guard there may
+    // Guard reason (#300 review, item 1; owner, 2026-12-05, #312 item 1): while a merge leaves a guard module (one the
+    // loader runs or one those import, way-out.mjs's GUARD_MODULES) in conflict in the call's checkout, a guard there may
     // load broken and refuse all but the loader's way out, so that way out (merge --abort, or checkout --ours of a
     // conflicted guard module) passes here for every role, or sim 0029's lock returns. A conflict only in another hook
     // module breaks no guard, so --abort stays the merger's there (discards(), #274's reason).

@@ -60,19 +60,22 @@ const gitOut = (cwd, args) => {
 };
 
 // Guard reason (owner, 2026-12-05, #312 item 1; #300 round 2, item 3): the way out opens only when a guard is broken,
-// so only a guard module counts: one a PreToolUse registration on Bash, PowerShell or Monitor runs (the loader and the
-// guards it names, in settings.json and the agent files) or one of the .claude/hooks modules those import, directly or
-// not. A conflict in any other hook module (session-start, worktree-create, after-edit-check), test or doc locks no
-// shell call, so it opens nothing. A list, not a computation: the merge that broke a guard may have left settings.json,
-// an agent file or the modules themselves in conflict, and parsing those then would close the way out exactly when it
-// is needed; test/load-guard.test.mjs ("way-out.mjs's guard modules") keeps the list equal to the registrations and
-// their imports.
+// so only a guard module counts: the loader, each guard it runs for any registration (any event and tool, in
+// settings.json and the agent files), and the .claude/hooks modules those import, directly or not; so the loader's
+// refusal, which offers this way out, and git-guard always agree. A conflict in a hook module the loader never runs
+// (session-start, worktree-create, after-edit-check), or in a test or doc, breaks no guard, so it opens nothing.
+// A list, not a computation: the merge that broke a guard may have left settings.json, an agent file or the modules
+// themselves in conflict, and parsing those then would close the way out exactly when it is needed;
+// test/load-guard.test.mjs ("way-out.mjs's guard modules") keeps the list equal to the registrations and their imports.
 export const GUARD_MODULES = Object.freeze([
   'agent-areas.mjs',
+  'agent-scope.mjs',
   'gh-reads.mjs',
   'git-guard.mjs',
   'guard-bash.mjs',
+  'guard-files.mjs',
   'lib.mjs',
+  'line-endings.mjs',
   'load-guard.mjs',
   'pre-commit.mjs',
   'recursive-delete.mjs',
@@ -114,7 +117,7 @@ export function wayOut(input) {
   const paths = args.filter((a) => a !== '--ours' && a !== '--theirs' && a !== '--');
   if (sides.length !== 1 || sides[0] !== '--ours' || paths.length === 0 || paths.some((p) => p.startsWith('-') || p.startsWith(':'))) return null;
   // Guard reason (#300 review, item 3; owner, 2026-12-05, #312 item 1): --ours on a file the merge did not leave in
-  // conflict drops its edits, and a conflicted module no shell-call guard loads breaks no guard, so only the conflicted
+  // conflict drops its edits, and a conflicted module the loader never runs breaks no guard, so only the conflicted
   // guard modules of the checkout whose guards are broken (this file's) may be checked out.
   const conflicts = guardsInConflict(HERE);
   return paths.every((p) => conflicts.includes(realKey(path.resolve(input.cwd, p)))) ? 'checkout' : null;
