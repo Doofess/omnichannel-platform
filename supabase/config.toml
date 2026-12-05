@@ -385,7 +385,9 @@ deno_version = 2
 # secret_key = "env(SECRET_VALUE)"
 
 [analytics]
-enabled = true
+# Off locally (#317): Vector restart-loops on Windows without the unauthenticated Docker tcp port, and Logflare only
+# backs the Studio Logs pages; together about 700 MB of RAM. `docker logs <container>` still shows each service's logs.
+enabled = false
 port = 54327
 # Configure one of the supported backends: `postgres`, `bigquery`.
 backend = "postgres"
