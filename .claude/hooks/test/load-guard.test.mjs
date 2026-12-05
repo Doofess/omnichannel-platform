@@ -380,6 +380,7 @@ describe("way-out.mjs's guard modules", () => {
     const settings = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8'));
     for (const group of settings.hooks?.PreToolUse ?? []) if (onShells(group.matcher)) for (const h of group.hooks ?? []) if (h.command === 'node') regs.push(...h.args.slice(0, 2));
     const AGENTS = path.join(ROOT, '.claude', 'agents');
+    let fromAgents = 0;
     for (const f of fs.readdirSync(AGENTS).filter((n) => n.endsWith('.md'))) {
       const fm = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(fs.readFileSync(path.join(AGENTS, f), 'utf8'))?.[1] ?? '';
       let event = '';
@@ -388,15 +389,19 @@ describe("way-out.mjs's guard modules", () => {
         event = /^\s*(PreToolUse|PostToolUse|[A-Z]\w*):\s*$/.exec(line)?.[1] ?? event;
         matcher = /^\s*-?\s*matcher:\s*"([^"]+)"/.exec(line)?.[1] ?? matcher;
         const args = /^\s*args:\s*(\[.*\])\s*$/.exec(line);
-        if (args && event === 'PreToolUse' && onShells(matcher)) regs.push(...JSON.parse(args[1]).slice(0, 2));
+        if (args && event === 'PreToolUse' && onShells(matcher)) {
+          regs.push(...JSON.parse(args[1]).slice(0, 2));
+          fromAgents += 1;
+        }
       }
     }
-    return regs;
+    return { regs, fromAgents };
   }
 
   it('are the shell-call guards, the loader and everything they import', async () => {
-    const regs = shellRegistrations();
+    const { regs, fromAgents } = shellRegistrations();
     assert.ok(regs.includes(LOADER), 'no shell registration through the loader found');
+    assert.ok(fromAgents > 0, 'no shell registration found in the agent files');
     const todo = [...new Set(regs.map((a) => (a === LOADER ? 'load-guard.mjs' : `${a}.mjs`)).filter((f) => fs.existsSync(path.join(HOOKS, f))))];
     const found = new Set();
     while (todo.length) {
