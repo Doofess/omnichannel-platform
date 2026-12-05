@@ -182,6 +182,23 @@ describe('worktree removal', () => {
       assert.equal(branchExists(main, 't1'), true);
     });
 
+    // PR #309 review: a worktree on the integration branch itself is contained by it, yet deleting it would lose the
+    // integration branch and any merge not pushed yet. Named plainly or as a full ref, it is the same branch.
+    for (const named of ['spec', 'refs/heads/spec', 'heads/spec']) {
+      it(`is kept when it is the integration branch itself, named ${named}`, () => {
+        const main = mainRepo();
+        const wt = addWorktree(main, 'integration', { branch: 'spec' });
+        git(wt, 'commit', '-q', '--allow-empty', '-m', 'merge not pushed yet');
+        const tip = git(wt, 'rev-parse', 'HEAD').trim();
+        const r = remove(main, wt, named);
+        assert.equal(r.status, 0, r.stderr);
+        assert.equal(fs.existsSync(wt), false);
+        assert.equal(branchExists(main, 'spec'), true);
+        assert.equal(git(main, 'rev-parse', 'refs/heads/spec').trim(), tip);
+        assert.match(r.stdout, /kept branch spec: it is the integration branch/);
+      });
+    }
+
     it('refuses an integration branch git cannot find, and deletes nothing', () => {
       const { main, wt } = ticket({ merged: true });
       const r = remove(main, wt, 'no-such-branch');

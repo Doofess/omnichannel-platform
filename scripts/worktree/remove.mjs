@@ -121,7 +121,14 @@ if (fs.existsSync(dir)) {
 }
 process.stdout.write(`[worktree-remove] removed ${dir}\n`);
 
-if (into && branch) {
+// The ref the integration branch's name resolves to (`refs/heads/...` for a local branch), compared as a ref, so
+// `spec`, `heads/spec` and `refs/heads/spec` all name the same branch.
+const intoRef = into ? git(['rev-parse', '--symbolic-full-name', integration], main).stdout.trim() : '';
+// Guard reason (PR #309 review): a worktree on the integration branch itself passes the containment check (a branch
+// contains itself), and deleting it would lose the integration branch and any merge not pushed yet.
+if (into && branch && intoRef === `refs/heads/${branch}`) {
+  process.stdout.write(`[worktree-remove] kept branch ${branch}: it is the integration branch, and only the worktree goes\n`);
+} else if (into && branch) {
   if (git(['merge-base', '--is-ancestor', `refs/heads/${branch}`, into.stdout.trim()], main).ok) {
     // -D, since this script has just checked the branch against the named integration branch, which `branch -d`
     // doesn't know (it checks HEAD and the upstream).

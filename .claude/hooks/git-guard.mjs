@@ -4,7 +4,8 @@
 // agent's role allows only the git verbs on its list (ROLE_OF, below); a writer's commit records only files in its area
 // (agent-areas.mjs), whatever tool wrote them. With a name, it also keeps that agent's recursive deletes inside its own
 // places (recursive-delete.mjs, DELETE_PLACES), and runs only gh reads (gh-reads.mjs): only the lead writes to GitHub.
-// The unnamed run applies that gh rule too whenever the payload names a subagent (agent_type), built-in ones included.
+// The unnamed run applies that gh rule too whenever the call runs in a subagent (the payload's agent_id), built-in ones
+// included; a main session started with `claude --agent` (agent_type, no agent_id) writes like the lead.
 // A writer's `git init` and local git on a probe repo run only in its own scratch folder (scratchVerdict, #303), each,
 // init included, as a plain call of its own (a plain `cd` before it is fine). Known limits there, outside the promise:
 // a Git Bash `/tmp/omni-scratch/...` path is refused (normalizePath maps only the `/c/` forms); GIT_TEMPLATE_DIR set by
@@ -1166,14 +1167,15 @@ if (import.meta.main !== false || process.argv[1] === fileURLToPath(import.meta.
     const out = wayOut(input);
     if ((out === 'abort' || out === 'checkout') && hooksInConflict(input.cwd).length) return undefined;
     const name = process.argv[2];
-    // The subagent the payload names (agent_type), absent only for the lead; the unnamed run knows it by nothing else.
-    const subagent = name ?? (input.agent_type ? String(input.agent_type) : undefined);
-    // Guard reason (owner, 2026-12-04): every subagent is GitHub read-only, built-in ones (general-purpose, Explore,
-    // Plan) included, so the unnamed run refuses a gh write whenever the payload names a subagent; it also backs up
-    // the roster agents' named runs.
+    // The subagent the call runs in: the payload has agent_id only inside one, and agent_type names its type. A main
+    // session started with `claude --agent <name>` has agent_type but no agent_id, and is no subagent.
+    const subagent = name ?? (input.agent_id ? String(input.agent_type || 'a subagent') : undefined);
+    // Guard reason (owner, 2026-12-04 and 2026-12-05): every subagent is GitHub read-only, built-in ones
+    // (general-purpose, Explore, Plan) included, so the unnamed run refuses a gh write whenever the payload has agent_id;
+    // a main session, `--agent` or not, writes like the lead. It also backs up the roster agents' named runs.
     if (ghReadOnly(subagent)) {
       const write = ghWrite(command, input.cwd, input.tool_name);
-      if (write) return refusal(name, write, GH_WHY, subagent);
+      if (write) return refusal(subagent, write, GH_WHY, subagent);
     }
     const role = name ? ROLE_OF[name] : undefined;
     // Guard reason (#282): only this hook learns the agent's name, so each roster agent's recursive deletes are kept to
