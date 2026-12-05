@@ -131,10 +131,36 @@ describe('git-guard, gh: the lead keeps its gh', () => {
   }
 });
 
+// The owner's ruling (2026-12-05): a subagent is a payload with agent_id. Claude Code also sets agent_type on a main
+// session started with `claude --agent <name>` (hooks docs, "Common input fields"), and that session writes like the lead.
+describe('git-guard, gh: the every-session run takes agent_id, not agent_type, as the mark of a subagent', () => {
+  /** The unnamed run's result for `command`, with exactly the payload fields `fields`. */
+  const payload = (command, fields, tool) => run(SCRIPT, { tool_name: tool, tool_input: { command }, cwd: repo, ...fields }, { env: { CLAUDE_PROJECT_DIR: repo } });
+  const CASES = [
+    ['a subagent (agent_type and agent_id)', { agent_type: 'general-purpose', agent_id: 'a1' }, 'deny'],
+    ['a subagent whose payload lacks agent_type (agent_id only)', { agent_id: 'a1' }, 'deny'],
+    ['a main session started with --agent (agent_type only)', { agent_type: 'fleetview' }, null],
+    ['the lead (neither)', {}, null],
+  ];
+  for (const [who, fields, decision] of CASES) {
+    it(`${decision ? 'refuses' : 'lets'} ${who} gh pr close, on every shell tool`, () => {
+      for (const tool of SHELLS) {
+        const r = payload('gh pr close 5', fields, tool);
+        assert.equal(decisionOf(r), decision, `${who} ${tool}: ${reasonOf(r)}${r.stderr}`);
+        assert.equal(r.status, 0, `${who} ${tool} exit`);
+      }
+    });
+  }
+  it("labels a subagent's gh refusal with its type, not every session", () => {
+    const r = payload('gh pr close 5', { agent_type: 'general-purpose', agent_id: 'a1' }, 'Bash');
+    assert.match(reasonOf(r), /^Refused by git-guard \(general-purpose\): /);
+  });
+});
+
 // The owner's ruling (2026-12-04): every subagent is GitHub read-only, built-in ones included; only the lead, whose
-// payload has no agent_type, writes. settings.json's unnamed run knows a subagent only by that field.
+// payload has no agent_id, writes.
 describe('git-guard, gh: the every-session run keeps every subagent GitHub read-only', () => {
-  /** The unnamed run's result for `command`, with the payload's agent_type `type` (none: the lead). */
+  /** The unnamed run's result for `command`, as a subagent of type `type` (none: the lead). */
   const unnamed = (command, type, tool = 'Bash') => {
     const input = { tool_name: tool, tool_input: { command }, cwd: repo };
     if (type) Object.assign(input, { agent_id: 'a1', agent_type: type });
@@ -150,7 +176,7 @@ describe('git-guard, gh: the every-session run keeps every subagent GitHub read-
       }
     });
   }
-  it('lets the lead, with no agent_type, write', () => {
+  it('lets the lead, with no agent_id, write', () => {
     for (const tool of SHELLS) assert.equal(decisionOf(unnamed('gh pr close 5', undefined, tool)), null, tool);
   });
   it("leaves gh --body-file out of a built-in subagent's git refusal, and keeps git commit -F", () => {
