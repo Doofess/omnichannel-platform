@@ -1,6 +1,7 @@
 // The way out of a merge that left hook files in conflict (#300, sim 0029): which shell calls pass while a guard is
 // broken. load-guard.mjs imports it only after a guard failed to load, and git-guard.mjs lets the same calls through
-// while its checkout's hook modules are in conflict. It lives apart from the loader so an edit here never touches the
+// while a guard module (GUARD_MODULES, below) is in conflict in the call's checkout; a conflict in any other hook module
+// opens nothing (owner, 2026-12-05, #312 item 1). It lives apart from the loader so an edit here never touches the
 // loader, and it imports only node's built-ins, so a conflict in another hook module never breaks it; if a conflict
 // breaks this file, the loader falls back to an exact `git merge --abort` or `git status`.
 // What it promises to catch: CLAUDE.md (The guards' promise). Known limits:
@@ -58,17 +59,35 @@ const gitOut = (cwd, args) => {
   return r.status === 0 ? r.stdout : null;
 };
 
-// Guard reason (#300 round 2, item 3): only a hook module beside the guards can break one; a conflicted test or doc
-// below .claude/hooks locks nothing, so it opens no way out.
-const HOOK_MODULE = /^\.claude\/hooks\/[^/]+\.mjs$/;
+// Guard reason (owner, 2026-12-05, #312 item 1; #300 round 2, item 3): the way out opens only when a guard is broken,
+// so only a guard module counts: one a PreToolUse registration on Bash, PowerShell or Monitor runs (the loader and the
+// guards it names, in settings.json and the agent files) or one of the .claude/hooks modules those import, directly or
+// not. A conflict in any other hook module (session-start, worktree-create, after-edit-check), test or doc locks no
+// shell call, so it opens nothing. A list, not a computation: the merge that broke a guard may have left settings.json,
+// an agent file or the modules themselves in conflict, and parsing those then would close the way out exactly when it
+// is needed; test/load-guard.test.mjs ("way-out.mjs's guard modules") keeps the list equal to the registrations and
+// their imports.
+export const GUARD_MODULES = Object.freeze([
+  'agent-areas.mjs',
+  'gh-reads.mjs',
+  'git-guard.mjs',
+  'guard-bash.mjs',
+  'lib.mjs',
+  'load-guard.mjs',
+  'pre-commit.mjs',
+  'recursive-delete.mjs',
+  'script-git.mjs',
+  'way-out.mjs',
+]);
+const GUARD_PATHS = new Set(GUARD_MODULES.map((f) => `.claude/hooks/${f}`));
 
-/** The hook modules (.claude/hooks/*.mjs) a merge left in conflict (`git ls-files -u`) in the checkout holding `dir`, as keys. */
-export function hooksInConflict(dir) {
+/** The guard modules (GUARD_MODULES) a merge left in conflict (`git ls-files -u`) in the checkout holding `dir`, as keys. */
+export function guardsInConflict(dir) {
   const top = typeof dir === 'string' ? gitOut(dir, ['rev-parse', '--show-toplevel'])?.trim() : null;
   if (!top) return [];
   const listed = gitOut(top, ['ls-files', '-u', '-z', '--', '.claude/hooks']) ?? '';
   const rels = new Set(listed.split('\0').filter(Boolean).map((entry) => entry.slice(entry.indexOf('\t') + 1)));
-  return [...rels].filter((rel) => HOOK_MODULE.test(rel)).map((rel) => realKey(path.join(top, rel)));
+  return [...rels].filter((rel) => GUARD_PATHS.has(rel)).map((rel) => realKey(path.join(top, rel)));
 }
 
 /**
@@ -83,8 +102,10 @@ export function wayOut(input) {
   const [sub, ...args] = w[1] === '--no-pager' ? w.slice(2) : w.slice(1);
   // `--output` writes a file, the one thing these read-only verbs can be made to do; git takes any unique prefix of it.
   if (['status', 'diff', 'log'].includes(sub)) return args.some((a) => a.startsWith('--ou')) ? null : 'read';
-  // Guard reason (owner, 2026-12-04, #274's reason): the abort passes in any checkout, the lead's included, so any
-  // agent can end the merge that broke the guards; the loader's refusal names the broken checkout.
+  // Guard reason (owner, 2026-12-05, #312 item 1, replacing 2026-12-04): the abort is a way out only while a guard is
+  // broken: the loader asks only once a guard failed to load, and git-guard only while a guard module is in conflict in
+  // the call's checkout (guardsInConflict); then any agent can end the merge, in any checkout, the lead's included, and
+  // the loader's refusal names the broken checkout. Otherwise git-guard keeps it the merger's (#274's reason).
   if (sub === 'merge') return args.length === 1 && args[0] === '--abort' ? 'abort' : null;
   if (sub !== 'checkout') return null;
   // Guard reason (#300 round 2, item 2): --theirs takes the merged-in side whole, which can silently drop the other
@@ -92,8 +113,9 @@ export function wayOut(input) {
   const sides = args.filter((a) => a === '--ours' || a === '--theirs');
   const paths = args.filter((a) => a !== '--ours' && a !== '--theirs' && a !== '--');
   if (sides.length !== 1 || sides[0] !== '--ours' || paths.length === 0 || paths.some((p) => p.startsWith('-') || p.startsWith(':'))) return null;
-  // Guard reason (#300 review, item 3): --ours on a file the merge did not leave in conflict drops its edits, so only
-  // the conflicted hook modules of the checkout whose guards are broken (this file's) may be checked out.
-  const conflicts = hooksInConflict(HERE);
+  // Guard reason (#300 review, item 3; owner, 2026-12-05, #312 item 1): --ours on a file the merge did not leave in
+  // conflict drops its edits, and a conflicted module no shell-call guard loads breaks no guard, so only the conflicted
+  // guard modules of the checkout whose guards are broken (this file's) may be checked out.
+  const conflicts = guardsInConflict(HERE);
   return paths.every((p) => conflicts.includes(realKey(path.resolve(input.cwd, p)))) ? 'checkout' : null;
 }

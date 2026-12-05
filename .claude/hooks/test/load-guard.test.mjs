@@ -293,13 +293,120 @@ describe("git-guard, while a merge leaves hooks files in conflict in the call's 
     assert.equal(decisionOf(r), 'deny');
   });
 
-  // Only a top-level hook module can break a guard; a conflicted test or README there locks nothing (#300 round 2, item 3).
+  // Only a guard module can break a guard; a conflicted test or README there locks nothing (#300 round 2, item 3).
   it("still refuses the lead's merge --abort when only a file below .claude/hooks, not a hook module, is in conflict", () => {
     for (const rel of ['.claude/hooks/test/x.test.mjs', '.claude/hooks/notes.md']) {
       const { repo, loader } = conflictedCheckout([rel], { real: true });
       const r = run(loader, lead('git merge --abort', repo), { args: ['git-guard'], cwd: repo, env: env(repo) });
       assert.equal(decisionOf(r), 'deny', rel);
     }
+  });
+
+  // The owner's ruling of 2026-12-05 (#312, item 1): the way out opens only when a module the shell-call guards load is
+  // in conflict; a conflict in a hook module whose failure locks no shell call leaves --abort the merger's alone.
+  /** git-guard's verdicts on an agent's call, under its agent file's named run and settings.json's unnamed one. */
+  const asAgent = (loader, repo, name, command) =>
+    [['git-guard', name], ['git-guard']].map((args) => ({ args, r: run(loader, agent(command, repo, name), { args, cwd: repo, env: env(repo) }) }));
+
+  describe('a conflict only in session-start.mjs, which no shell-call guard loads', () => {
+    const { repo, loader } = conflictedCheckout(['session-start.mjs'], { real: true });
+
+    it("refuses every role's merge --abort but the merger's, the lead's included", () => {
+      assert.equal(decisionOf(run(loader, lead('git merge --abort', repo), { args: ['git-guard'], cwd: repo, env: env(repo) })), 'deny', 'lead');
+      for (const name of ['omni-reviewer', 'test-runner', 'setup-writer']) {
+        for (const { args, r } of asAgent(loader, repo, name, 'git merge --abort')) assert.equal(decisionOf(r), 'deny', `${name} ${args.join(' ')}`);
+      }
+      for (const { args, r } of asAgent(loader, repo, 'merger', 'git merge --abort')) assert.equal(decisionOf(r), null, `merger ${args.join(' ')}: ${reasonOf(r)}`);
+    });
+
+    it('refuses checkout --ours of it', () => {
+      const command = 'git checkout --ours -- .claude/hooks/session-start.mjs';
+      assert.equal(decisionOf(run(loader, lead(command, repo), { args: ['git-guard'], cwd: repo, env: env(repo) })), 'deny', 'lead');
+      for (const { args, r } of asAgent(loader, repo, 'omni-reviewer', command)) assert.equal(decisionOf(r), 'deny', args.join(' '));
+    });
+  });
+
+  describe('a conflict only in pre-commit.mjs, a shell-call guard git-guard does not import', () => {
+    const { repo, loader } = conflictedCheckout(['pre-commit.mjs'], { real: true });
+
+    it("passes every role's way out, read-only roles and the lead included", () => {
+      for (const command of ['git merge --abort', 'git checkout --ours -- .claude/hooks/pre-commit.mjs']) {
+        assert.equal(decisionOf(run(loader, lead(command, repo), { args: ['git-guard'], cwd: repo, env: env(repo) })), null, `lead: ${command}`);
+        for (const name of ['omni-reviewer', 'setup-writer', 'merger']) {
+          for (const { args, r } of asAgent(loader, repo, name, command)) assert.equal(decisionOf(r), null, `${name} ${args.join(' ')}: ${command}: ${reasonOf(r)}`);
+        }
+      }
+    });
+  });
+
+  describe("a conflict in lib.mjs, which git-guard imports, so git-guard itself fails to load", () => {
+    const { repo, loader } = conflictedCheckout(['lib.mjs'], { real: true });
+
+    it("passes every role's way out through the loader, the merger's included", () => {
+      for (const command of ['git merge --abort', 'git checkout --ours -- .claude/hooks/lib.mjs']) {
+        for (const name of ['omni-reviewer', 'setup-writer', 'merger']) {
+          for (const { args, r } of asAgent(loader, repo, name, command)) assert.equal(decisionOf(r), null, `${name} ${args.join(' ')}: ${command}: ${reasonOf(r)}`);
+        }
+      }
+    });
+  });
+
+  describe('a conflict in guard-bash.mjs and session-start.mjs, with guard-bash failing to load', () => {
+    const { repo, loader } = conflictedCheckout(['guard-bash.mjs', 'session-start.mjs'], { real: true });
+    const load = (command) => run(loader, lead(command, repo), { args: ['guard-bash'], cwd: repo, env: env(repo) });
+
+    it('passes checkout --ours of the broken guard, and refuses it of the module no shell-call guard loads', () => {
+      assert.equal(decisionOf(load('git checkout --ours -- .claude/hooks/guard-bash.mjs')), null);
+      assert.equal(decisionOf(load('git checkout --ours -- .claude/hooks/session-start.mjs')), 'deny');
+      assert.equal(decisionOf(load('git checkout --ours -- .claude/hooks/guard-bash.mjs .claude/hooks/session-start.mjs')), 'deny');
+    });
+  });
+});
+
+// Config test (#312, item 1): way-out.mjs lists the guard modules, the hook modules whose failure locks a shell call:
+// each module a PreToolUse registration on Bash, PowerShell or Monitor runs, the loader included, and every hook module
+// those import, directly or not. This reads the real settings.json, agent files and imports, so a new registration or
+// import the list misses fails here.
+describe("way-out.mjs's guard modules", () => {
+  const ROOT = path.resolve(HOOKS, '..', '..');
+  const LOADER = '${CLAUDE_PROJECT_DIR}/.claude/hooks/load-guard.mjs';
+  const onShells = (matcher) => ['Bash', 'PowerShell', 'Monitor'].some((t) => new RegExp(`^(?:${matcher})$`).test(t));
+  /** The `./x.mjs` hook modules a module imports statically (the loader's dynamic import of its guard is its registration). */
+  const hookImports = (file) => [...fs.readFileSync(path.join(HOOKS, file), 'utf8').matchAll(/^\s*import\s+(?:[^'"()]*?\s+from\s+)?['"]\.\/([^'"/]+\.mjs)['"]/gm)].map((m) => m[1]);
+
+  /** The script and guard names of every PreToolUse registration on a shell tool, in settings.json and the agent files. */
+  function shellRegistrations() {
+    const regs = [];
+    const settings = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8'));
+    for (const group of settings.hooks?.PreToolUse ?? []) if (onShells(group.matcher)) for (const h of group.hooks ?? []) if (h.command === 'node') regs.push(...h.args.slice(0, 2));
+    const AGENTS = path.join(ROOT, '.claude', 'agents');
+    for (const f of fs.readdirSync(AGENTS).filter((n) => n.endsWith('.md'))) {
+      const fm = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(fs.readFileSync(path.join(AGENTS, f), 'utf8'))?.[1] ?? '';
+      let event = '';
+      let matcher = '';
+      for (const line of fm.split(/\r?\n/)) {
+        event = /^\s*(PreToolUse|PostToolUse|[A-Z]\w*):\s*$/.exec(line)?.[1] ?? event;
+        matcher = /^\s*-?\s*matcher:\s*"([^"]+)"/.exec(line)?.[1] ?? matcher;
+        const args = /^\s*args:\s*(\[.*\])\s*$/.exec(line);
+        if (args && event === 'PreToolUse' && onShells(matcher)) regs.push(...JSON.parse(args[1]).slice(0, 2));
+      }
+    }
+    return regs;
+  }
+
+  it('are the shell-call guards, the loader and everything they import', async () => {
+    const regs = shellRegistrations();
+    assert.ok(regs.includes(LOADER), 'no shell registration through the loader found');
+    const todo = [...new Set(regs.map((a) => (a === LOADER ? 'load-guard.mjs' : `${a}.mjs`)).filter((f) => fs.existsSync(path.join(HOOKS, f))))];
+    const found = new Set();
+    while (todo.length) {
+      const f = todo.pop();
+      if (found.has(f)) continue;
+      found.add(f);
+      todo.push(...hookImports(f));
+    }
+    const { GUARD_MODULES } = await import(pathToFileURL(path.join(HOOKS, 'way-out.mjs')).href);
+    assert.deepEqual([...(GUARD_MODULES ?? [])].sort(), [...found].sort());
   });
 });
 
