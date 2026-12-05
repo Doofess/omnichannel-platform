@@ -89,8 +89,8 @@ class TestPrompt:
     @pytest.mark.parametrize("off", OFF_SWITCHES)
     def test_review_off_write_filter_still_knows_what_was_there(self, tmp_path, on, off):
         """A turn baseline is still kept (HEAD, by the local patch for #314):
-        a full-file Write that keeps a risky call from before the prompt is
-        not reported as new."""
+        a full-file Write that keeps a risky call already in HEAD is not
+        reported as new."""
         repo = _repo(tmp_path)
         env = {**on, **off, "CLAUDE_PROJECT_DIR": str(repo)}
         (repo / "app.py").write_text(OLD + "# edited before the prompt\n")

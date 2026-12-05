@@ -59,9 +59,11 @@ def test_slow_untracked_listing_is_told_apart(repo, hook_env, tmp_path):
     assert m["ups_baseline_ms"] < m["ups_untracked_ms"]
 
 
-def test_slow_prompt_with_stop_review_off_lists_nothing(repo, hook_env, tmp_path):
+def test_slow_prompt_with_stop_review_off_takes_no_snapshot(repo, hook_env, tmp_path):
     # Local patch (#314, VENDOR.md): with the review off the stalling
-    # snapshot is never taken, so the prompt is fast and sends no row.
+    # snapshot is never taken, so the prompt is fast, sends no row and keeps
+    # HEAD, which a snapshot of the dirty tree would not be.
+    (repo / "app.py").write_text("print('changed')\n")
     env = {k: v for k, v in _slow(hook_env, tmp_path, SNAPSHOT).items()
            if k != "CLAUDE_CODE_REMOTE_SESSION_ID"}
     env["ENABLE_STOP_REVIEW"] = "0"

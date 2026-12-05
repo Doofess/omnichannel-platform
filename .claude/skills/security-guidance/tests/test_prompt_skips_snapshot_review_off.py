@@ -73,7 +73,8 @@ def in_process(tmp_path, monkeypatch):
     monkeypatch.setenv("SECURITY_WARNINGS_STATE_DIR", str(state_dir))
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
-    for name in ("CLAUDE_CODE_REMOTE_SESSION_ID", "ENABLE_CODE_SECURITY_REVIEW"):
+    for name in ("CLAUDE_CODE_REMOTE_SESSION_ID", "ENABLE_CODE_SECURITY_REVIEW",
+                 "CLAUDE_PROJECT_DIR"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(hook, "ENABLE_STOP_REVIEW", False)
     return hook, {"SECURITY_WARNINGS_STATE_DIR": str(state_dir)}
