@@ -915,7 +915,10 @@ def handle_user_prompt_submit(input_data):
 
     def _head_baseline(repo_cwd):
         # capture_git_baseline's own answer for a clean tree, without the
-        # snapshot (#314).
+        # snapshot (#314). Resets the failure and index-count records as
+        # capture_git_baseline does: the prompt reads both afterwards.
+        diffstate.last_baseline_fail = 0
+        diffstate.last_index_entries = None
         return None if gitutil._stay_out(repo_cwd) else _git_rev_parse_head(repo_cwd)
 
     def _capture(repo_cwd):

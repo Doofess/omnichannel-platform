@@ -63,18 +63,45 @@ def test_review_off_keeps_head_as_the_baseline(tmp_path, env, off):
     assert state["head_at_capture"] == head
 
 
-def test_review_off_never_calls_the_snapshot(tmp_path, monkeypatch):
+@pytest.fixture
+def in_process(tmp_path, monkeypatch):
+    """The hook module with the Stop review off, isolated like hook_env:
+    its own state folder and git config, no remote session."""
     import security_reminder_hook as hook
-    repo = _dirty_repo(tmp_path)
     state_dir = tmp_path / "state"
     state_dir.mkdir()
     monkeypatch.setenv("SECURITY_WARNINGS_STATE_DIR", str(state_dir))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    for name in ("CLAUDE_CODE_REMOTE_SESSION_ID", "ENABLE_CODE_SECURITY_REVIEW"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(hook, "ENABLE_STOP_REVIEW", False)
+    return hook, {"SECURITY_WARNINGS_STATE_DIR": str(state_dir)}
+
+
+def test_review_off_never_calls_the_snapshot(tmp_path, monkeypatch, in_process):
+    hook, env = in_process
+    repo = _dirty_repo(tmp_path)
     calls = []
     monkeypatch.setattr(hook, "capture_git_baseline", lambda cwd: calls.append(cwd))
     with pytest.raises(SystemExit):
         hook.handle_user_prompt_submit(ups_payload(repo))
     assert calls == []
+    assert _state(env)["baseline_sha"] == git(repo, "rev-parse", "HEAD").strip()
+
+
+def test_review_off_stores_no_earlier_baseline_failure(tmp_path, monkeypatch, in_process):
+    """The snapshot's failure record is reset by the HEAD baseline too, so a
+    failure left from an earlier capture in the process is not stored."""
+    import diffstate
+    hook, env = in_process
+    repo = _dirty_repo(tmp_path)
+    monkeypatch.setattr(diffstate, "last_baseline_fail", 1)
+    monkeypatch.setattr(diffstate, "last_index_entries", 7)
+    with pytest.raises(SystemExit):
+        hook.handle_user_prompt_submit(ups_payload(repo))
+    assert "baseline_fail" not in _state(env)
+    assert diffstate.last_index_entries is None
 
 
 def test_review_off_write_filter_still_knows_what_was_committed(tmp_path, env):
