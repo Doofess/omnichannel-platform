@@ -1010,8 +1010,8 @@
     },
     {
       "path": "supabase/config.toml",
-      "bytes": 16255,
-      "sha256": "be109c358e7069ef7b6667b6d723d37e2618896ffb6cc535a49c54592a7b2d94"
+      "bytes": 16083,
+      "sha256": "00275285fc97da4d24c9dc88325bb919fecbe4a1e3fd21285063ed699cdffaf6"
     },
     {
       "path": "supabase/migrations/20261019000100_foundation.sql",
