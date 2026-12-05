@@ -72,9 +72,90 @@ function toolPath(repo, rel) {
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
 const shown = (repo, p) => toPosix(path.relative(repo, p));
 
-// ---------- TypeScript: the tsconfig projects nearest the file, the same `tsc -p` the repo's typecheck runs ----------
+// ---------- TypeScript: the nearest tsconfig projects that include the file, the same `tsc -p` the repo's typecheck runs ----------
 
+/** A tsconfig's JSON, read past its comments and trailing commas; null when it can't be read. */
+function readJsonc(file) {
+  try {
+    const text = fs.readFileSync(file, 'utf8');
+    let out = '';
+    for (let i = 0; i < text.length; i += 1) {
+      const c = text[i];
+      if (c === '"') {
+        const start = i;
+        for (i += 1; i < text.length && text[i] !== '"'; i += 1) if (text[i] === '\\') i += 1;
+        out += text.slice(start, i + 1);
+      } else if (text.startsWith('//', i)) {
+        while (i < text.length && text[i] !== '\n') i += 1;
+        out += '\n';
+      } else if (text.startsWith('/*', i)) {
+        const end = text.indexOf('*/', i + 2);
+        i = end < 0 ? text.length : end + 1;
+      } else out += c;
+    }
+    return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The `files`, `include` and `exclude` that decide a config's files, each with the folder its paths are relative to:
+ * a config without its own takes them from the config it extends, as tsc does.
+ */
+function fileSpecs(config, seen = new Set()) {
+  const json = readJsonc(config);
+  if (!json || seen.has(config)) return null;
+  seen.add(config);
+  const dir = path.dirname(config);
+  const own = (key) => (Array.isArray(json[key]) ? { dir, list: json[key] } : undefined);
+  let specs = { files: own('files'), include: own('include'), exclude: own('exclude') };
+  const parents = (Array.isArray(json.extends) ? json.extends : [json.extends]).filter((e) => typeof e === 'string' && e.startsWith('.'));
+  for (const parent of parents.reverse()) {
+    const file = path.resolve(dir, /\.json$/i.test(parent) ? parent : `${parent}.json`);
+    const inherited = fileSpecs(file, seen);
+    if (inherited) specs = Object.fromEntries(Object.entries(specs).map(([k, v]) => [k, v ?? inherited[k]]));
+  }
+  return specs;
+}
+
+/** A tsconfig path pattern as a whole-path regex: a last segment with no wildcard or extension is a folder. */
+function specRegex(dir, spec) {
+  let p = toPosix(path.resolve(dir, spec)).replace(/\/$/, '');
+  const last = p.slice(p.lastIndexOf('/') + 1);
+  const folder = !/[*?]/.test(last) && !last.includes('.');
+  if (folder) p += '/**/*';
+  const body = p
+    .split(/(\*\*\/|\*|\?)/)
+    .map((part) => ({ '**/': '(?:[^/]+/)*', '*': '[^/]*', '?': '[^/]' })[part] ?? part.replace(/[.+^${}()|[\]\\]/g, '\\$&'))
+    .join('');
+  return new RegExp(`^${body}$`, process.platform === 'win32' ? 'i' : '');
+}
+
+/** Whether a config's own file list takes in `abs`; a config that can't be read counts as taking it in. */
+function includes(config, abs) {
+  const specs = fileSpecs(config);
+  // Guard reason: a config this check can't read is run rather than skipped, so its errors are never hidden.
+  if (!specs) return true;
+  const file = toPosix(abs);
+  const hit = (s) => s?.list.some((spec) => typeof spec === 'string' && specRegex(s.dir, spec).test(file));
+  if (specs.files?.list.some((f) => typeof f === 'string' && samePath(path.resolve(specs.files.dir, f), abs))) return true;
+  const include = specs.include ?? (specs.files ? undefined : { dir: path.dirname(config), list: ['**/*'] });
+  if (!hit(include)) return false;
+  return specs.exclude ? !hit(specs.exclude) : !/\/node_modules\//.test(file);
+}
+
+/**
+ * The configs whose file lists take in `abs`: one for a file of one part, every one for a file they share.
+ * When none does, all of them, since a file that no config lists can still be compiled through an import.
+ */
 function tsconfigsFor(abs, repo) {
+  const near = nearestTsconfigs(abs, repo);
+  const own = near.filter((c) => includes(c, abs));
+  return own.length ? own : near;
+}
+
+function nearestTsconfigs(abs, repo) {
   const found = walkUp(path.dirname(abs), (d) => {
     let names = [];
     try {

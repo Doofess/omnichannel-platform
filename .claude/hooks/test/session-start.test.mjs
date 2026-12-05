@@ -5,7 +5,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { JDK, SYSTEM_IMAGE } from '../../../scripts/android/sdk.mjs';
 import { KOTLIN_LSP_VERSION as KOTLIN_VERSION } from '../../skills/kotlin-lsp/kotlin-lsp.mjs';
-import { cleanup, git, hook, makeRepo, run, tmpDir, write } from './_helpers.mjs';
+import { cleanup, git, hook, isWin, makeRepo, pathWithoutGitleaks, run, tmpDir, write } from './_helpers.mjs';
 
 after(cleanup);
 
@@ -36,11 +36,22 @@ function homeDir({ gate = true } = {}) {
   return dir;
 }
 
+// Windows keeps PATH under whatever case it was created with ('Path' as a rule); a second key would be a second PATH.
+const PATH_KEY = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+const GITLEAKS_EXE = process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks';
+
+/** PATH with a stand-in gitleaks first (the hook only looks for the file), so the note doesn't depend on the PC's. */
+function gitleaksOnPath() {
+  const dir = tmpDir('ss-gitleaks-');
+  fs.writeFileSync(path.join(dir, GITLEAKS_EXE), '');
+  return { [PATH_KEY]: `${dir}${path.delimiter}${process.env[PATH_KEY] ?? ''}` };
+}
+
 function ctxOf(cwd, { env = {}, lad = localAppData(), home = homeDir() } = {}) {
   const r = run(
     SCRIPT,
     { cwd, hook_event_name: 'SessionStart' },
-    { env: { LOCALAPPDATA: lad, USERPROFILE: home, HOME: home, CLAUDE_CONFIG_DIR: '', ...env } },
+    { env: { LOCALAPPDATA: lad, USERPROFILE: home, HOME: home, CLAUDE_CONFIG_DIR: '', ...gitleaksOnPath(), ...env } },
   );
   assert.equal(r.status, 0, r.stderr);
   if (!r.stdout.trim()) return '';
@@ -291,9 +302,6 @@ function avdDir({ device = true } = {}) {
   return dir;
 }
 
-// Windows keeps PATH under whatever case it was created with ('Path' as a rule); a second key would be a second PATH.
-const PATH_KEY = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
-
 /** A PATH whose first `java` is node, which answers `-version` with an error, so PATH has no Java 17. */
 function noJavaPath() {
   const dir = tmpDir('ss-java-');
@@ -303,7 +311,7 @@ function noJavaPath() {
   } catch {
     fs.copyFileSync(process.execPath, java);
   }
-  return `${dir}${path.delimiter}${process.env[PATH_KEY] ?? ''}`;
+  return `${dir}${path.delimiter}${gitleaksOnPath()[PATH_KEY]}`;
 }
 
 /**
@@ -369,6 +377,74 @@ describe('session-start: Android toolchain warning', () => {
   });
 });
 
+// With no gitleaks the pre-commit hook refuses every commit (#291 story 38). "Missing" means where that hook looks:
+// PATH, then on Windows WinGet's folder under LOCALAPPDATA (CLAUDE_HOOK_NO_GITLEAKS_FALLBACK turns that look off).
+const NO_GITLEAKS = { ...pathWithoutGitleaks(), LOCALAPPDATA: '', CLAUDE_HOOK_NO_GITLEAKS_FALLBACK: '1' };
+
+describe('session-start: gitleaks warning', () => {
+  it('warns when gitleaks is neither on PATH nor in WinGet\'s folder, and gives the install command', () => {
+    const ctx = ctxOf(repo(), { env: NO_GITLEAKS });
+    assert.match(ctx, /^gitleaks is not installed/m);
+    assert.match(ctx, /winget install Gitleaks\.Gitleaks -e/);
+  });
+
+  it('is quiet when gitleaks is on PATH', () => {
+    assert.doesNotMatch(ctxOf(repo()), /gitleaks/);
+  });
+
+  for (const where of ['Links', 'Packages/Gitleaks.Gitleaks_Microsoft.Winget.Source_8wekyb3d8bbwe']) {
+    it(`is quiet when gitleaks is only in WinGet's ${where.split('/')[0]} folder, where the pre-commit hook finds it`, { skip: !isWin && 'WinGet is Windows only' }, () => {
+      const lad = localAppData();
+      write(lad, `Microsoft/WinGet/${where}/gitleaks.exe`, '');
+      const { CLAUDE_HOOK_NO_GITLEAKS_FALLBACK, LOCALAPPDATA, ...env } = NO_GITLEAKS;
+      assert.doesNotMatch(ctxOf(repo(), { lad, env: { ...env, CLAUDE_HOOK_NO_GITLEAKS_FALLBACK: '' } }), /gitleaks/);
+    });
+  }
+});
+
+// A clone carries no user.email of its own, and with none in the global config either a writer's first commit fails
+// (#291 story 39). The global and system config files are swapped for an empty one, so the PC's own can't fill the gap.
+function identityEnv() {
+  return { GIT_CONFIG_GLOBAL: write(tmpDir('ss-gitcfg-'), 'gitconfig', ''), GIT_CONFIG_NOSYSTEM: '1' };
+}
+
+/** A clone of a temp repo: git copies no local config, so its user.email is unset. */
+function cloneOf(src) {
+  const dir = path.join(tmpDir('ss-clone-'), 'clone');
+  git(src, 'clone', '-q', '-c', 'core.autocrlf=false', src, dir);
+  return dir;
+}
+
+describe('session-start: commit identity warning', () => {
+  it('warns in a clone with no user.email, and gives the git config command', () => {
+    const ctx = ctxOf(cloneOf(repo()), { env: identityEnv() });
+    assert.match(ctx, /^This clone has no git user\.email/m);
+    assert.match(ctx, /git config user\.email "/);
+  });
+
+  it('warns when user.email is set but empty', () => {
+    const dir = repo();
+    git(dir, 'config', 'user.email', '');
+    assert.match(ctxOf(dir, { env: identityEnv() }), /^This clone has no git user\.email/m);
+  });
+
+  it('is quiet when the clone sets user.email', () => {
+    assert.doesNotMatch(ctxOf(repo(), { env: identityEnv() }), /user\.email/);
+  });
+
+  it('is quiet when only the global config sets user.email, since git commits with it', () => {
+    const env = identityEnv();
+    fs.writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\n\temail = t@example.com\n');
+    assert.doesNotMatch(ctxOf(cloneOf(repo()), { env }), /user\.email/);
+  });
+
+  it('with gitleaks and user.email both present, gives neither warning', () => {
+    const ctx = ctxOf(repo(), { env: identityEnv() });
+    assert.doesNotMatch(ctx, /gitleaks|user\.email/);
+    assert.equal(ctx, 'Branch work, 0 uncommitted files.');
+  });
+});
+
 describe('session-start: import failure', () => {
   it('still prints the note when the kotlin-lsp module cannot be imported', () => {
     // A copy of the hook and lib.mjs with no ../skills/kotlin-lsp next to them.
@@ -379,7 +455,7 @@ describe('session-start: import failure', () => {
     fs.copyFileSync(hook('lib.mjs'), path.join(hooksDir, 'lib.mjs'));
     const dir = repo();
     const home = homeDir();
-    const r = run(path.join(hooksDir, 'session-start.mjs'), { cwd: dir }, { env: { LOCALAPPDATA: localAppData({ installed: false }), USERPROFILE: home, HOME: home } });
+    const r = run(path.join(hooksDir, 'session-start.mjs'), { cwd: dir }, { env: { LOCALAPPDATA: localAppData({ installed: false }), USERPROFILE: home, HOME: home, ...gitleaksOnPath() } });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.json.hookSpecificOutput.additionalContext, 'Branch work, 0 uncommitted files.');
   });

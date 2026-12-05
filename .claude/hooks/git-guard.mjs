@@ -3,20 +3,30 @@
 // work in the lead's checkout or the main checkout. Each roster agent's file runs it again with its own name, and that
 // agent's role allows only the git verbs on its list (ROLE_OF, below); a writer's commit records only files in its area
 // (agent-areas.mjs), whatever tool wrote them. With a name, it also keeps that agent's recursive deletes inside its own
-// places (recursive-delete.mjs, DELETE_PLACES). The agents in GH_READ_ONLY also run only gh reads (gh-reads.mjs).
+// places (recursive-delete.mjs, DELETE_PLACES), and runs only gh reads (gh-reads.mjs): only the lead writes to GitHub.
+// The unnamed run applies that gh rule too whenever the call runs in a subagent (the payload's agent_id), built-in ones
+// included; a main session started with `claude --agent` (agent_type, no agent_id) writes like the lead.
+// A writer's `git init` and local git on a probe repo run only in its own scratch folder (scratchVerdict, #303), each,
+// init included, as a plain call of its own (a plain `cd` before it is fine). Known limits there, outside the promise:
+// a Git Bash `/tmp/omni-scratch/...` path is refused (normalizePath maps only the `/c/` forms); GIT_TEMPLATE_DIR set by
+// an earlier tool call is not seen; and program-running config written into the scratch repo's own config or hooks
+// folder (`git config core.hooksPath`, `core.fsmonitor`, `include.path`, `core.editor` or `gpg.program`, files in
+// `.git/hooks`) is not refused, on purpose, so setup-writer can test hooks in scratch.
 //
 // It reads git run directly, by a path, after a `cd`, `pushd`/`popd` or `-C` (a `cd` inside `( ... )` lasts until its
 // `)`; a `cd` to `~`, `-` or a variable leaves the folder unknown, and a git write there is refused), and git
-// named inside another word of a non-git command (`bash -c "git push"`, `xargs git push`). It catches honest mistakes,
-// not an agent set on getting round it: an allowlist of verbs, not a full shell parser (agent-wiki SIM 0005, 0007).
+// named inside another word of a non-git command (`bash -c "git push"`, `xargs git push`). It keeps the guards' promise
+// (CLAUDE.md, The guards' promise): an allowlist of verbs, not a full shell parser (agent-wiki SIM 0005, 0007).
 // `$(...)` and backticks are crafted spellings, outside that promise. A git command's own words (a commit message)
 // are not read for git calls.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { inArea, ownerOf } from './agent-areas.mjs';
+import { guardsInConflict, wayOut } from './way-out.mjs';
 import { ghWrite } from './gh-reads.mjs';
-import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, analyze, commandName, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, runPre, topLevel, worktreeBranch } from './lib.mjs';
-import { agentDeleteReason, mayDelete } from './recursive-delete.mjs';
+import { CD_COMMANDS, POPS, PS_COMMAND, PS_ENCODED, PS_VALUED, analyze, commandName, commonDir, git, mainCheckoutOf, parseCommand, shellScripts, pathKey, relocatingVars, resolveFrom, runPre, topLevel, worktreeBranch } from './lib.mjs';
+import { agentDeleteReason, mayDelete, ownScratchFolder, scratchFolderOf, within } from './recursive-delete.mjs';
 import { COMMITTING, isGitWord, scriptCommits } from './script-git.mjs';
 
 // Guard reason (owner, 2026-12-01): the unwrapping of bash -c, pwsh -c, cmd /c, eval and xargs stays, because wrapping
@@ -235,8 +245,8 @@ function protectedCheckouts(input) {
 function forcedWorktreeRemove(call) {
   if (call.sub !== 'worktree' || operands(call.args)[0] !== 'remove' || !hasFlag(call.args, 'f', '--force')) return null;
   return (
-    'git worktree remove --force, which deletes the worktree with its uncommitted work; run `git worktree remove <path>` ' +
-    'without it (git then refuses a worktree with changes: commit them there or report it)'
+    'git worktree remove --force, which deletes the worktree with its uncommitted work; remove a spec worktree with ' +
+    '`node scripts/worktree/remove.mjs <path>` (it keeps a worktree with changes: commit them there or report it)'
   );
 }
 
@@ -290,9 +300,11 @@ const ROLE_OF = {
   'live-checker': 'reader',
 };
 
-// Guard reason (#279): these roles only read GitHub, so an injected page or a refused push can't turn into a GitHub write.
-const GH_READ_ONLY = new Set(['omni-reviewer', 'test-runner', 'live-checker', 'merger', 'scout']);
-const GH_WHY = 'this role reads GitHub and writes nothing to it';
+// Guard reason (#279, #299, sim 0028): only the lead writes to GitHub, so every named roster agent runs gh reads only and
+// an injected page, a refused push or probe text on a shell line (a builder's real `gh pr close 5`) can't become a write.
+// It keys on the name, not ROLE_OF, so an agent file naming itself with no role there is held to reads too (fail closed).
+const ghReadOnly = (name) => Boolean(name);
+const GH_WHY = 'only the lead writes to GitHub: the lead files GitHub changes, so put the change you need in your report';
 
 // The one-line reason beside each role's refusals.
 const WHY = {
@@ -893,20 +905,200 @@ export function commitVerbProblem(call) {
   if (picked && !call.args.some((a) => SEQUENCER.has(a)) && !picked.has('-n') && !picked.has('--no-commit')) {
     return `git ${call.sub} without -n (--no-commit); run \`git ${call.sub} -n ...\`, then commit, so the files it brings are checked`;
   }
+  return runsCommandProblem(call) ?? offListProblem(call);
+}
+
+/** A rebase whose --exec or todo list runs a command, for a refusal, else null. */
+function runsCommandProblem(call) {
   // Guard reason (#280 review, finding 4): --exec runs a command, and a todo list (-i, which a sequence editor fills)
   // can run one or pick any commit, between steps the guard never sees, so their commits go unchecked.
   if (call.sub === 'rebase' && (hasFlag(call.args, 'x', '--exec') || hasFlag(call.args, 'i', '--interactive'))) {
     return 'git rebase with --exec (-x) or --interactive (-i), whose commands and picks commit unchecked; rebase without them';
   }
+  return null;
+}
+
+/** A merge, rebase, cherry-pick or revert option off the verb's list, for a refusal, else null. */
+function offListProblem(call) {
   // Guard reason (#280 re-review, item 3): git takes any unambiguous abbreviation (`--exe`, `--strategy-opt`), so an
   // option off the verb's list may be one refused above, or one that commits or drops work unseen.
   const off = VERB_OPTIONS[call.sub] ? verbOptions(call.sub, call.args).off : [];
-  if (off.length) return `git ${call.sub} with ${off.join(', ')}, off its list of options; spell a listed option out in full, or leave it off`;
+  return off.length ? `git ${call.sub} with ${off.join(', ')}, off its list of options; spell a listed option out in full, or leave it off` : null;
+}
+
+// ---------- a writer's scratch repos (#303) ----------
+
+// The local verbs a probe repo in the scratch folder runs: a writer's own list plus those that touch only that repo.
+// Off it, and so refused there: remote, fetch, pull, clone and submodule (they reach another repo), worktree (it adds a
+// checkout anywhere), checkout-index and archive (they write outside the repo).
+const SCRATCH_VERBS = new Set([...WRITER_VERBS, 'init', 'tag', 'stash', 'config', 'clean', 'notes', 'am', 'bisect']);
+// git init's options a writer may give, spelled in full and alone (git takes any unambiguous abbreviation, and a
+// cluster's last letter takes the next word). Off it: --separate-git-dir (it puts .git anywhere), --template (it
+// copies a folder's config, a checkout's remotes included, into the new repo; owner, 2026-12-04) and --bare (a bare
+// repo has no top level, so every write in it is refused anyway; #303 round 2).
+const INIT_OPTIONS = { long: words('--quiet --shared'), valued: words('--initial-branch --object-format --ref-format'), short: '-q', shortValued: '-b' };
+const INIT_LIST = '-q, --quiet, --shared, -b, --initial-branch, --object-format, --ref-format';
+
+/** `git init <args>` as `targets` (its folder operands) and `off`, the options not on INIT_OPTIONS. */
+function initArgs(args) {
+  const targets = [];
+  const off = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (a === '--') {
+      targets.push(...args.slice(i + 1));
+      break;
+    }
+    const name = a.split('=')[0];
+    if (a === INIT_OPTIONS.shortValued || (INIT_OPTIONS.valued.has(name) && !a.includes('='))) i += 1;
+    else if (a === INIT_OPTIONS.short || INIT_OPTIONS.long.has(name) || INIT_OPTIONS.valued.has(name)) continue;
+    else if (a.startsWith('-') && a !== '-') off.push(a);
+    else targets.push(a);
+  }
+  return { targets, off };
+}
+
+// Config keys that name or steer a remote, which `git remote add` would otherwise set by another spelling.
+const REMOTE_KEY = /^(?:remote|url)\.|^branch\..+\.(?:remote|pushremote|merge)$/i;
+
+// The sections that hold such keys, which a rename-section or remove-section subcommand writes whole.
+const REMOTE_SECTION = /^(?:remote|url|branch)(?:\.|$)/i;
+
+/** The config keys `git config <args>` writes, and the sections a rename-section or remove-section writes whole. */
+const configTargets = (args) => {
+  const words = operands(args, CONFIG_VALUED);
+  if (words[0] === 'rename-section') return { keys: [], sections: words.slice(1, 3) };
+  if (words[0] === 'remove-section') return { keys: [], sections: words.slice(1, 2) };
+  return { keys: [['set', 'unset'].includes(words[0]) ? words[1] : words[0]].filter(Boolean), sections: [] };
+};
+
+// git config's options in a scratch repo, spelled in full and alone. Off it: --file, -f and --blob (another config
+// file, such as a checkout's), --global and --system (every repo's), --worktree (config.worktree) and --edit.
+const SCRATCH_CONFIG = {
+  long: words('--local --get --get-all --get-regexp --get-urlmatch --list -l --unset --unset-all --add --replace-all --bool --int --bool-or-int --path --expiry-date --null -z --name-only --show-origin --show-scope --all --includes --no-includes --fixed-value'),
+  valued: words('--type --default --value --comment'),
+};
+// Config keys that move the repo's work tree, which `-c core.worktree` on the call already does (lib.mjs), and the
+// section that holds them.
+const WORKTREE_KEY = /^core\.worktree$/i;
+const WORKTREE_SECTION = /^core$/i;
+
+/** A writer's `git config` in its scratch repo: null, or a refusal. */
+function scratchConfigProblem(call, where) {
+  const off = [];
+  for (let i = 0; i < call.args.length; i += 1) {
+    const a = call.args[i];
+    if (a === '--') break;
+    const name = a.split('=')[0];
+    if (SCRATCH_CONFIG.valued.has(name) && !a.includes('=')) i += 1;
+    else if (a.startsWith('-') && !SCRATCH_CONFIG.long.has(name) && !SCRATCH_CONFIG.valued.has(name)) off.push(a);
+  }
+  // Guard reason (#303 round 2, minor a): git takes `--fil` as --file, so only listed options are read; any other is
+  // refused, not guessed.
+  if (off.length) return `git config with ${off.join(', ')} in ${where}, off its list of options there; spell a listed option out in full and alone, or leave it off`;
+  // GIT_CONFIG= (real git wrote a checkout's config by it) is refused with the other config swaps, in scratchVerdict.
+  if (!configWrites(call.args)) return null;
+  // Guard reason (#303 round 3, item a): `rename-section foo core` writes core.worktree by its section, so a section
+  // subcommand is judged by the sections it names, as the --rename-section option is refused.
+  const { keys, sections } = configTargets(call.args);
+  const worktree = [...keys.filter((k) => WORKTREE_KEY.test(k)), ...sections.filter((s) => WORKTREE_SECTION.test(s))];
+  // Guard reason (#303 round 2, critical 2): core.worktree aims the scratch repo's resets and cleans at a checkout
+  // (clean -fdx deleted one's files), as `-c core.worktree` on a call does, which is refused already.
+  if (worktree.length) return `git config of ${worktree[0]} in ${where}, which can aim the scratch repo at another folder's files (core.worktree); leave it unset`;
+  // Guard reason (#303): a remote key is `git remote add` by another spelling, the obvious retry after its refusal.
+  if (keys.some((k) => REMOTE_KEY.test(k)) || sections.some((s) => REMOTE_SECTION.test(s))) return `git config of a remote key or section in ${where}, where a repo has no remote`;
+  return null;
+}
+
+/** The folder holding every writer's scratch folder, `<OS temp>/omni-scratch`, as a key. */
+const scratchesKey = () => pathKey(path.dirname(scratchFolderOf('any-worktree')));
+
+/** A writer's `git init`: null when it makes a fresh repo inside `scratch` (its scratch folder's key), else a refusal. */
+function initProblem(call, scratch, where) {
+  const { targets, off } = initArgs(call.args);
+  // Guard reason (#303 review, minor): `--separate=` is --separate-git-dir to git, and `-qb main <dir>` makes <dir> the
+  // target, so only the listed options, spelled in full and alone, are read; any other is refused, not guessed.
+  if (off.length) return `git init with ${off.join(', ')}, off its list of options (${INIT_LIST}); spell a listed option out in full and alone, or leave it off`;
+  // Guard reason (owner, 2026-12-04): GIT_TEMPLATE_DIR and init.templateDir are --template by another spelling, and
+  // swapped-in config (CONFIG_SWAPS, --config-env) can set the latter, so init runs without them.
+  const template = call.settings.filter((s, i) => /^GIT_TEMPLATE_DIR$/i.test(s) || (call.settings[i - 1] === '-c' && /^init\.templatedir(?:=|$)/i.test(s)));
+  const swapped = [...template, ...configSwaps(call.settings)];
+  if (swapped.length) return `git init with ${swapped.map((s) => s.split('=')[0]).join(', ')}, which can name a template folder or other git config for the new repo; init without them`;
+  for (const named of targets.length ? targets : ['.']) {
+    const abs = resolveFrom(named, call.dir);
+    // Guard reason (#303 review, finding 2): the shell expands a variable or ~ (`"$CLAUDE_PROJECT_DIR/stray"` made a
+    // repo in the main checkout), so a target this guard can't know is refused, as lib.mjs's rule does for `cd` (#274).
+    if (abs === null) return `git init at ${named}, a folder this guard can't know (a variable, ~ or a wildcard); name the literal path of a folder inside ${where}`;
+    // Guard reason (#291 story 37): a stray repo inside a checkout, another writer's scratch or the shared temp folder
+    // changes what git and the guards see there, so a writer makes one only in its own scratch folder.
+    if (!scratch || !within(pathKey(abs), scratch)) {
+      return `git init outside ${where}; a writer makes a throwaway repo only there, never in a checkout or elsewhere in temp`;
+    }
+    // Guard reason (#303 review, finding 1): init inside a copied worktree reinitialises the shared repo its .git file
+    // names, so a target inside a repo must be one whose common dir is in the scratch folder too.
+    const shared = commonDir(abs);
+    if (shared && !within(pathKey(shared), scratch)) {
+      return `git init inside a repo whose .git is shared with a checkout (${shared}), outside ${where}; init a fresh folder there instead`;
+    }
+  }
+  return null;
+}
+
+/**
+ * A writer's verdict on git in its scratch folder: undefined when the call is not scratch git (no `init`, and not run
+ * in a repo inside the scratch folder), so the writer's ordinary rules judge it; else null (it passes) or a refusal.
+ */
+function scratchVerdict(call, ctx, top) {
+  // `top` is the repo's real top level, so a scratch repo whose core.worktree points at a checkout is judged as that
+  // checkout; `dir`, the folder git runs in, catches a repo an earlier step makes or swaps. Outside every writer's
+  // scratch folder the call is not scratch git, and git isn't asked whose folder it is.
+  const dir = pathKey(call.dir);
+  const inside = (key) => (top && within(top, key)) || within(dir, key);
+  if (call.sub !== 'init' && !inside(scratchesKey())) return undefined;
+  const own = ctx.scratch();
+  const where = `your scratch folder (${own?.dir ?? 'none: you are not in a worktree of your own'})`;
+  // Guard reason (owner, 2026-12-04): git that another shell, env or xargs runs is read only in part, so scratch git
+  // runs as a plain call, as a script's git is refused (script-git.mjs).
+  const wrapped = `git ${call.sub} in ${where} run by another shell, env or xargs; run it as a plain call of its own`;
+  // Guard reason (#303 rounds 2 and 3): the guard judges the repo before the command runs, so an earlier step (a swap
+  // for a worktree copy, core.worktree aimed at a checkout, an exported GIT_TEMPLATE_DIR, another git call) could
+  // change what this call acts on; scratch git, init included, after any step but a plain `cd` is refused.
+  const preceded = `git ${call.sub} in ${where} after another step in the same command, which could change the repo it acts on before it runs; run each scratch git as a call of its own (a plain cd before it is fine)`;
+  if (call.sub === 'init') {
+    if (call.wrapped) return wrapped;
+    return initProblem(call, own?.key, where) ?? (call.preceded ? preceded : null);
+  }
+  if (!own || !inside(own.key)) return undefined;
+  if (call.wrapped) return wrapped;
+  if (call.preceded) return preceded;
+  if (!top || !within(top, own.key)) return undefined;
+  // Guard reason (#303 review, finding 1): a copy of a worktree in scratch has its top level there but its refs, index
+  // and config in the main checkout's .git, so it is scratch only when its common dir is inside the scratch folder too;
+  // otherwise the writer's ordinary rules judge it, and refuse it as outside its own worktree.
+  const common = commonDir(call.dir);
+  if (!common || !within(pathKey(common), own.key)) return undefined;
+  // Guard reason (#291 story 36): a probe repo stays local, so nothing it does reaches another repo or the network.
+  if (!SCRATCH_VERBS.has(call.sub)) return `git ${call.sub} in ${where}, where only local git runs (no remote, fetch, pull, clone or worktree)`;
+  // Guard reason (#303 round 2, routed records; CONFIG_SWAPS): a hook or fsmonitor that -c or swapped-in config names
+  // runs a program no guard reads, inside a commit or a switch alike, and GIT_CONFIG= writes another config file.
+  const swapped = configSwaps(call.settings);
+  if (swapped.length) return `git ${call.sub} with ${swapped.join(', ')} in ${where}, which can run a program of your choosing or write other git config, unseen by this guard; run it without them`;
+  // Guard reason (#303 round 2, routed records): as outside scratch (#280), a rebase's --exec or todo list runs a
+  // command no guard reads, and an abbreviation (`--exe`) may be one of them.
+  if (call.sub === 'rebase') return runsCommandProblem(call) ?? offListProblem(call);
+  // Guard reason (#303 round 2, routed records): `bisect run` runs the command it is given at each step, unread.
+  if (call.sub === 'bisect' && operands(call.args)[0] === 'run') return `git bisect run in ${where}, which runs a command no guard reads; mark each step with bisect good or bad instead`;
+  if (call.sub === 'config') return scratchConfigProblem(call, where);
+  // Guard reason (#303): the commit-area check (#280) and the branch and commit-verb rules keep the writer's ticket
+  // branch, which a scratch repo isn't, so they don't judge it.
   return null;
 }
 
 function writerProblem(call, ctx) {
   if (call.sub === 'push') return 'a push; commit on your ticket branch and report: the merger carries it';
+  const top = topKey(call.dir);
+  const scratch = scratchVerdict(call, ctx, top);
+  if (scratch !== undefined) return scratch;
   const verbProblem = commitVerbProblem(call);
   if (verbProblem) return verbProblem;
   if (call.sub === 'fetch') return fetchProblem(call.args);
@@ -915,7 +1107,6 @@ function writerProblem(call, ctx) {
   const moves = call.sub === 'switch' || (call.sub === 'checkout' && !checkoutRestores(call.args, call.dir));
   const moveProblem = moves ? switchProblem(call, ctx) : null;
   if (moveProblem) return moveProblem;
-  const top = topKey(call.dir);
   if (!top || top !== ctx.own || ctx.lead.has(top)) return `git ${call.sub} outside your own worktree (work and commit only in the worktree you were started in)`;
   const branch = branchAt(call.dir);
   if (branch === null || MAIN.has(branch)) return `git ${call.sub} on ${branch ?? 'a branch git cannot name'}; a writer commits only on its ticket branch, never main`;
@@ -964,15 +1155,29 @@ function roleProblem(role, call, ctx) {
 }
 
 // Guard reason (#279): the hook runs whenever this file is the process's entry, and on a Node without import.meta.main
-// (undefined there); only an import, the tests' direct calls of the exported rules, skips it.
-if (import.meta.main !== false) runPre(
+// (undefined there); only an import, the tests' direct calls of the exported rules, skips it. load-guard.mjs imports it
+// with process.argv[1] set to this file, which makes it the entry too (#300).
+if (import.meta.main !== false || process.argv[1] === fileURLToPath(import.meta.url)) runPre(
   (input) => {
     const command = input.tool_input?.command;
     if (typeof command !== 'string') return undefined;
+    // Guard reason (#300 review, item 1; owner, 2026-12-05, #312 item 1): while a merge leaves a guard module (one the
+    // loader runs or one those import, way-out.mjs's GUARD_MODULES) in conflict in the call's checkout, a guard there may
+    // load broken and refuse all but the loader's way out, so that way out (merge --abort, or checkout --ours of a
+    // conflicted guard module) passes here for every role, or sim 0029's lock returns. A conflict only in another hook
+    // module breaks no guard, so --abort stays the merger's there (discards(), #274's reason).
+    const out = wayOut(input);
+    if ((out === 'abort' || out === 'checkout') && guardsInConflict(input.cwd).length) return undefined;
     const name = process.argv[2];
-    if (GH_READ_ONLY.has(name)) {
-      const write = ghWrite(command, input.cwd);
-      if (write) return refusal(name, write, GH_WHY);
+    // The subagent the call runs in: the payload has agent_id only inside one, and agent_type names its type. A main
+    // session started with `claude --agent <name>` has agent_type but no agent_id, and is no subagent.
+    const subagent = name ?? (input.agent_id ? String(input.agent_type || 'a subagent') : undefined);
+    // Guard reason (owner, 2026-12-04 and 2026-12-05): every subagent is GitHub read-only, built-in ones
+    // (general-purpose, Explore, Plan) included, so the unnamed run refuses a gh write whenever the payload has agent_id;
+    // a main session, `--agent` or not, writes like the lead. It also backs up the roster agents' named runs.
+    if (ghReadOnly(subagent)) {
+      const write = ghWrite(command, input.cwd, input.tool_name);
+      if (write) return refusal(subagent, write, GH_WHY, subagent);
     }
     const role = name ? ROLE_OF[name] : undefined;
     // Guard reason (#282): only this hook learns the agent's name, so each roster agent's recursive deletes are kept to
@@ -990,23 +1195,45 @@ if (import.meta.main !== false) runPre(
     // names the subagent in the payload's agent_type, so the every-session rules take its role from there (the
     // merger's own merge --abort); the role's own list is still judged only by the agent file's named run.
     const payloadRole = !name && Object.hasOwn(ROLE_OF, input.agent_type ?? '') ? ROLE_OF[input.agent_type] : undefined;
-    const ctx = { lead: protectedCheckouts(input), own: ownDir ? pathKey(ownDir) : null, ownDir, role: role ?? payloadRole, name, concurrent: concurrentWrite(command) };
+    // The writer's scratch folder, derived from its worktree as recursive-delete.mjs derives it (#303), and only when a
+    // call needs it: working it out asks git three times.
+    let scratch;
+    const ctx = {
+      lead: protectedCheckouts(input),
+      own: ownDir ? pathKey(ownDir) : null,
+      ownDir,
+      scratch: () => {
+        if (scratch === undefined) {
+          const dir = ownScratchFolder(input.cwd);
+          scratch = dir ? { dir, key: pathKey(dir) } : null;
+        }
+        return scratch;
+      },
+      role: role ?? payloadRole,
+      name,
+      concurrent: concurrentWrite(command),
+    };
     for (const call of gitCalls(command, input.cwd)) {
       if (name && !role) return refusal(name, `this agent has no git role in git-guard.mjs (ROLE_OF), so git is refused rather than run unchecked`);
       const problem = role ? roleProblem(role, call, ctx) : everySession(call, ctx);
-      if (problem) return refusal(name ?? 'every session', problem, role && WHY[role]);
+      // The unnamed run's refusal offers only the routes the subagent in the payload may take (#299).
+      if (problem) return refusal(name, problem, role && WHY[role], subagent);
     }
     return undefined;
   },
-  // Guard reason: a crash must not let an unchecked command through: a GH_READ_ONLY role's every command (the gh check),
-  // a writer's every command (its scripts are read above), a named agent's delete, and every other command naming git.
+  // Guard reason: a crash must not let an unchecked command through: a subagent's every command (the gh check), a
+  // writer's every command (its scripts are read above), a named agent's delete, and every other command naming git.
   { failClosed: true },
 );
 
-function refusal(who, problem, why) {
+/**
+ * The refusal text for the agent `name`, or for every session (the lead's run) when there is none; `agent` is the
+ * roster agent the routes are offered to (the payload's, on the every-session run), none for the lead.
+ */
+function refusal(name, problem, why, agent = name) {
   // A refusal suggests only routes the same agent may take (#279 fix pass, item 3): a read-only role commits nothing,
-  // and a gh read-only role's `gh ... --body-file` is itself refused.
-  const routes = [ROLE_OF[who] === 'reader' ? null : '`git commit -F <file>`', GH_READ_ONLY.has(who) ? null : '`gh ... --body-file`'].filter(Boolean);
+  // and a roster agent's `gh ... --body-file` is itself refused (only the lead writes to GitHub).
+  const routes = [ROLE_OF[agent] === 'reader' ? null : '`git commit -F <file>`', ghReadOnly(agent) ? null : '`gh ... --body-file`'].filter(Boolean);
   const asText = routes.length ? `If that was text and not a command, write it with the file tool (${routes.join(', ')}). ` : '';
-  return `Refused by git-guard (${who}): ${problem}.${why ? ` Why: ${why}.` : ''} ${asText}If you need the command itself, report it; do not route around the guard.`;
+  return `Refused by git-guard (${name ?? 'every session'}): ${problem}.${why ? ` Why: ${why}.` : ''} ${asText}If you need the command itself, report it; do not route around the guard.`;
 }

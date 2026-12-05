@@ -1,7 +1,19 @@
-# Preserve documentation and historical source bytes across Windows/Linux checkouts.
-*.md -text
-*.json -text
-# Those keep CRLF lines, so `git diff --check` counts a CR before the newline as part of it, not as trailing whitespace (#287).
+# Docs and JSON are LF, stored and checked out as LF under any core.autocrlf, so the Write tool (which writes LF) can't change a doc's endings (#293).
+*.md text eol=lf
+*.json text eol=lf
+# Kept byte for byte: the history capture (mixed endings, D006) and the docs #292 left in CRLF. `text eol=crlf` would rewrite their stored blobs.
+docs/history/** -text
+docs/CODEX_TASK_001.md -text
+docs/COLLABORATION.md -text
+docs/COSTS.md -text
+docs/STAFF_MEMBER_FLOWS.md -text
+docs/VERIFICATION.md -text
+docs/superpowers/plans/2026-10-19-booking-core.md -text
+docs/superpowers/plans/2026-10-19-pilot-foundation-domain-and-schema.md -text
+docs/superpowers/plans/2026-10-23-sms-check-cap.md -text
+docs/superpowers/plans/2026-10-26-appointment-actions.md -text
+docs/superpowers/plans/2026-11-03-couples-direct-link.md -text
+# The -text files above keep CRLF lines, so `git diff --check` counts a CR before the newline as part of it, not as trailing whitespace (#287).
 *.md whitespace=cr-at-eol
 *.json whitespace=cr-at-eol
 .gitignore text eol=lf
@@ -14,5 +26,6 @@ apps/android/gradlew text eol=lf
 *.jar binary
 # The user's design files are kept byte for byte as delivered (D475).
 docs/assets/gymbro/** -text
-# Vendored Claude Code plugins and skills are kept byte for byte as upstream ships them (LF), so their bash scripts run.
+# Skills and plugins under .claude/skills are kept byte for byte as committed, so their bash scripts run: LF, but for the
+# vendored Supabase Postgres skill, which went in as CRLF (its SOURCE.md).
 .claude/skills/** -text

@@ -1,6 +1,7 @@
 // Recursive deletes of dangerous targets (#282). guard-bash.mjs runs the every-session rules for every shell command;
 // git-guard.mjs, which each roster agent's frontmatter runs with the agent's name, adds that agent's own-places rule.
-// Known limits (agent-wiki SIM 0005), not read or not judged:
+// Known limits, outside the guards' promise (CLAUDE.md, The guards' promise; agent-wiki SIM 0005), not read or not
+// judged:
 // - a script fed to a shell by a heredoc or a pipe, a script file, and wrappers nested more than 3 deep;
 // - a folder holding a repo that git lists as no worktree of this one (`rm -rf holder`, holder/clone/.git): only a
 //   repo's own root is refused;
@@ -231,7 +232,7 @@ function globOnDisk(abs) {
 /** Does each wildcard or literal part of the glob key `pattern` match the same part of `parts`, for `n` parts? */
 const partsMatch = (pattern, parts, n) => pattern.slice(0, n).every((p, i) => (WILD.test(p) ? globMatches(p, parts[i]) : p === parts[i]));
 
-const within = (key, outer) => key === outer || key.startsWith(outer.endsWith('/') ? outer : `${outer}/`);
+export const within = (key, outer) => key === outer || key.startsWith(outer.endsWith('/') ? outer : `${outer}/`);
 
 let gitRuns;
 const gitWorks = () => (gitRuns ??= !git(['--version']).error);
@@ -384,7 +385,7 @@ function inlineDelete(found, cmd) {
 
 const RUNNER_SUBCOMMANDS = new Set(['exec', 'dlx', 'x']); // pnpm, npm and yarn's verbs that run a package's program
 /**
- * The program a package runner runs (`npx -y rimraf@5 x`, `pnpm exec rimraf x`, `npx pnpm@12 dlx rimraf x`: rimraf),
+ * The program a package runner runs (`npx -y rimraf@5 x`, `pnpm exec rimraf x`, `npx pnpm@<v> dlx rimraf x`: rimraf),
  * else its verb or null. Guard reason (#282 review 3): `pnpm why rimraf` and `npm view rimraf` only name the package.
  */
 function runnerProgram(cmd) {
@@ -591,6 +592,12 @@ function ownWorktree(cwd) {
   const others = [mainCheckoutOf(cwd), topLevel(process.env.CLAUDE_PROJECT_DIR)].filter(Boolean).map(pathKey);
   return others.includes(pathKey(top)) ? null : top;
 }
+
+/** The scratch folder of the writer working in `cwd`, else null (no worktree of its own). git-guard's scratch git uses it. */
+export const ownScratchFolder = (cwd) => {
+  const own = ownWorktree(cwd);
+  return own ? scratchFolderOf(own) : null;
+};
 
 const strictlyIn = (key, outer) => key !== outer && within(key, outer);
 

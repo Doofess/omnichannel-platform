@@ -1,4 +1,6 @@
 // Shared helpers for the project's Claude Code hooks. Node built-ins only.
+// The command parsing below reads what the guards' promise covers, not every shell spelling (CLAUDE.md, The guards'
+// promise).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -189,6 +191,49 @@ export function topLevel(dir) {
   return out ? path.resolve(out) : null;
 }
 
+/**
+ * Absolute git common dir (where the repo keeps its refs, index and config) for `dir` (or its nearest existing parent),
+ * else null. A linked worktree, or a copy of one, has its top level in one place and this in the main checkout's .git.
+ */
+export function commonDir(dir) {
+  if (!dir) return null;
+  const d = nearestExistingDir(normalizePath(dir));
+  if (!d) return null;
+  const r = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: d });
+  const out = r.ok ? r.stdout.trim() : '';
+  return out ? path.resolve(out) : null;
+}
+
+// ---------- gitleaks ----------
+
+// One source for where gitleaks is looked for: pre-commit.mjs scans with it, session-start.mjs warns when it is absent.
+export const GITLEAKS_INSTALL = 'winget install Gitleaks.Gitleaks -e --accept-source-agreements --accept-package-agreements';
+
+/** The gitleaks binary on PATH, else (Windows) in WinGet's folder under LOCALAPPDATA; null when neither has it. */
+export function findGitleaks() {
+  const win = process.platform === 'win32';
+  const exe = win ? 'gitleaks.exe' : 'gitleaks';
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (dir && fs.existsSync(path.join(dir, exe))) return path.join(dir, exe);
+  }
+  if (win && process.env.LOCALAPPDATA && !process.env.CLAUDE_HOOK_NO_GITLEAKS_FALLBACK) {
+    // winget adds the install to PATH for new processes only; a running Claude Code session may predate it.
+    const winget = path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet');
+    const link = path.join(winget, 'Links', exe);
+    if (fs.existsSync(link)) return link;
+    try {
+      const pkgs = path.join(winget, 'Packages');
+      for (const d of fs.readdirSync(pkgs)) {
+        const p = path.join(pkgs, d, exe);
+        if (d.startsWith('Gitleaks.Gitleaks') && fs.existsSync(p)) return p;
+      }
+    } catch {
+      /* not installed */
+    }
+  }
+  return null;
+}
+
 /** The branch worktree-create.mjs makes for the worktree named `name`: the branch that worktree starts on. */
 export const worktreeBranch = (name) => `worktree-${name}`;
 
@@ -224,12 +269,28 @@ const docMarkAt = (s, i) => {
   const m = DOC_AT.exec(s);
   return m ? { body: Buffer.from(m[1], 'base64').toString('utf8'), end: DOC_AT.lastIndex } : null;
 };
+// A heredoc: its opener (`<<EOF`, `<<-'EOF'`), the rest of the opener's line, and its body up to the terminator line.
+const HEREDOC = /(<<-?\s*(['"]?)([A-Za-z_]\w*)\2)([^\n]*)\n([\s\S]*?)\n[ \t]*\3(?=\n|$)/g;
+
+/**
+ * `command` with each heredoc's opener and body replaced by `replace({ opener, quoted, body })`, the rest of the
+ * opener's line kept after it. The one heredoc reader for every guard (lib, guard-bash, gh-reads).
+ * Guard reason (#302): Bash runs the rest of the opener's line (`cat <<'EOF' && pkill node`, `git commit -F - <<'EOF'
+ * && git push --force`), so it stays command text for the guards to judge; dropping it hid the chained command. Openers
+ * on that rest (`cat <<A <<B`) take the next bodies in turn, so each pass reads the openers the last one left.
+ */
+export function replaceHeredocs(command, replace) {
+  let s = String(command ?? '');
+  for (;;) {
+    const next = s.replace(HEREDOC, (_m, opener, q, _tag, rest, body) => replace({ opener, quoted: Boolean(q), body }) + rest);
+    if (next === s) return s;
+    s = next;
+  }
+}
+
 /** `command` with each heredoc (to the end of its terminator) replaced by `<<` and its body, marked. */
 function stripHeredocs(command) {
-  return command.replace(
-    /<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2(?=\n|$)/g,
-    (_m, _q, _tag, body) => `<<${DOC_MARK}${Buffer.from(body, 'utf8').toString('base64')}${DOC_MARK}`,
-  );
+  return replaceHeredocs(command, ({ body }) => `<<${DOC_MARK}${Buffer.from(body, 'utf8').toString('base64')}${DOC_MARK}`);
 }
 
 /**
@@ -382,7 +443,7 @@ function splitKeywords(seg) {
 // becomes unknown (null) and git-guard refuses a git write there rather than judge it in the folder it guessed.
 const unresolvable = (t) => t === null || t === '-' || t.startsWith('~') || /[$%`*?]/.test(t) || otherProviderPath(t);
 /** `target` resolved from `base`; null (unknown) when the target is unresolvable, or relative to an unknown base. */
-function resolveFrom(target, base) {
+export function resolveFrom(target, base) {
   if (unresolvable(target)) return null;
   const t = shellPath(target);
   if (base === null && !path.isAbsolute(normalizePath(t))) return null;

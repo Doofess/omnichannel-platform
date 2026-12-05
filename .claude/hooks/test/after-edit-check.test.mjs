@@ -58,6 +58,37 @@ describe('after-edit-check', () => {
     assert.match(text, /pkg\/src\/user\.ts\(2,14\)/);
   });
 
+  // Modelled on the Windows app: three configs in one folder, each including its own part; here two of them share
+  // src/shared, so a shared file shows both that every including config runs and that the third does not.
+  const tsApp = () => {
+    const config = (include) => JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, include });
+    return makeRepo({
+      'app/tsconfig.web.json': config(['src/renderer', 'src/shared']),
+      'app/tsconfig.node.json': config(['vitest.config.ts', 'src/main', 'src/shared']),
+      'app/tsconfig.e2e.json': config(['e2e']),
+      'app/src/renderer/ok.ts': 'export const r = 1;\n',
+      'app/src/main/ok.ts': 'export const m = 1;\n',
+      'app/e2e/ok.ts': 'export const e = 1;\n',
+    });
+  };
+  const configsRun = (text) => /tsc -p ([^,]+(?:, [^,]+\.json)*), \d/.exec(text)?.[1].split(', ') ?? [];
+
+  it('runs only the tsconfig that includes a renderer file', () => {
+    const r = tsApp();
+    write(r, 'app/src/renderer/bad.ts', "export const s: number = 'text';\n");
+    const text = context(edited(r, 'app/src/renderer/bad.ts'));
+    assert.match(text, /app\/src\/renderer\/bad\.ts\(1,14\)/);
+    assert.deepEqual(configsRun(text), ['app/tsconfig.web.json']);
+  });
+
+  it('runs every tsconfig that includes a shared file, and only those', () => {
+    const r = tsApp();
+    write(r, 'app/src/shared/bad.ts', "export const s: number = 'text';\n");
+    const text = context(edited(r, 'app/src/shared/bad.ts'));
+    assert.match(text, /app\/src\/shared\/bad\.ts\(1,14\)/);
+    assert.deepEqual(configsRun(text), ['app/tsconfig.node.json', 'app/tsconfig.web.json']);
+  });
+
   it('stops a check at its time budget and says so, without blocking', () => {
     const r = tsPackage();
     write(r, 'pkg/src/bad.ts', "export const s: number = 'text';\n");

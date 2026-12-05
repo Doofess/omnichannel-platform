@@ -1,7 +1,16 @@
 // PreToolUse (Bash|PowerShell|Monitor): block kills by process name, recursive deletes of dangerous targets
 // (recursive-delete.mjs), reads of secret .env files and shell edits of applied migrations.
+// What it promises to catch: CLAUDE.md (The guards' promise). Known limits, not judged here (recursive-delete.mjs
+// names its own):
+// - a .env read by anything but the readers it lists (READERS: cat, Get-Content, grep, rg, sed, ...): an input
+//   redirect (`sort < .env`), a copy (`cp .env x`) or interpreter code (`node -e`, `[IO.File]::ReadAllText`);
+// - an applied migration written by anything but an output redirect, the commands it lists (MUTATORS, COPIERS,
+//   RENAMERS, `sed -i`, `perl -i`, `git rm`, `git mv`): interpreter code that writes it passes; with neither origin/main
+//   nor main to tell, it allows with a warning;
+// - a kill by name inside interpreter code (`node -e`, `python -c`) or a script file (`bash x.sh`, `pwsh -File x.ps1`),
+//   and in a script fed to a shell on stdin more than two levels deep (fedScripts).
 import path from 'node:path';
-import { ENV_REASON, absPath, analyze, appliedMigrationReason, commandName, commandsIn, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, runPre, shellScripts, warn } from './lib.mjs';
+import { ENV_REASON, absPath, analyze, appliedMigrationReason, commandName, commandsIn, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, replaceHeredocs, runPre, shellScripts, warn } from './lib.mjs';
 import { deleteReason, mayDelete } from './recursive-delete.mjs';
 
 const KILL_REASON =
@@ -30,8 +39,9 @@ const MIGRATION_TOKEN = /\.sql$/i; // resolved and judged by migrationStatus
 
 /** Remove text that merely mentions a command: heredoc bodies were dropped by the parser; drop -m/--body values here. */
 function killRelevantText(command) {
-  return String(command)
-    .replace(/<<-?\s*(['"]?)([A-Za-z_]\w*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\n|$)/g, ' ')
+  // Guard reason (#302): a heredoc's body is text, but the rest of its opener's line runs (`cat <<'EOF' && pkill node`),
+  // so replaceHeredocs keeps that rest for the kill patterns below.
+  return replaceHeredocs(command, () => ' ')
     .replace(/(?:^|\s)(?:-m|--message|--body|-b|--title|-t)(?:=|\s+)("(?:[^"\\]|\\.)*"|'[^']*')/g, ' ');
 }
 

@@ -2,7 +2,7 @@
 // writer runs (#280). Only code that runs git counts: a shell line whose command is git (or names git after xargs, env
 // or the like), and git in the literal arguments of an exec, spawn or subprocess call. Comments, prose and strings
 // handed to anything else do not, so the hooks' own sources, tests and fixtures run. A command built from variables or
-// string concatenation is not read: an honest-mistake guard, not a full parser (agent-wiki SIM 0005).
+// string concatenation is not read: an honest-mistake guard, not a full parser (CLAUDE.md, The guards' promise).
 import { analyze, shellScripts } from './lib.mjs';
 
 export const COMMITTING = new Set(['commit', 'merge', 'cherry-pick', 'revert', 'rebase']);

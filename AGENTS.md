@@ -4,10 +4,18 @@ The product and engineering rules every coding agent in this repository follows.
 
 ## Where the rules live
 
-- `docs/pilot/README.md` is the controlling first-pilot scope: read it at session start.
+- `docs/pilot/README.md` is the controlling first-pilot scope: read it at session start unless your work is only setup or docs.
 - `docs/DECISIONS.md` holds the D-rows, the product record. Where a line below cites a D-row, that row holds the rule; read the rows for the area you change.
 - `GLOSSARY.md` holds the domain language: use its terms in code, copy and docs, and its entries name the D-rows behind each term.
-- Before implementation read `README.md`, `docs/PROJECT.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/PERMISSIONS.md` and `docs/INFRASTRUCTURE.md`, and the topic documents named below before working in their area.
+- Before working, read the parts of your area's documents that the ticket touches (by heading), and what the brief points at:
+
+  | Area | Read |
+  |---|---|
+  | database | `docs/DATABASE.md`, `docs/PERMISSIONS.md` |
+  | api | `docs/API.md`, `docs/PERMISSIONS.md`, `docs/pilot/DATA_MODEL_AND_API.md` |
+  | windows, android | `docs/FRONTEND_PLAN.md`, and the flows of the screen you change (`docs/STAFF_MEMBER_FLOWS.md`, `docs/pilot/SCREEN_JOURNEYS.md`) |
+  | setup, docs | none by default |
+
 - Inspect Git status and other sessions' branches before editing; coordinate overlapping files and keep other sessions' work.
 
 ## D-rows
@@ -24,7 +32,7 @@ Only product decisions get a D-row: what the app does and who may do what; `docs
 
 ## Product
 
-`docs/pilot/README.md` and the D-rows hold the product rules; the lines below say where each area's rules live. Read the named documents before working in an area.
+`docs/pilot/README.md` and the D-rows hold the product rules; the lines below say where each product area's rules live, for work in that area.
 
 - Product and rollout: phone appointments with trainers, consultants and other providers, first in one Israeli gym branch, Gold's Gym Landmark TLV (D050, D375; details in `docs/BRANCH_INFORMATION.md`), then one chain, then several organizations; keep organization and branch structure from day one (D001, D012, D033-D035). GymBro is the working name (D372). Release: the whole branch on the public stores plus the staff Windows app (D118-D120); the store, Supabase, messaging and domain accounts belong to the user's business, and the gym is a customer (D120). Read `docs/pilot/LAUNCH_READINESS.md` before release planning and `docs/pilot/END_TO_END_AUDIT.md` before a pilot spec.
 - Devices: every role works in the phone apps with full staff workflow parity (D145, D146); staff also use the Windows app in `apps/desktop` (D248, D250-D252, D379). There is no member web app (D146); future larger channels are not assumed to be web apps (D067).
