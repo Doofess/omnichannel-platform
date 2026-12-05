@@ -898,8 +898,11 @@ def handle_user_prompt_submit(input_data):
     # The untracked snapshot has one reader: the Stop-hook diff review, which
     # skips before reading it when either of these switches is off (see
     # handle_stop_hook). Listing the worktree on every prompt then buys
-    # nothing, so only the turn baseline (still read by the Write pattern
-    # filter) is captured.
+    # nothing.
+    # omnichannel-platform local patch (#314, VENDOR.md): neither does the
+    # tracked snapshot (`add -u` on an index copy walks the work tree too, and
+    # took past the hook's timeout here), so with the review off the turn
+    # baseline is HEAD: what the Write pattern filter then compares with.
     snapshot_untracked = ENABLE_STOP_REVIEW and ENABLE_CODE_SECURITY_REVIEW
     spent = {"baseline": 0.0, "untracked": 0.0}
 
@@ -910,9 +913,17 @@ def handle_user_prompt_submit(input_data):
         finally:
             spent[key] += _time.monotonic() - began
 
+    def _head_baseline(repo_cwd):
+        # capture_git_baseline's own answer for a clean tree, without the
+        # snapshot (#314). Resets the failure and index-count records as
+        # capture_git_baseline does: the prompt reads both afterwards.
+        diffstate.last_baseline_fail = 0
+        diffstate.last_index_entries = None
+        return None if gitutil._stay_out(repo_cwd) else _git_rev_parse_head(repo_cwd)
+
     def _capture(repo_cwd):
         if not snapshot_untracked:
-            return _timed("baseline", capture_git_baseline, repo_cwd), None
+            return _timed("baseline", _head_baseline, repo_cwd), None
         # the baseline snapshot and ls-files both walk the worktree (~2-5s each in a
         # very large repo). Run them concurrently so UPS latency stays
         # ≈ max(both).

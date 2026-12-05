@@ -59,11 +59,19 @@ def test_slow_untracked_listing_is_told_apart(repo, hook_env, tmp_path):
     assert m["ups_baseline_ms"] < m["ups_untracked_ms"]
 
 
-def test_slow_prompt_with_stop_review_off_lists_nothing(repo, hook_env, tmp_path):
-    env = {**_slow(hook_env, tmp_path, SNAPSHOT), "ENABLE_STOP_REVIEW": "0"}
-    m = metrics_of(run_hook(ups_payload(str(repo)), env)[1])
-    assert m["ups_baseline_ms"] >= SLOW * 1000
-    assert m["ups_untracked_ms"] == 0
+def test_slow_prompt_with_stop_review_off_takes_no_snapshot(repo, hook_env, tmp_path):
+    # Local patch (#314, VENDOR.md): with the review off the stalling
+    # snapshot is never taken, so the prompt is fast, sends no row and keeps
+    # HEAD, which a snapshot of the dirty tree would not be.
+    (repo / "app.py").write_text("print('changed')\n")
+    env = {k: v for k, v in _slow(hook_env, tmp_path, SNAPSHOT).items()
+           if k != "CLAUDE_CODE_REMOTE_SESSION_ID"}
+    env["ENABLE_STOP_REVIEW"] = "0"
+    rc, out, _ = run_hook(ups_payload(str(repo)), env)
+    assert rc == 0 and metrics_of(out) is None
+    with open(os.path.join(env["SECURITY_WARNINGS_STATE_DIR"],
+                           "security_warnings_state_s1.json")) as f:
+        assert json.load(f)["baseline_sha"] == git(repo, "rev-parse", "HEAD").strip()
 
 
 def test_slow_prompt_without_a_baseline_says_so(hook_env, tmp_path):
