@@ -199,6 +199,34 @@ describe('worktree removal', () => {
       });
     }
 
+    // PR #309 review round 2: `origin/spec` resolves to a remote ref, so the keep above never matched and the local
+    // integration branch was deleted; an integration name outside refs/heads/ is refused before anything is deleted.
+    it('refuses an integration branch named by its remote ref, and deletes nothing', () => {
+      const main = mainRepo();
+      const wt = addWorktree(main, 'integration', { branch: 'spec' });
+      git(main, 'update-ref', 'refs/remotes/origin/spec', 'refs/heads/spec');
+      const r = remove(main, wt, 'origin/spec');
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /refused: .*origin\/spec.*local integration branch/);
+      assert.ok(fs.existsSync(path.join(wt, 'a.txt')), 'the worktree stays');
+      assert.equal(branchExists(main, 'spec'), true);
+    });
+
+    // PR #309 review round 2: main contains nothing new, so any integration branch "contains" it.
+    for (const trunk of ['main', 'master']) {
+      it(`is never deleted when it is ${trunk}`, () => {
+        const main = mainRepo();
+        git(main, 'branch', '-m', 'main', 'base');
+        const wt = addWorktree(main, trunk, { branch: trunk });
+        git(main, 'branch', 'spec', trunk);
+        const r = remove(main, wt, 'spec');
+        assert.equal(r.status, 0, r.stderr);
+        assert.equal(fs.existsSync(wt), false);
+        assert.equal(branchExists(main, trunk), true);
+        assert.match(r.stdout, new RegExp(`kept branch ${trunk}: `));
+      });
+    }
+
     it('refuses an integration branch git cannot find, and deletes nothing', () => {
       const { main, wt } = ticket({ merged: true });
       const r = remove(main, wt, 'no-such-branch');

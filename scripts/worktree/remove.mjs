@@ -100,6 +100,13 @@ const branch = entry.find((l) => l.startsWith('branch refs/heads/'))?.slice('bra
 const into = integration ? git(['rev-parse', '--verify', '-q', `${integration}^{commit}`], main) : null;
 // Guard reason: a misspelt integration branch would silently keep every branch, so it stops the run before any delete.
 if (into && !into.ok) refuse(`git finds no integration branch ${integration}; nothing was deleted`);
+// The ref the integration branch's name resolves to, compared as a ref, so `spec`, `heads/spec` and `refs/heads/spec`
+// all name the same branch.
+const intoRef = into ? git(['rev-parse', '--symbolic-full-name', integration], main).stdout.trim() : '';
+// Guard reason (PR #309 review round 2): a remote ref, tag or commit (`origin/spec`) is not the local branch the keep
+// below compares, so the local integration branch would be deleted as one it contains itself; it stops the run first.
+if (into && !intoRef.startsWith('refs/heads/'))
+  refuse(`${integration} is not a local branch (it resolves to ${intoRef || 'a commit'}); name the local integration branch; nothing was deleted`);
 // Guard reason (sim 0021): the folder is deleted whole, so a junction leading out of it is refused before git or this
 // script deletes anything; nothing here may reach past the worktree's own folder.
 const before = linksOutside(dir);
@@ -121,13 +128,13 @@ if (fs.existsSync(dir)) {
 }
 process.stdout.write(`[worktree-remove] removed ${dir}\n`);
 
-// The ref the integration branch's name resolves to (`refs/heads/...` for a local branch), compared as a ref, so
-// `spec`, `heads/spec` and `refs/heads/spec` all name the same branch.
-const intoRef = into ? git(['rev-parse', '--symbolic-full-name', integration], main).stdout.trim() : '';
 // Guard reason (PR #309 review): a worktree on the integration branch itself passes the containment check (a branch
 // contains itself), and deleting it would lose the integration branch and any merge not pushed yet.
 if (into && branch && intoRef === `refs/heads/${branch}`) {
   process.stdout.write(`[worktree-remove] kept branch ${branch}: it is the integration branch, and only the worktree goes\n`);
+} else if (into && branch && (branch === 'main' || branch === 'master')) {
+  // Guard reason (PR #309 review round 2): every integration branch contains main, so the check below would delete it.
+  process.stdout.write(`[worktree-remove] kept branch ${branch}: this script never deletes main or master\n`);
 } else if (into && branch) {
   if (git(['merge-base', '--is-ancestor', `refs/heads/${branch}`, into.stdout.trim()], main).ok) {
     // -D, since this script has just checked the branch against the named integration branch, which `branch -d`

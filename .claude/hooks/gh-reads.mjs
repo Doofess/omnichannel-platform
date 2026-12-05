@@ -578,7 +578,9 @@ const WEB = 'gh with --web or -w, which opens the configured browser; read with 
 /**
  * The first gh call in `command` that may write to GitHub, described for a refusal, else null. `tool`: the hook
  * payload's tool_name; only 'PowerShell' reads the command by PowerShell's rules, and anything else (Bash, Monitor, none)
- * by Bash's, which find more substitutions.
+ * by Bash's, which find more substitutions. Each shell's rules match how that shell reads the line: Monitor runs in Git
+ * Bash here (a Monitor probe printed `bash=5.3.15(1)-release shell=/usr/bin/bash`), so the PowerShell-only case of
+ * `\$(gh ...)` running gh (psSubstitutions) cannot reach a Monitor command.
  */
 export function ghWrite(command, cwd, tool = 'Bash') {
   const scripts = scriptsOf(String(command ?? ''), cwd, 0, tool === 'PowerShell');
