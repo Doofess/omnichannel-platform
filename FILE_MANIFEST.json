@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 12694,
-      "sha256": "2fe15f718c28f940c9b204e644c4d4dfadda21c8425b7090c86e0166e263070c"
+      "bytes": 6786,
+      "sha256": "94989d2e6e0a084ec202bfb057e3607d6ca65d7d9b2cd3ae5d5b0aafdca3b48a"
     },
     {
       "path": "supabase/.gitignore",
