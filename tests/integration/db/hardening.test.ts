@@ -187,7 +187,8 @@ describe('H5: day offsets are capped at 6 by the CHECK for both kinds (D183)', (
     ];
     for (const [profileId, kind] of cases) {
       const template = await seedTemplate(b, profileId, kind);
-      const period = await seedPeriod(b, profileId, SUN);
+      // a far Sunday: the lock guard reads the real clock and runs before the CHECK
+      const period = await seedPeriod(b, profileId, '2035-01-07');
       await expectSqlState(
         addTemplateWindow(b, template, 7),
         '23514',
