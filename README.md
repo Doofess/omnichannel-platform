@@ -76,9 +76,9 @@ Every product decision is logged: 556 rows in [DECISIONS](docs/DECISIONS.md). St
 
 ## Tests
 
-10,533 automated tests. CI runs all of them on each pull request, Android included.
+11,792 automated tests, counted from the CI run of December 25, 2026. CI runs all of them on each pull request, Android included.
 
-- 7,010 in Vitest: 906 for the booking domain and shared packages, 1,840 for the database, 2,370 for the API, 1,894 for the Windows app.
+- 8,269 in Vitest: 1,756 for the booking domain and shared packages, 1,937 for the database, 2,350 for the API, 2,226 for the Windows app.
 - 3,523 Android unit tests in Kotlin.
 - The database and API tests run against a real local PostgreSQL, not a mocked one.
 - Races have their own tests: two members on one time, two bookings on the last credit, a move against a cancel.
