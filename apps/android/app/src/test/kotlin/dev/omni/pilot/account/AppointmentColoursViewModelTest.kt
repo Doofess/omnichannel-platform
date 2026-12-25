@@ -7,10 +7,11 @@ import dev.omni.pilot.testing.FakeApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -107,15 +108,24 @@ class AppointmentColoursViewModelTest {
         val hold = fake.hold("PUT", "/me/colours/types/t1")
         runBlocking { vm.load() }
         val seen = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+        val lastSeen = MutableStateFlow<ColoursState?>(null)
         val watch = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
-            vm.state.map { it.busy }.distinctUntilChanged().collect { seen += it }
+            vm.state.collect {
+                if (seen.lastOrNull() != it.busy) seen += it.busy
+                lastSeen.value = it
+            }
         }
         vm.open("t1")
         val first = vm.pick(Key.BLUE)
         vm.open("t1")
         val second = vm.pick(Key.TEAL)
         hold.release()
-        runBlocking { first?.join(); second?.join() }
+        runBlocking {
+            first?.join()
+            second?.join()
+            // The picks can end before the watcher has run for their last state: wait until it has.
+            withTimeout(5_000) { lastSeen.first { it == vm.state.value } }
+        }
         watch.cancel()
         assertEquals("busy does not drop between the queued writes", listOf(false, true, false), seen.toList())
     }
