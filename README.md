@@ -9,7 +9,7 @@ Appointment booking for Israeli gyms. Members book their trainer from the phone.
 
 **Two members tap the same time at the same moment.** One gets the session. The other reads "That time was just taken" and keeps their credit. PostgreSQL makes the call. [One test](apps/api/test/book.test.ts) races two members through the API. [Another](tests/integration/db/concurrency.test.ts) forces the collision on two real connections.
 
-**One product, end to end.** Two apps, one API, one contract, one database. I'm [Rotem Grinhut](https://github.com/Doofess), and I decide the architecture, the data model and how the screens work.
+**One product, end to end.** Two apps, one API, one contract, one database. Designed by me: the architecture, the data model and the screens.
 
 Built for a real branch: the first pilot is planned for Gold's Gym Landmark TLV. Hebrew first, right to left, on `Asia/Jerusalem` time.
 
