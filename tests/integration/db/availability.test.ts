@@ -193,9 +193,10 @@ describe('period lock guard', () => {
   it('override_offset_must_fit_period_kind', async () => {
     const b = await seedBranch();
     const { profileId } = await seedProvider(b, 'trainer');
-    const weekly = await seedPeriod(b, profileId, '2027-01-03');
+    // a far Sunday: the lock guard reads the real clock and runs before the CHECK
+    const weekly = await seedPeriod(b, profileId, '2035-01-07');
     const consultant = await seedProvider(b, 'consultant');
-    const ahead = await seedPeriod(b, consultant.profileId, '2027-01-03');
+    const ahead = await seedPeriod(b, consultant.profileId, '2035-01-07');
     // the table CHECK caps both kinds at 6 (D183: every period is one week long)
     for (const period of [weekly, ahead]) {
       await expectSqlState(addOverride(b, period, 7), '23514', 'availability_override_windows_day_offset_check');
