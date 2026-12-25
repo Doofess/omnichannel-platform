@@ -1,4 +1,4 @@
-# GymBro
+# omnichannel-platform
 
 Appointment booking for Israeli gyms. Members book their trainer from the phone. Staff run the calendar on Android and Windows.
 
@@ -116,7 +116,7 @@ Note: real secrets live in 1Password, never in the repository.
 ## Status
 
 - In development. Not in production, and no real member uses it yet.
-- GymBro is a working name. The public brand is still open.
+- No product name yet. It goes by the repository name, omnichannel-platform.
 - A staging environment runs on Supabase and Vercel in Frankfurt.
 - WhatsApp codes and Android push are built and tested, but not switched on in staging yet.
 - Android and Windows only. No iOS app and no member web app.
